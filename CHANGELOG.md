@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The per-session `session route:` line now adapts to the session model's declared image-input capability (host/dispatch.js): a fire-and-forget probe resolves the route through the llm service (`resolveModelInfo`, receiver-bound, 10-min TTL memo, 5 s abort) and, once the verdict is known, the line appends either "read images in-session with read_image — vision-lane dispatch is unnecessary" when `inputModalities` includes `image` (or is undeclared — fail-open, mirroring the vision gate) or "delegate image reading to the vision lane" when the adapter declares text-only input. While the probe is pending or the llm service is absent, the line keeps its exact legacy bytes, so per-turn tail payloads stay byte-stable and no prompt-cache prefix is invalidated. Covered by `scripts/test/session-image-capability.test.mjs`.
 - 每轮尾注的 `session route:` 行现在会适配本会话模型的图像输入能力（host/dispatch.js）：fire-and-forget 探针经 llm 服务解析路由（`resolveModelInfo`，receiver-bound，10 分钟 TTL 记忆，5 秒中止），判定已知后在行尾追加指引——`inputModalities` 含 `image`（或未声明，fail-open，与 vision 闸一致）时提示「会话内用 read_image 读取图片，无需派 vision 泳道」；适配器声明纯文本输入时提示「把图像读取交给 vision 泳道」。探针在途或 llm 服务缺失时该行保持与旧版完全相同的字节，逐轮 tail payload 字节稳定，不失效任何 prompt 缓存前缀。由 `scripts/test/session-image-capability.test.mjs` 覆盖。
 
+### Fixed
+
+- Settings page (client.js): the eight locale dictionaries (ja, ko, de, es, fr, it, pt, ru) gained the 56 UI strings they had been missing, so option labels and help texts of the intent / watermark / hand-off groups render translated instead of silently falling back (zh-TW already carried all of them). Pool lane rank rows switched from a fixed four-column grid to a wrapping flex row: narrow panels no longer squeeze the route name into a sliver — the label claims its line and the effort select never shrinks.
+- 设置页（client.js）：八个语言字典（ja、ko、de、es、fr、it、pt、ru）补齐了此前缺失的 56 条 UI 文案，意图/水位/交接分组的选项标签与帮助文本不再静默回退（zh-TW 此前已齐备）。池泳道路由行由固定四列网格改为可换行的 flex 行：窄面板不再把路由名挤成细缝——标签独占整行，effort 下拉不再被压缩。
+
 ## [1.11.12] — 2026-11-29
 
 ### Changed
