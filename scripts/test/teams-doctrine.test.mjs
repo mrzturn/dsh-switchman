@@ -8,17 +8,22 @@
  *  `## 1` delegation block + the teams clauses. The teams clauses remain
  *  extracted verbatim from the cordis.patch.yml persona-suffix anchor, and
  *  the byte snapshots below still pin them so any accidental rewrite fails
- *  loudly; the delegation block itself was REWRITTEN on 2026-11-21 (post-trim
- *  calibration: structural advantages replace the retired context-bloat
- *  rationale) and is pinned through the DELEGATION_SECTION_TEXT import, with
- *  its pre-rewrite text kept below as a historical snapshot;
+ *  loudly; the delegation block is owned by host/teams.js — REWRITTEN on
+ *  2026-11-21 (post-trim calibration) and again on 2026-11-29 (self-first
+ *  policy: act in this session by default, delegate only for context
+ *  hygiene or a second perspective) — and is pinned through the
+ *  DELEGATION_SECTION_TEXT import, with both pre-rewrite texts kept below
+ *  as historical snapshots;
  *  (3) with the constraint layer ON, only a §4.4.1 structural-tag
  *  conjunction (≥2 of parallelizable / permission_boundary / capability_gap)
- *  suggests a resident team — a miss keeps stateless subagents + on-demand
- *  skills as the default path, and the layer being OFF falls back to the
- *  original unconditional text (guide §6: prefer loose over missing a real
- *  teams case). The §4.4.2 spawn-justification requirement is advisory in
- *  every variant; the fixed discipline clauses are never rewritten.
+ *  meets the structural precondition for a resident team — whether to
+ *  delegate at all stays ## 1's call in every variant; a miss keeps
+ *  stateless subagents + on-demand skills as the default channel, and the
+ *  layer being OFF (or failing internally) renders no per-turn verdict while
+ *  keeping the same self-first default (rewritten 2026-11-29: the old OFF
+ *  text said "ALL child delegation defaults to Agent Teams"). The §4.4.2
+ *  spawn-justification requirement is advisory in every variant; the fixed
+ *  discipline clauses are never rewritten.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,16 +41,19 @@ import {
 	renderTeamsHitsDelta,
 } from "../../host/teams.js";
 import { recordClassifierConstraints } from "../../host/constraints.js";
+import { PAUSED_LINE, PROTOCOL_ROOT_TEXT, renderRootWatermark } from "../../host/context-watch.js";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 
 // ---- pinned doctrine lines -------------------------------------------------
-// LEGACY_DELEGATION_LINES preserve the retired "## 1" delegate-by-default block
-// verbatim (pre-2026-11-21, before the post-trim calibration rewrite); the
-// CURRENT delegation block is pinned through the DELEGATION_SECTION_TEXT import
-// in test 4. LEGACY_TEAMS_LINES pin the
-// legacy-mode output: the HEAD teams section plus the one appended
-// §4.4.2 spawn-reason clause — not the raw pre-change yaml text.
+// LEGACY_DELEGATION_LINES preserve two retired "## 1" blocks verbatim: the
+// original delegate-by-default text (pre-2026-11-21) and the 2026-11-21
+// "symmetric" rewrite (whose heavy-work tie-breaker still routed heavy work
+// to a child); the CURRENT act-by-default block is pinned through the
+// DELEGATION_SECTION_TEXT import in tests 4 / 4b. LEGACY_TEAMS_LINES pin the
+// constraints-OFF output (the two trigger-policy lines were rewritten on
+// 2026-11-29 together with ## 1): the HEAD teams section plus the one
+// appended §4.4.2 spawn-reason clause — not the raw pre-change yaml text.
 
 const LEGACY_DELEGATION_LINES = [
 	"## 1. Delegate by Default, Act Directly Only as the Exception",
@@ -54,13 +62,21 @@ const LEGACY_DELEGATION_LINES = [
 	"- Searches with uncertain location, multi-file investigations, large refactors, independent research, or option comparisons: always delegate; recon goes to the economy lane first.",
 	"- Judge once at task start; redo when scale or structure changes mid-task; conclusions need no user sign-off.",
 ];
+const SYMMETRIC_DELEGATION_LINES = [
+	"## 1. Delegate for Perspective and Isolation, Act Directly for Detail-Bearing Work",
+	"- Context trimming keeps this session's growth survivable, so bloat is no longer the reason to delegate. Delegation's advantages are structural: a fresh child context, a different model/effort lane (an independent perspective), parallelism, and blast-radius isolation.",
+	"- Delegate when any holds: (a) the perspective switch is the point — independent review, adversarial falsification, design or option comparison, smoke testing; (b) the parent session needs only the conclusion, never the details — mechanical batches, uncertain-location searches, multi-file investigations, large refactors, recon (recon goes to the economy lane first); (c) the work parallelizes or must stay isolated from this session's state.",
+	"- Act directly when any holds: (d) a tight iterate-and-probe loop where each step immediately consumes the previous result — dispatch overhead outweighs the round-trip; (e) the details carry downstream value in this session — exact line numbers, error strings, shapes you are about to edit; (f) the item is trivial.",
+	"- Trimming is not free: self-reads still pay wire tokens, folds rewrite history and break the prompt-cache prefix, and fast growth still invites throttling. Tie-breaker: for heavy work a wasted dispatch is cheaper than a mid-task wrap-up — delegate; for light work, act.",
+	"- Judge once at task start; redo when scale or structure changes mid-task; conclusions need no user sign-off.",
+];
 const LEGACY_TEAMS_LINES = [
 	"[SWITCHMAN:TEAMS] Agent Teams mode enabled. This section is the team branch dynamically injected from the persona-suffix doctrine (numbering continues from Section 4).",
 	"",
-	"The default team policy earlier in the system prompt says to create teammates only when the user explicitly asks. That default does not apply in the current profile: installing dsh-switchman pre-authorizes it — judge and trigger autonomously, without asking the user again.",
+	"[SWITCHMAN:CONSTRAINTS] Constraint recognition is off in this profile, so no per-turn structural-tag verdict is rendered. Whether to delegate at all is still judged by ## 1 alone (default: act in this session; delegate only for context hygiene or a second perspective).",
 	"",
 	"## 5. Team Trigger & Collaboration Discipline",
-	"- Dispatch-channel priority (replacing the earlier default split of 'one-shot, no-shared-state single investigations go to subagent'): when this session's tool catalog has spawn_teammate/list_agents (Agent Teams enabled), ALL child delegation defaults to Agent Teams — spawn_teammate to assemble, team_task_* on the shared board, send_message/wait_agent to collaborate; stateless subagent/subagent_fork falls back to the backup channel, used only in the unavailable scenarios described in the next clause.",
+	"- Dispatch-channel priority (constraint recognition off): stateless subagent / subagent_fork single dispatch plus on-demand skills is the default delegation path — never form a team for the sake of it; when this session's tool catalog has spawn_teammate/list_agents (Agent Teams enabled), Agent Teams (spawn_teammate assembly, team_task_* on the shared board, send_message/wait_agent to collaborate) is the preferred channel only when the user explicitly asks in conversation or when a ## 1 (a)/(b) case genuinely needs standing members with a shared board — otherwise stateless dispatch, still following the collaboration discipline below.",
 	"- Teams unavailable → fall back immediately, never retry: without spawn_teammate/list_agents in the tool catalog (bundle inactive or unsupported in this session), or when spawn_teammate reports provisioning failed / creation failure, switch directly to subagent/subagent_fork dispatch and keep working; do not repeatedly retry the teams channel. As a teammate yourself (not Lead), keep the original rule: no spawn_teammate; use subagent when you need to delegate downward. workflow is only for explicitly requested workflows or scripted large-scale orchestration — never by default.",
 	"- Write-domain isolation: declare non-overlapping write_scopes on shared tasks; keep the task board and dependency order via team_task_*; the Lead assembles the final diff, re-checks key changes, and runs tests; use wait_agent until required teammates finish — never conclude before results return.",
 	"- Subagent message channel: child session ids returned by subagent/workflow are reachable only through the child_message bridge — send_message resolves TEAMMATE NAMES only and reports active teammate '…' not found for any child session id; that error does NOT mean the child died. Switch to child_message before re-dispatching or declaring death.",
@@ -146,18 +162,35 @@ test("teamsMode OFF renders zero bytes on every assembly (delegation gone too)",
 
 // ---- 3. the yaml no longer ships the delegation block -----------------------------
 
-test("persona suffix no longer carries the delegate-by-default block", () => {
+test("persona suffix no longer carries the delegation block", () => {
 	const yaml = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
 	assert.ok(!yaml.includes("## 1. Delegate by Default"), "delegation heading extracted from the yaml");
 	assert.ok(!yaml.includes("delegate by default"), "no delegation text left in the yaml");
-	assert.ok(!yaml.includes("Delegate for Perspective"), "rewritten delegation block also stays out of the yaml");
+	assert.ok(!yaml.includes("Delegate for Perspective"), "retired 2026-11-21 delegation block stays out of the yaml");
+	assert.ok(!yaml.includes("Act in This Session by Default"), "current delegation block stays out of the yaml too");
 	// The rest of the doctrine is untouched: the boundary rule survives verbatim
 	// (the user override always wins — guide risk table, manual /team path).
 	assert.ok(yaml.includes("that immediate request overrides this section"), "immediate-exit rule preserved");
 	assert.ok(yaml.includes("## 2. Orchestration"), "following doctrine heading intact");
 });
 
-// ---- 4. legacy ON (constraint layer off): byte-identical fallback -----------------
+// ---- 3b. §3 verification defaults to in-session; the tester is risk-gated ----
+
+test("§3: in-session verification is the standard, the tester is dispatched only for risk", () => {
+	const yaml = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
+	assert.ok(yaml.includes("Default: verify in this session"), "in-session verification stated as the default");
+	assert.ok(yaml.includes("This is the standard, not a downgrade."), "in-session verification is not framed as a downgrade");
+	assert.ok(!yaml.includes("Changes >20 lines"), "the unconditional >20-line tester dispatch is retired");
+	assert.match(yaml, /Hand to a tester only when an independent perspective adds information the author cannot supply/u);
+	assert.ok(yaml.includes("silently skipping a required tester or reviewer is forbidden"), "skipping a REQUIRED verification stays forbidden");
+	// The zh market description ships in the package and must describe the same
+	// policy as the READMEs (a reviewer caught it still saying advantage-first).
+	const zh = JSON.parse(readFileSync(join(ROOT, "locale/zh.json"), "utf8"));
+	assert.ok(!zh.meta.description.includes("按优势委派"), "zh locale no longer describes advantage-first delegation");
+	assert.ok(zh.meta.description.includes("自优先编排"), "zh locale describes the self-first doctrine");
+});
+
+// ---- 4. constraints OFF: self-first default, no per-turn verdict ----------------
 
 test("teamsMode ON + constraints OFF renders the doctrine body byte-for-byte", () => {
 	const { ctx } = fakeApplyHost();
@@ -170,28 +203,170 @@ test("teamsMode ON + constraints OFF renders the doctrine body byte-for-byte", (
 	assert.equal(TEAMS_SECTION_TEXT, LEGACY_TEAMS_LINES.join("\n"));
 	assert.equal(teamsDoctrineText({ constraintsEnabled: false, hitTags: [] }), doctrine);
 	assert.notEqual(DELEGATION_SECTION_TEXT, LEGACY_DELEGATION_LINES.join("\n"), "the delegation block has moved past the retired bloat-era text");
+	assert.notEqual(DELEGATION_SECTION_TEXT, SYMMETRIC_DELEGATION_LINES.join("\n"), "the delegation block has moved past the retired heavy-work tie-breaker text");
 });
 
-// ---- 4b. the delegation block carries the 2026-11-21 trim calibration ---------
+test("constraints OFF means the suggestion mechanism is off, not teams-by-default (2026-11-29)", () => {
+	const text = teamsDoctrineText({ constraintsEnabled: false, hitTags: [] });
+	// Retired pre-self-first wording: the OFF variant used to be the MOST
+	// aggressive text ("ALL child delegation defaults to Agent Teams … judge
+	// and trigger autonomously"), contradicting ## 1 head-on.
+	for (const retired of [
+		"ALL child delegation defaults to Agent Teams",
+		"judge and trigger autonomously",
+		"pre-authorizes it",
+		"installing dsh-switchman pre-authorizes",
+		"one-shot, no-shared-state single investigations",
+		"defaults to Agent Teams",
+	]) {
+		assert.ok(!text.includes(retired), `constraints-OFF retired phrasing gone: ${retired}`);
+	}
+	// OFF is described as "no per-turn verdict", and ## 1 stays the judge.
+	assert.ok(text.includes("Constraint recognition is off in this profile"), "OFF states that recognition is off");
+	assert.ok(text.includes("no per-turn structural-tag verdict"), "OFF states that no verdict is rendered");
+	assert.ok(text.includes("Whether to delegate at all is still judged by ## 1 alone"), "## 1 stays the only judge of whether to delegate");
+	// A team is the preferred channel only under the two legitimate ways.
+	assert.ok(text.includes("Agent Teams (spawn_teammate assembly, team_task_* on the shared board, send_message/wait_agent to collaborate) is the preferred channel"), "teams framed as a channel, not a default");
+	assert.ok(text.includes("only when the user explicitly asks in conversation"), "user-requested path preserved");
+	assert.ok(text.includes("or when a ## 1 (a)/(b) case genuinely needs standing members"), "the ## 1 (a)/(b) path is named");
+	assert.ok(text.includes("never form a team for the sake of it"), "never-for-the-sake-of-it preserved");
+	// The miss/hit/legacy variants all name the same structural fact and the
+	// same fixed discipline clauses.
+	for (const line of LEGACY_TEAMS_LINES.slice(7)) {
+		assert.ok(text.includes(line), "discipline clause preserved verbatim");
+	}
+});
 
-test("delegation block: structural-advantage calibration, retired thresholds gone", () => {
-	assert.ok(DELEGATION_SECTION_TEXT.startsWith("## 1. Delegate for Perspective and Isolation"), "heading numbering intact");
-	for (const retired of ["Delegate by Default", "bloats this session", "<200 lines", "<50 lines", "costlier in the long run"]) {
-		assert.ok(!DELEGATION_SECTION_TEXT.includes(retired), `retired bloat-era phrasing gone: ${retired}`);
+// ---- 4a. internal error fails CONSERVATIVE to the static not-hit text ------------
+
+test("doctrine renderer fails conservative: the catch falls back to the static not-hit text, never the OFF/teams-first text", () => {
+	// The doctrine closure's try block is two statements — a readBool (which
+	// swallows its own getter errors to undefined) and the pure
+	// teamsDoctrineText — so the catch is defensive against future refactors
+	// rather than reachable from today's inputs. Pin the fallback TARGET on
+	// both ends: (1) the source must route the catch to the not-hit variant
+	// (constraintsEnabled: true, never the OFF variant that used to carry
+	// "ALL child delegation defaults to Agent Teams"); (2) that target is a
+	// static body that depends on no classifier verdict and never suggests
+	// a team.
+	const source = readFileSync(join(ROOT, "host/teams.js"), "utf8");
+	const catchBlock = source.slice(source.indexOf("Fail CONSERVATIVE"), source.indexOf("payload: (context)"));
+	assert.ok(catchBlock.length > 0, "the doctrine catch block is located");
+	assert.ok(
+		catchBlock.includes("return teamsDoctrineText({ constraintsEnabled: true, hitTags: [] });"),
+		"the catch must return the not-hit variant",
+	);
+	assert.ok(!catchBlock.includes("constraintsEnabled: false"), "the catch must not return the constraints-OFF variant");
+	// The target: byte-identical to the ON/miss head every non-hit session
+	// reads, classifier-independent, and never suggesting a team.
+	const target = teamsDoctrineText({ constraintsEnabled: true, hitTags: [] });
+	assert.ok(target.startsWith(DELEGATION_SECTION_TEXT), "the delegation block still renders (never silence)");
+	assert.ok(target.includes("No team-constraint combination hit"), "the not-hit trigger pair is what renders");
+	assert.ok(target.includes("a resident Agent Team is not suggested"), "the fallback never suggests a team");
+	assert.ok(!target.includes("Constraint recognition is off in this profile"), "not the OFF variant");
+	assert.ok(!target.includes("defaults to Agent Teams"), "never the teams-first text");
+	// Every discipline clause survives the fallback.
+	for (const line of LEGACY_TEAMS_LINES.slice(7)) {
+		assert.ok(target.includes(line), "discipline clause preserved verbatim through the fallback");
+	}
+});
+
+// ---- 4b. the delegation block carries the 2026-11-29 self-first policy --------
+
+test("delegation block: act-by-default policy, retired nudges gone", () => {
+	assert.ok(DELEGATION_SECTION_TEXT.startsWith("## 1. Act in This Session by Default"), "heading numbering intact");
+	for (const retired of [
+		"Delegate by Default",
+		"bloats this session",
+		"<200 lines",
+		"<50 lines",
+		"costlier in the long run",
+		// Retired on 2026-11-29: the heavy-work tie-breaker routed heavy
+		// work to a child, and the trigger list swept ordinary
+		// investigations (uncertain-location searches, multi-file work,
+		// large refactors, recon) into delegation.
+		"Tie-breaker",
+		"uncertain-location searches",
+		"multi-file investigations",
+		"large refactors",
+		"economy lane first",
+	]) {
+		assert.ok(!DELEGATION_SECTION_TEXT.includes(retired), `retired phrasing gone: ${retired}`);
 	}
 	for (const anchor of [
-		"fresh child context",
-		"model/effort lane",
-		"independent review",
-		"falsification",
-		"smoke testing",
-		"economy lane first",
-		"iterate-and-probe loop",
-		"prompt-cache prefix",
+		// The default is in-session work, and its reason is the context
+		// this session already holds plus the warm cache.
+		"Default: do the work here",
+		"warm prompt cache",
+		// Exactly two delegable classes.
+		"Delegate ONLY when one holds",
+		"context hygiene",
+		"a second perspective",
+		// Weight / volume / pressure / parallelism are non-reasons, and the
+		// section wins over conflicting base guidance.
+		"Parallelism alone is not a trigger",
+		"context pressure is high",
+		"this section decides",
+		// Scope of that override: base guidance only, never this doctrine's
+		// own sections (so §3 verification and §4 boundaries keep their force).
+		"Base guidance means the host prompt, tool descriptions, and skills",
+		"the other sections of this doctrine keep their full force",
+		// Pressure response: narrow + persist + fold.
+		"narrow the reads",
+		".dsh-switchman/",
+		"let the fold run",
+		// Self-contained prompts and in-session integration of results.
+		"never a fork of the reasoning it should audit",
+		"THIS session integrates them",
 		"conclusions need no user sign-off",
 	]) {
-		assert.ok(DELEGATION_SECTION_TEXT.includes(anchor), `calibration anchor present: ${anchor}`);
+		assert.ok(DELEGATION_SECTION_TEXT.includes(anchor), `self-first anchor present: ${anchor}`);
 	}
+});
+
+// ---- 4c. the watermark copy no longer nudges toward delegation ----------------
+
+test("watermark lines answer pressure with narrower reads, never with a delegation nudge", () => {
+	const lines = [
+		["soft", renderRootWatermark("soft", {})],
+		["soft (dynamic cost)", renderRootWatermark("soft", { reason: "dynamic_cost" })],
+		["hard", renderRootWatermark("hard", {})],
+		["hard (dynamic growth)", renderRootWatermark("hard", { reason: "dynamic_growth" })],
+		["force", renderRootWatermark("force", {})],
+		["force (auto handover armed)", renderRootWatermark("force", { autoHandover: true, tool: true })],
+		["force (handover phase: backup)", renderRootWatermark("force", { phase: "backup" })],
+		["force (cooldown)", renderRootWatermark("force", { autoHandover: true, cooldown: true })],
+		["protocol", PROTOCOL_ROOT_TEXT],
+		["paused", PAUSED_LINE],
+	];
+	// Retired nudges (2026-11-29): pressure used to be answered by handing
+	// the reading to a child. The soft line may still NAME the one narrow
+	// delegable case, but it must not tell the model to prefer delegating.
+	const nudges = [
+		/prefer delegat/u,
+		/delegat\w* the (bulk|remaining) reading/u,
+		/over reading more context yourself/u,
+		/details stay actionable in the child/u,
+		/or delegate the remaining/u,
+		/via subagent\/workflow/u,
+	];
+	for (const [name, line] of lines) {
+		assert.ok(line.length > 0, `${name} renders a line`);
+		for (const nudge of nudges) {
+			assert.doesNotMatch(line, nudge, `${name} must not carry a delegation nudge`);
+		}
+		// MODEL-VISIBILITY policy (cache-stability invariant): no model-facing
+		// watermark line carries a digit — no token counts, budgets, or
+		// percentages. Pinned over every rendered variant so a future branch
+		// (dynamic_cost, phase lines, …) cannot reintroduce one unnoticed.
+		assert.doesNotMatch(line, /\d/u, `${name} must be digit-free`);
+	}
+	// The protocol paraphrase describes the soft line as narrowing reads.
+	assert.match(PROTOCOL_ROOT_TEXT, /a soft line asks you to narrow the reads now/u);
+	// The pressure response is the self-first one: narrow reads + persist.
+	assert.match(renderRootWatermark("soft", {}), /narrow the reads now/u);
+	assert.match(renderRootWatermark("soft", {}), /\.dsh-switchman\//u);
+	assert.match(renderRootWatermark("soft", { reason: "dynamic_cost" }), /targeted ranges/u);
 });
 
 // ---- 5. hit: the §4.4.1 conjunction suggests a resident team ----------------------
@@ -206,7 +381,14 @@ test("structural conjunction hit (≥2 tags) swaps the trigger lines via the tai
 	assert.ok(!text.includes("Team-constraint combination hit (parallelizable + permission_boundary)"), "hit intro must NOT be in the head");
 	const delta = payload.text({ agent: AGENT("s-hit") });
 	assert.ok(delta.includes("[SWITCHMAN:CONSTRAINTS] Team-constraint combination hit (parallelizable + permission_boundary)"));
-	assert.ok(delta.includes("child delegation defaults to Agent Teams"), "hit variant keeps the teams-first channel");
+	// 2026-11-29 self-first wording: a hit meets the STRUCTURAL precondition;
+	// it does not make delegation the default. ## 1 still decides whether to
+	// delegate, and the team is the preferred channel once it does.
+	assert.ok(delta.includes("the structural precondition for a resident Agent Team is met"), "hit states the precondition, not an order");
+	assert.ok(delta.includes("Whether to delegate at all is still ## 1's call"), "## 1 stays the judge on a hit");
+	assert.ok(delta.includes("when ## 1 warrants delegation Agent Teams is the preferred channel"), "hit variant frames teams as the preferred channel");
+	assert.ok(!delta.includes("child delegation defaults to Agent Teams"), "retired: a hit no longer makes teams the default");
+	assert.ok(!delta.includes("assemble autonomously"), "retired: autonomous-assembly wording");
 	// Combined channels carry today's information: the delta's hit lines plus
 	// the head's fixed body (delegation block + every discipline clause).
 	const head = teamsDoctrineText({ constraintsEnabled: true, hitTags: [] });
@@ -284,7 +466,11 @@ test("no recorded tags renders the miss variant in the head and zero delta bytes
 	const { section, payload } = mount(ctx, cfg(true, true));
 	const text = section.text({ agent: AGENT("s-miss-empty") });
 	assert.ok(text.includes("No team-constraint combination hit"), "miss intro present");
-	assert.ok(text.includes("stateless subagent / subagent_fork single dispatch plus on-demand skills is the default delegation path"), "default path restated");
+	// 2026-11-29: "default delegation path" read as "delegating is the
+	// default"; the miss line now scopes the channel to "when ## 1 warrants
+	// delegation".
+	assert.ok(text.includes("when ## 1 warrants delegation, stateless subagent / subagent_fork single dispatch plus on-demand skills is the default channel"), "default channel restated, scoped by ## 1");
+	assert.ok(!text.includes("is the default delegation path"), "retired: unscoped 'default delegation path'");
 	assert.ok(!text.includes("ALL child delegation defaults to Agent Teams"), "unconditional teams trigger is gone");
 	assert.ok(text.includes("only when the user explicitly asks in conversation"), "manual override path preserved");
 	assert.equal(payload.text({ agent: AGENT("s-miss-empty") }), "", "miss renders zero delta bytes");

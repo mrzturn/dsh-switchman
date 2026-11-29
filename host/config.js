@@ -131,7 +131,12 @@ export const Config = z.object({
 	dispatchEnforce: z.union(["off", "advice", "enforce"]).default("advice").volatile(),
 
 	// --- Phase 3: context watermark control --------------------------------
-	/** Soft watermark: advisory banner + delegation nudge (tokens). */
+	/** Soft watermark: advisory banner — narrow reads, persist intermediates
+	 *  (tokens); it no longer nudges toward delegation (2026-11-29). The
+	 *  soft tier fires at max(this value, session-start baseline + 20k): the
+	 *  count is wire-domain (system prompt + tool schemas), so an early
+	 *  session sits far above zero and must not read as "under pressure"
+	 *  from its first turn (host/context-watch.js SOFT_HEADROOM_TOKENS). */
 	wmSoftTokens: z.number().min(1000).max(10000000).default(80000).volatile(),
 	/** Hard watermark: read budget tightens, wrap-up advised (tokens). 100k
 	 *  sits just above the trim pressure line (45% of the 200k effective
@@ -213,18 +218,18 @@ export const Config = z.object({
 	 *  default upgrade; [2026-11-20]-[default promoted back to ON]-[the
 	 *  maintainer's proven desktop config runs teams mode; the constraint
 	 *  gate below still keeps resident-team suggestions conditional.]).
-	 *  ON = inject the delegation doctrine (the `## 一`
-	 *  delegate-by-default block extracted from the persona suffix, order
-	 *  10250) plus the `[SWITCHMAN:TEAMS]` section, keep the DSH child-model
-	 *  whitelist detection in the pools table, and asynchronously ensure the
-	 *  agent-team-profile bundle is enabled. With the constraint layer ON the
-	 *  teams-suggestion clause is conditional (a ≥2 structural-tag hit
-	 *  suggests teams; a miss keeps stateless subagents + on-demand skills as
-	 *  the default path); with the constraint layer OFF it falls back to the
-	 *  original delegate-by-default text. OFF = plain subagent dispatch
-	 *  mode: no delegation or teams doctrine at all, no whitelist detection
-	 *  (the DSH factory conservative team policy takes over); the bundle is
-	 *  never disabled and the whitelist is never cleared. */
+	 *  ON = inject the delegation doctrine (the `## 1` act-by-default block
+	 *  owned by host/teams.js, order 10250) plus the `[SWITCHMAN:TEAMS]`
+	 *  section, keep the DSH child-model whitelist detection in the pools
+	 *  table, and asynchronously ensure the agent-team-profile bundle is
+	 *  enabled. With the constraint layer ON the teams-suggestion clause is
+	 *  conditional (a ≥2 structural-tag hit suggests teams; a miss keeps
+	 *  stateless subagents + on-demand skills as the default path); with the
+	 *  constraint layer OFF the teams trigger falls back to the original
+	 *  unconditional text. OFF = plain subagent dispatch mode: no delegation
+	 *  or teams doctrine at all, no whitelist detection (the DSH factory
+	 *  conservative team policy takes over); the bundle is never disabled
+	 *  and the whitelist is never cleared. */
 	teamsMode: z.boolean().default(true).volatile(),
 	/** Replace-sync the dispatch model union (the six pools plus modelRank)
 	 *  into DSH's subagent model-selection whitelist

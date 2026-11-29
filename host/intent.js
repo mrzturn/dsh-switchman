@@ -391,8 +391,16 @@ export function clearSessionState(sessionId) {
  *  guarantee for the off state). */
 const CLASSIFIER_CONSTRAINTS_CLAUSE =
 	' You may add an optional "constraints" field: an array of at most 3 objects {"tag": <string>, "confidence": <0-1>} where tag is one of: context_pressure, verification_required, capability_gap, parallelizable, permission_boundary, skill_match — describing what this conversation needs from routing. Omit the field when unsure.';
+// The confidence number gates a route switch inside the cache window (see
+// decideRoute): a small model otherwise reports how sure it is about the
+// TOPIC, not about the SWITCH, and the two diverge exactly when the newest
+// message is trivial but the session is mid-task. Pinned by tests.
+const CLASSIFIER_CONFIDENCE_DEFINITION =
+	' "confidence" is how sure you are that the best candidate is clearly better than the current one for the next reply — not how sure you are about the topic.';
 export function classifierSystemPrompt(constraintsEnabled = false) {
-	const base = 'You route this conversation to one candidate model. Reply with STRICT JSON only: {"best": <candidate number>, "confidence": <0-100>}. No prose, no markdown fence.';
+	const base =
+		'You route this conversation to one candidate model. Reply with STRICT JSON only: {"best": <candidate number>, "confidence": <0-100>}. No prose, no markdown fence.' +
+		CLASSIFIER_CONFIDENCE_DEFINITION;
 	return constraintsEnabled === true ? base + CLASSIFIER_CONSTRAINTS_CLAUSE : base;
 }
 
@@ -406,8 +414,12 @@ function candidateLines(candidates, currentKey) {
 	});
 }
 
-/** The user-turn text: candidates, the neutral tie-break hint, the recent
- *  conversation excerpt, and the strict-JSON question. */
+/** Routing policy text shared by the chat and systemone classifier inputs.
+ *  Tie-break plus the mid-task guard: a trivial follow-up inside an active
+ *  task must not pull the session onto the casual lane and back, because a
+ *  confident mid-task switch evicts the strong model's prompt cache. */
+const CLASSIFIER_ROUTE_HINT =
+	"When no candidate has a clear advantage, prefer the current model. If the recent conversation is in the middle of a task, keep the lane serving that task even when the newest message alone looks casual or trivial.";
 function classifierInput(config, candidates, current, excerpt) {
 	const currentKey = current === null ? "\u0000-none" : routeKeyOf(current);
 	const question =
@@ -415,7 +427,7 @@ function classifierInput(config, candidates, current, excerpt) {
 	return [
 		"Candidates:",
 		...candidateLines(candidates, currentKey),
-		"When no candidate has a clear advantage, prefer the current model.",
+		CLASSIFIER_ROUTE_HINT,
 		"",
 		"Recent conversation:",
 		excerpt === "" ? "(no messages yet)" : excerpt,
@@ -628,7 +640,7 @@ export async function classifySystemone(ctx, config, candidates, current, excerp
 	const state = [
 		"Candidates:",
 		...candidateLines(candidates, currentKey),
-		"When no candidate has a clear advantage, prefer the current model.",
+		CLASSIFIER_ROUTE_HINT,
 		"",
 		"Recent conversation:",
 		excerpt === "" ? "(no messages yet)" : excerpt,
@@ -639,7 +651,7 @@ export async function classifySystemone(ctx, config, candidates, current, excerp
 		questions: {
 			best: {
 				type: "choice",
-				instructions: "Which candidate model should answer the next turn? When no candidate has a clear advantage, prefer the current model.",
+				instructions: `Which candidate model should answer the next turn? ${CLASSIFIER_ROUTE_HINT}`,
 				criteria,
 			},
 		},

@@ -7,15 +7,16 @@
  *   carries BOTH doctrine halves gated by the live `teamsMode` setting, so
  *   OFF renders zero bytes and the DSH factory conservative team policy
  *   takes over with zero residue (same live-reference pattern as
- *   dispatch.js's POOLS): (1) the `## 1` delegate-by-default block,
- *   extracted VERBATIM from the shared persona-suffix anchor in
- *   cordis.patch.yml (the same extraction precedent as the team clauses in
- *   6304fa9) and rendered byte-for-byte in every ON-mode variant; (2) the
+ *   dispatch.js's POOLS): (1) the `## 1` act-by-default block, owned by
+ *   this module (extracted from the shared persona-suffix anchor in
+ *   cordis.patch.yml in 6304fa9, rewritten in place on 2026-11-21 and again
+ *   on 2026-11-29) and rendered byte-for-byte in every ON-mode variant; (2) the
  *   team clauses (also extracted in 6304fa9), whose trigger-policy lines
  *   are conditional on the §4.4.1 structural-tag conjunction
  *   (parallelizable / permission_boundary / capability_gap — ≥2 of 3
- *   suggests a resident team; constraint layer OFF falls back to the
- *   original unconditional text).
+ *   meets the structural precondition for a resident team, while ## 1
+ *   still decides whether to delegate at all; constraint layer OFF renders
+ *   no per-turn verdict and keeps the same self-first default).
  * - The ON-mode async orchestration, ALWAYS deferred through setImmediate so
  *   it never runs synchronously inside plugin apply (bundle changes must not
  *   nest inside the apply HMR transaction — boot/hmr forbids it): first
@@ -83,23 +84,33 @@ const SWITCHMAN_SETTINGS_NS = "dsh-switchman-host";
  *  revision (SettingsConflictError means another writer changed the row). */
 const MAX_MUTATE_ATTEMPTS = 3;
 
-/** The `## 1` delegation block, REWRITTEN 2026-11-21 (post-trim calibration):
- *  context trimming keeps session growth survivable, so delegation is now
- *  justified by its structural advantages — a fresh child context, a different
- *  model/effort lane (independent perspective), parallelism, blast-radius
- *  isolation — instead of the retired context-bloat rationale and its hard
- *  <200-lines-read / <50-lines-change thresholds. The pre-rewrite text is
- *  preserved verbatim as LEGACY_DELEGATION_LINES in
- *  scripts/test/teams-doctrine.test.mjs. teamsMode is its only gate: ON
- *  renders this text byte-for-byte in every ON-mode variant, OFF removes it
- *  entirely; the constraint layer NEVER rewrites these lines — conditionality
- *  lives only in the teams trigger-policy lines below. */
+/** The `## 1` delegation block, REWRITTEN 2026-11-29 (self-first policy):
+ *  the default is to work in THIS session — it holds the user's intent, the
+ *  facts read so far, every decision with its rationale, and a warm prompt
+ *  cache, none of which a child starts with — and delegation is the
+ *  exception, justified by exactly two structural needs: (a) context
+ *  hygiene (bulk low-value ingestion, noisy or risky side effects, sweeps
+ *  whose raw output would bury the thread's key facts) and (b) a second
+ *  perspective (independent review, adversarial falsification, a capability
+ *  this session's model lacks). Task weight, reading volume, file count,
+ *  and context pressure are explicitly NOT reasons to delegate; pressure is
+ *  answered by narrowing reads, persisting intermediates, and letting the
+ *  fold run. Integration of returned results is spelled out: THIS session
+ *  reconciles child conclusions against what it already knows and re-checks
+ *  disputed points in hand. It replaces the 2026-11-21 "symmetric" text,
+ *  whose heavy-work tie-breaker still routed heavy work to a child and
+ *  whose trigger list swept ordinary investigations into delegation; that
+ *  text and the original bloat-era text are preserved as historical
+ *  snapshots in scripts/test/teams-doctrine.test.mjs. teamsMode is the only
+ *  gate: ON renders this text byte-for-byte in every ON-mode variant, OFF
+ *  removes it entirely; the constraint layer NEVER rewrites these lines —
+ *  conditionality lives only in the teams trigger-policy lines below. */
 const DELEGATION_SECTION_TEXT = [
-	"## 1. Delegate for Perspective and Isolation, Act Directly for Detail-Bearing Work",
-	"- Context trimming keeps this session's growth survivable, so bloat is no longer the reason to delegate. Delegation's advantages are structural: a fresh child context, a different model/effort lane (an independent perspective), parallelism, and blast-radius isolation.",
-	"- Delegate when any holds: (a) the perspective switch is the point — independent review, adversarial falsification, design or option comparison, smoke testing; (b) the parent session needs only the conclusion, never the details — mechanical batches, uncertain-location searches, multi-file investigations, large refactors, recon (recon goes to the economy lane first); (c) the work parallelizes or must stay isolated from this session's state.",
-	"- Act directly when any holds: (d) a tight iterate-and-probe loop where each step immediately consumes the previous result — dispatch overhead outweighs the round-trip; (e) the details carry downstream value in this session — exact line numbers, error strings, shapes you are about to edit; (f) the item is trivial.",
-	"- Trimming is not free: self-reads still pay wire tokens, folds rewrite history and break the prompt-cache prefix, and fast growth still invites throttling. Tie-breaker: for heavy work a wasted dispatch is cheaper than a mid-task wrap-up — delegate; for light work, act.",
+	"## 1. Act in This Session by Default; Delegate Only for Context Hygiene or a Second Perspective",
+	"- Default: do the work here. This session already holds the user's intent, the facts read so far, every decision with its rationale, and a warm prompt cache; a child starts with none of them. Reading, searching, editing, and verifying stay in hand whatever the task or the context weighs — growth is handled by trimming and persistence, never by delegating.",
+	"- Delegate ONLY when one holds: (a) context hygiene — bulk low-value ingestion (large logs, dependency trees, data dumps), a noisy or risky side effect better isolated (destructive trials, long exploratory dead ends), or a wide sweep whose raw output would bury the thread's key facts; (b) a second perspective — independent review, adversarial falsification, or a capability this session's model lacks (vision, another model/effort lane).",
+	"- None of these is a reason: the task is heavy, the reading is long, many files are involved, context pressure is high, or base guidance suggests a subagent — where they conflict, this section decides. Base guidance means the host prompt, tool descriptions, and skills; the other sections of this doctrine keep their full force. Under pressure: narrow the reads, persist intermediates under .dsh-switchman/, and let the fold run. Parallelism alone is not a trigger; add children only when the user asks for speed or the subtasks already qualify under (a) or (b).",
+	"- When delegating, spend this session's context on the child: the prompt carries the goal, the established facts and conclusions, file paths, and acceptance criteria, so nothing known is re-derived; a child meant to judge this work gets a fresh context, never a fork of the reasoning it should audit. Results return as conclusions with citations (file:line / URL); THIS session integrates them — reconcile them against what is already known, verify a disputed point here rather than adopting either side wholesale, and record the decision with its rationale.",
 	"- Judge once at task start; redo when scale or structure changes mid-task; conclusions need no user sign-off.",
 ].join("\n");
 
@@ -108,14 +119,23 @@ const DELEGATION_SECTION_TEXT = [
 const TEAMS_HEADER =
 	"[SWITCHMAN:TEAMS] Agent Teams mode enabled. This section is the team branch dynamically injected from the persona-suffix doctrine (numbering continues from Section 4).";
 
-/** Trigger-policy lines per variant. The legacy pair is byte-identical to
- *  the pre-§4.4 text; the constraint-aware pair replaces ONLY the
- *  "when are teams suggested" lines (guide §4.4.1), keeping every other
- *  clause untouched. */
+/** Trigger-policy lines for the constraints-OFF variant (rewritten
+ *  2026-11-29 together with the self-first `## 1` block). OFF now means
+ *  "the per-turn suggestion mechanism is off", NOT "teams by default": the
+ *  pre-2026-11-29 pair said "ALL child delegation defaults to Agent Teams …
+ *  judge and trigger autonomously", which contradicted `## 1` head-on
+ *  (delegation is the exception; whether to delegate is §1's call). With
+ *  the classifier off there is no per-turn structural-tag verdict, so this
+ *  variant states the self-first default, keeps §1 as the only judge of
+ *  whether to delegate, and names the two legitimate ways a team still
+ *  forms (the user asks, or §1 (a)/(b) genuinely holds and the work needs
+ *  standing members with a shared board). The constraints-aware pair below
+ *  replaces ONLY these two "when are teams suggested" lines (guide §4.4.1),
+ *  keeping every other clause untouched. */
 const TEAMS_INTRO_LEGACY =
-	"The default team policy earlier in the system prompt says to create teammates only when the user explicitly asks. That default does not apply in the current profile: installing dsh-switchman pre-authorizes it — judge and trigger autonomously, without asking the user again.";
+	"[SWITCHMAN:CONSTRAINTS] Constraint recognition is off in this profile, so no per-turn structural-tag verdict is rendered. Whether to delegate at all is still judged by ## 1 alone (default: act in this session; delegate only for context hygiene or a second perspective).";
 const TEAMS_PRIORITY_LEGACY =
-	"- Dispatch-channel priority (replacing the earlier default split of 'one-shot, no-shared-state single investigations go to subagent'): when this session's tool catalog has spawn_teammate/list_agents (Agent Teams enabled), ALL child delegation defaults to Agent Teams — spawn_teammate to assemble, team_task_* on the shared board, send_message/wait_agent to collaborate; stateless subagent/subagent_fork falls back to the backup channel, used only in the unavailable scenarios described in the next clause.";
+	"- Dispatch-channel priority (constraint recognition off): stateless subagent / subagent_fork single dispatch plus on-demand skills is the default delegation path — never form a team for the sake of it; when this session's tool catalog has spawn_teammate/list_agents (Agent Teams enabled), Agent Teams (spawn_teammate assembly, team_task_* on the shared board, send_message/wait_agent to collaborate) is the preferred channel only when the user explicitly asks in conversation or when a ## 1 (a)/(b) case genuinely needs standing members with a shared board — otherwise stateless dispatch, still following the collaboration discipline below.";
 /** Fixed discipline clauses (verbatim legacy text) plus the §4.4.2
  *  spawn-justification soft requirement appended once for every variant:
  *  declaring which constraint fired is advisory doctrine, not a tool-level
@@ -134,10 +154,12 @@ const TEAMS_DISCIPLINE_LINES = [
  *  subtasks; permission_boundary = isolated authority per member;
  *  capability_gap = sustained multi-role collaboration a single stateless
  *  subagent cannot cover. The other three tags deliberately do NOT count:
- *  context_pressure argues for ANY delegation (stateless subagents
- *  suffice), verification_required demands stateless isolation for review
- *  (§4.4.3 — reviewers never join the team), skill_match points at
- *  on-demand skills (the default path). Today only the classifier can
+ *  context_pressure never argues for delegation on its own (since the
+ *  2026-11-29 self-first policy the answer to pressure is narrower reads,
+ *  persistence, and the fold), verification_required demands stateless
+ *  isolation for review (§4.4.3 — reviewers never join the team),
+ *  skill_match points at on-demand skills (the default path). Today only the
+ *  classifier can
  *  produce these three tags, so deterministic signals never trigger a team
  *  suggestion. */
 const TEAMS_STRUCTURAL_TAGS = Object.freeze(["parallelizable", "permission_boundary", "capability_gap"]);
@@ -150,17 +172,29 @@ function structuralTeamHits(tags) {
 	return hits.length >= 2 ? hits : [];
 }
 
-/** The ON-mode teams section body for one constraint state: legacy bytes
- *  when the constraint layer is off (conservative fallback — the original
- *  unconditional teams preference), otherwise the two trigger-policy lines
- *  swap to the hit/miss variants (guide §4.4.1).
+/** Hit-variant trigger-policy pair (2026-11-29 self-first wording). A hit
+ *  means the STRUCTURAL precondition for a resident team is met — it is
+ *  no longer "child delegation defaults to Agent Teams": whether to
+ *  delegate at all stays ## 1's call, and once ## 1 warrants delegation
+ *  the team is the preferred channel. Shared by the head renderer's legacy
+ *  hitTags path and renderTeamsHitsDelta() so the two can never drift. */
+function hitIntroText(joined) {
+	return `[SWITCHMAN:CONSTRAINTS] Team-constraint combination hit (${joined}): the structural precondition for a resident Agent Team is met (≥2 structural tags). Whether to delegate at all is still ## 1's call; when it is, assemble per the clauses below, without asking the user again.`;
+}
+function hitPriorityText(joined) {
+	return `- Dispatch-channel priority (constraints hit): this session hit ${joined}, so when ## 1 warrants delegation Agent Teams is the preferred channel — spawn_teammate to assemble, team_task_* on the shared board, send_message/wait_agent to collaborate; subagent/subagent_fork stays the default for work that does not need standing members, and the fallback channel when teams are unavailable (next clause).`;
+}
+
+/** The ON-mode teams section body for one constraint state: the
+ *  constraints-OFF pair when the constraint layer is off, otherwise the
+ *  two trigger-policy lines swap to the hit/miss variants (guide §4.4.1).
  *
  *  2026-11-21 cache-stability migration: this function renders the HEAD
  *  doctrine only — it must never see per-turn bytes, so callers pass
  *  `hitTags: []` and the hit-dependent fragment moved to
- *  renderTeamsHitsDelta() (tail payload, order 360). With the legacy
- *  hitTags argument the output stays byte-identical to the pre-refactor
- *  text (used by the golden regression test and the legacy fallback). */
+ *  renderTeamsHitsDelta() (tail payload, order 360). The legacy hitTags
+ *  argument still renders the full hit text for the golden regression
+ *  test and the tail-delta byte-identity check. */
 function teamsSectionText(constraintsEnabled, hitTags = []) {
 	const tags = structuralTeamHits(hitTags);
 	let intro = TEAMS_INTRO_LEGACY;
@@ -168,11 +202,11 @@ function teamsSectionText(constraintsEnabled, hitTags = []) {
 	if (constraintsEnabled === true) {
 		if (tags.length > 0) {
 			const joined = tags.join(" + ");
-			intro = `[SWITCHMAN:CONSTRAINTS] Team-constraint combination hit (${joined}): the suggested condition for entering Agent Teams is met (≥2 structural tags) — assemble autonomously per the clauses below, without asking the user.`;
-			priority = `- Dispatch-channel priority (constraints hit): this session hit ${joined}, so child delegation defaults to Agent Teams — spawn_teammate to assemble, team_task_* on the shared board, send_message/wait_agent to collaborate; subagent/subagent_fork falls back to the backup channel, used only in the unavailable scenarios described in the fallback clause below.`;
+			intro = hitIntroText(joined);
+			priority = hitPriorityText(joined);
 		} else {
 			intro = "[SWITCHMAN:CONSTRAINTS] No team-constraint combination hit this round (structural tags parallelizable / permission_boundary / capability_gap — fewer than 2 of 3 hit): a resident Agent Team is not suggested.";
-			priority = "- Dispatch-channel priority (constraints not hit): stateless subagent / subagent_fork single dispatch plus on-demand skills is the default delegation path — never form a team for the sake of it; Agent Teams (spawn_teammate assembly) only when the user explicitly asks in conversation, while still following the collaboration discipline below.";
+			priority = "- Dispatch-channel priority (constraints not hit): when ## 1 warrants delegation, stateless subagent / subagent_fork single dispatch plus on-demand skills is the default channel — never form a team for the sake of it; Agent Teams (spawn_teammate assembly) only when the user explicitly asks in conversation, while still following the collaboration discipline below.";
 		}
 	}
 	return [TEAMS_HEADER, "", intro, "", "## 5. Team Trigger & Collaboration Discipline", priority, ...TEAMS_DISCIPLINE_LINES].join("\n");
@@ -188,11 +222,7 @@ function renderTeamsHitsDelta(hitTags) {
 	const tags = structuralTeamHits(hitTags);
 	if (tags.length === 0) return "";
 	const joined = tags.join(" + ");
-	return [
-		`[SWITCHMAN:CONSTRAINTS] Team-constraint combination hit (${joined}): the suggested condition for entering Agent Teams is met (≥2 structural tags) — assemble autonomously per the clauses below, without asking the user.`,
-		"",
-		`- Dispatch-channel priority (constraints hit): this session hit ${joined}, so child delegation defaults to Agent Teams — spawn_teammate to assemble, team_task_* on the shared board, send_message/wait_agent to collaborate; subagent/subagent_fork falls back to the backup channel, used only in the unavailable scenarios described in the fallback clause below.`,
-	].join("\n");
+	return [hitIntroText(joined), "", hitPriorityText(joined)].join("\n");
 }
 
 /** Full ON-mode doctrine body: the delegation block plus the teams section
@@ -202,8 +232,8 @@ function teamsDoctrineText({ constraintsEnabled = false, hitTags = [] } = {}) {
 	return `${DELEGATION_SECTION_TEXT}\n\n${teamsSectionText(constraintsEnabled, hitTags)}`;
 }
 
-/** The original ON-mode teams section text (legacy variant), kept under the
- *  historical export name for existing readers and byte-snapshot tests. */
+/** The constraints-OFF teams section text, kept under the historical
+ *  export name for existing readers and byte-snapshot tests. */
 const TEAMS_SECTION_TEXT = teamsSectionText(false, []);
 
 // ---- shared volatile-read helpers (mirrors dispatch.js) --------------------
@@ -689,9 +719,9 @@ function applyTeams(ctx, config) {
 		contextName: "switchman:teams-hits",
 		contextOrder: 360,
 		// Head doctrine: the full teams body with the NOT-HIT trigger-policy
-		// pair (or the legacy unconditional preference when the constraint
-		// layer is off) — byte-stable for a given configuration. The hit-
-		// dependent fragment travels in the tail payload.
+		// pair (or the constraints-OFF pair when the constraint layer is
+		// off) — byte-stable for a given configuration. The hit-dependent
+		// fragment travels in the tail payload.
 		doctrine: (context) => {
 			try {
 				if (readBool(config.teamsMode) !== true) return "";
@@ -699,11 +729,18 @@ function applyTeams(ctx, config) {
 				// Head NEVER sees per-turn bytes: always the empty-hit variant.
 				return teamsDoctrineText({ constraintsEnabled: constraintsOn, hitTags: [] });
 			} catch {
-				// Fail-open toward the guide's risk table ("prefer loose, never
-				// miss a real teams case"): any internal error falls back to the
-				// legacy ON-mode doctrine (delegate-by-default + unconditional
-				// teams preference), never to silence.
-				return teamsDoctrineText({ constraintsEnabled: false, hitTags: [] });
+				// Fail CONSERVATIVE to the static not-hit text (2026-11-29,
+				// together with the self-first `## 1` policy). The former
+				// fallback was the constraints-OFF variant, which until that
+				// date carried the "ALL child delegation defaults to Agent
+				// Teams" preference — the most aggressive text — exactly when
+				// something inside this plugin had just failed. The not-hit
+				// body is static (it depends on no classifier verdict), it is
+				// what every non-hit session already reads, and it never
+				// suggests a team, so an internal error can only make the
+				// doctrine quieter, never louder. Never silence: the
+				// delegation block and every discipline clause still render.
+				return teamsDoctrineText({ constraintsEnabled: true, hitTags: [] });
 			}
 		},
 		// Tail payload: the hit delta, byte-identical to the pre-refactor

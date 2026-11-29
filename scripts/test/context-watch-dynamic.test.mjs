@@ -5,11 +5,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+	applyContextWatch,
 	combineTier,
 	dynamicVerdictOf,
+	levelOf,
 	noteCacheWindow,
 	recordSample,
 	rootTierOf,
+	softThresholdFor,
+	SOFT_HEADROOM_TOKENS,
 } from "../../host/context-watch.js";
 
 const TH = { soft: 80000, hard: 100000, force: 200000 };
@@ -125,6 +129,119 @@ test("fail-open: hostile state degrades to the fixed ladder", () => {
 	const state = fakeState();
 	state.samples = new Proxy(new Map(), { get() { throw new Error("boom"); } });
 	assert.deepEqual(rootTierOf(state, fakeConfig(), "s", 90000, TH, false), { level: "soft", reason: null });
+});
+
+// ---- soft tier: relative to the session-start baseline (2026-11-29) -----------
+
+test("softThresholdFor: max(absolute soft, baseline + headroom); invalid baseline fails open", () => {
+	// Low baseline (a tiny session) → the absolute line governs.
+	assert.equal(softThresholdFor(TH, 10000), 80000);
+	assert.equal(softThresholdFor(TH, 60000), 80000, "baseline + headroom equals the absolute line → absolute");
+	// High baseline (a session that starts near the old soft line) → the
+	// raised line governs, so the soft directive does not sit on the session
+	// from its first turn.
+	assert.equal(softThresholdFor(TH, 82000), 82000 + SOFT_HEADROOM_TOKENS);
+	assert.equal(softThresholdFor(TH, 150000), 170000);
+	// Fail-open: no usable baseline → the absolute line.
+	assert.equal(softThresholdFor(TH, null), 80000);
+	assert.equal(softThresholdFor(TH, undefined), 80000);
+	assert.equal(softThresholdFor(TH, 0), 80000);
+	assert.equal(softThresholdFor(TH, -5), 80000);
+	assert.equal(softThresholdFor(TH, Number.NaN), 80000);
+	// Only soft moves: the returned object never carries hard/force changes
+	// (checked by the render-path test below through the gates).
+	assert.equal(SOFT_HEADROOM_TOKENS, 20000);
+});
+
+test("soft tier stays silent at a session's start and fires only past the headroom", () => {
+	// A session whose wire count starts at 70k (system prompt + tool schemas)
+	// used to read "soft tier" on its very first render; it must now be silent
+	// until it grows 20k past that baseline, while hard/force keep firing at
+	// their absolute lines.
+	const th = { ...TH, soft: softThresholdFor(TH, 70000) };
+	assert.equal(th.soft, 90000);
+	assert.equal(levelOf(70000, th), "ok", "start-of-session: silent");
+	assert.equal(levelOf(85000, th), "ok", "growth below headroom: still silent");
+	assert.equal(levelOf(90000, th), "soft", "exactly at the raised line fires");
+	assert.equal(levelOf(99000, th), "soft", "growth past headroom, below hard: soft");
+	assert.equal(levelOf(100000, th), "hard", "hard stays absolute");
+	assert.equal(levelOf(200000, th), "force", "force stays absolute");
+	// Edge: a baseline whose raised line reaches past hard is shadowed by
+	// the hard tier (levelOf checks hard before soft) — the stricter tier
+	// wins, so the soft directive simply never shows for such a session.
+	const high = { ...TH, soft: softThresholdFor(TH, 82000) };
+	assert.equal(high.soft, 102000);
+	assert.equal(levelOf(99000, high), "ok");
+	assert.equal(levelOf(101000, high), "hard", "past hard, below the raised soft: hard wins");
+	assert.equal(levelOf(103000, high), "hard", "above the raised soft but still below force: hard still wins");
+});
+
+test("render path: the first measurement is the baseline, a fold never lowers it, hard/force stay absolute", () => {
+	// Drive the real renderWatermarkContext through applyContextWatch with a
+	// mutable meter, so the start-of-session baseline is recorded exactly
+	// as in production (root path only).
+	const ROOT = { session: { id: "s-soft" } };
+	const contexts = [];
+	const ctx = {
+		logger: { warn: () => {}, info: () => {} },
+		agents: { roots: () => [ROOT], currentInitiator: () => ROOT },
+		systemPrompt: {
+			section: () => {},
+			context: (c) => contexts.push(c),
+		},
+		on: () => {},
+		tools: { register: () => {}, selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }) },
+		commands: { register: () => {} },
+		get: () => null,
+		inject: () => {},
+		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
+	};
+	applyContextWatch(ctx, {
+		wmDynamicEnabled: false,
+		wmAutoHandover: false,
+		wmSoftTokens: 80000,
+		wmHardTokens: 100000,
+		wmForceTokens: 200000,
+	});
+	const tail = contexts.find((c) => c.name === "switchman:watermark");
+	assert.ok(tail, "the watermark tail context is registered");
+	const setUsed = (n) => {
+		ctx.tokenMeter.measure = () => ({ totalTokens: n });
+	};
+	const line = () => tail.text({ agent: ROOT });
+	// Start of session at 70k: silent (the absolute 80k line would have fired
+	// only on growth; the point is that the raised line sits at 70k + 20k).
+	setUsed(70000);
+	assert.equal(line(), "", "70k at session start is silent");
+	// Growth below the headroom: still silent — including at 82k, where the
+	// old absolute 80k line would already have shown the soft directive.
+	setUsed(82000);
+	assert.equal(line(), "", "82k is below baseline + headroom (old absolute line would fire): silent");
+	// Growth past the headroom: the soft directive fires.
+	setUsed(92000);
+	assert.match(line(), /soft tier: narrow the reads now/u);
+	// A fold drops the wire count to 60k — far below the start baseline. The
+	// baseline is NOT lowered (it is recorded once), so the raised line stays
+	// at 70k + 20k: a session that showed the soft line goes silent below it
+	// and fires again at the same line on the next growth, never at 60k + 20k.
+	setUsed(60000);
+	assert.equal(line(), "", "below the raised line after a fold: silent");
+	setUsed(79000);
+	assert.equal(line(), "", "the baseline was not re-anchored to 60k: 79k is below 70k + 20k (but above 60k + 20k)");
+	setUsed(92000);
+	assert.match(line(), /soft tier/u, "and fires again above 70k + 20k");
+	// hard and force stay absolute regardless of the baseline.
+	setUsed(100000);
+	assert.match(line(), /hard tier/u, "hard fires at its absolute line");
+	setUsed(200000);
+	assert.match(line(), /force tier/u, "force fires at its absolute line");
+	// A session with a low start baseline keeps the absolute soft line.
+	const ROOT2 = { session: { id: "s-soft-low" } };
+	ctx.agents.roots = () => [ROOT, ROOT2];
+	setUsed(10000);
+	assert.equal(tail.text({ agent: ROOT2 }), "", "a 10k start records a low baseline");
+	setUsed(80000);
+	assert.match(tail.text({ agent: ROOT2 }), /soft tier/u, "the absolute 80k line governs a low-baseline session");
 });
 
 // ---- P2 ③ adaptive cache window observability (host logger only) ----------

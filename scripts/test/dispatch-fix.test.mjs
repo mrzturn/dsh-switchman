@@ -191,9 +191,16 @@ test("pools guidance renders the separate-fields example and the restored lines"
 	assert.match(text, /effort: economy=medium mechanical=medium main=medium/);
 });
 
-test("teams doctrine makes Agent Teams the default channel with an explicit fallback", () => {
-	assert.ok(TEAMS_SECTION_TEXT.includes("Dispatch-channel priority"), "doctrine states the teams-first priority");
-	assert.ok(TEAMS_SECTION_TEXT.includes("ALL child delegation defaults to Agent Teams"), "default channel is Agent Teams");
+test("teams doctrine keeps Agent Teams as a channel under ## 1, never the default, with an explicit fallback", () => {
+	assert.ok(TEAMS_SECTION_TEXT.includes("Dispatch-channel priority"), "doctrine states the dispatch-channel priority");
+	// 2026-11-29 self-first: the constraints-OFF text no longer says "ALL
+	// child delegation defaults to Agent Teams". Whether to delegate at all is
+	// ## 1's call; a team is the preferred channel only once that is settled.
+	assert.ok(!TEAMS_SECTION_TEXT.includes("ALL child delegation defaults to Agent Teams"), "retired: teams-by-default");
+	assert.ok(!TEAMS_SECTION_TEXT.includes("defaults to Agent Teams"), "retired: any teams-by-default phrasing");
+	assert.ok(TEAMS_SECTION_TEXT.includes("Whether to delegate at all is still judged by ## 1 alone"), "## 1 stays the judge");
+	assert.ok(TEAMS_SECTION_TEXT.includes("is the preferred channel only when the user explicitly asks in conversation"), "teams as a channel: user-requested path");
+	assert.ok(TEAMS_SECTION_TEXT.includes("or when a ## 1 (a)/(b) case genuinely needs standing members"), "teams as a channel: ## 1 (a)/(b) path");
 	assert.ok(TEAMS_SECTION_TEXT.includes("Teams unavailable → fall back immediately, never retry"), "fallback rule present");
 	assert.ok(TEAMS_SECTION_TEXT.includes("switch directly to subagent/subagent_fork dispatch and keep working"), "fallback names the subagent channel");
 	// The superseded default split must be gone from the trigger bullet.

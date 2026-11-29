@@ -21,9 +21,10 @@
  *
  * Fail-open everywhere: any shape mismatch, missing service, or throw inside
  * the section closure renders "" — the session keeps its current prompt and
- * only loses the advisory line. The whole layer is off unless
- * `constraintsEnabled` is true (default false), in which case the section
- * renders "" on every assembly = zero prompt diff vs. the layer not existing.
+ * only loses the advisory line. The whole layer is on unless
+ * `constraintsEnabled` is false (default true since 2026-11-20), in which
+ * case the section renders "" on every assembly = zero prompt diff vs. the
+ * layer not existing.
  *
  * Skill annotation layer (§4.2): bundled AND registry-registered skills may
  * declare `constraints: a, b` (plus an optional `pool_hint`) in their

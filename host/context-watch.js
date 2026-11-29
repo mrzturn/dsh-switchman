@@ -157,6 +157,29 @@ function readThresholds(config) {
 	};
 }
 
+/** Headroom above a root session's start-of-session wire baseline before
+ *  the SOFT tier may fire (2026-11-29, self-first calibration). `used` is
+ *  measured in the wire domain — system prompt + every tool schema — so a
+ *  session starts at tens of thousands of tokens; against the absolute
+ *  80k soft line that put the soft directive on nearly every session from
+ *  its first turn. Under the retired "prefer delegating" copy that was
+ *  harmful; under the "narrow the reads" copy the mirror risk is chronic
+ *  under-reading of small files (missed facts → rework, the most expensive
+ *  token). The soft tier therefore fires at max(absolute soft, baseline +
+ *  headroom): an early session is silent, growth past the headroom is
+ *  not. hard/force are untouched. */
+const SOFT_HEADROOM_TOKENS = 20000;
+
+/** Effective soft line for one root session: the absolute soft threshold,
+ *  raised to baseline + headroom when a start-of-session baseline exists.
+ *  A null/invalid baseline fails open to the absolute line. Only the soft
+ *  tier moves — hard and force keep their absolute values. */
+function softThresholdFor(th, baseline) {
+	const absolute = typeof th?.soft === "number" && Number.isFinite(th.soft) ? th.soft : 0;
+	if (typeof baseline !== "number" || !Number.isFinite(baseline) || baseline <= 0) return absolute;
+	return Math.max(absolute, baseline + SOFT_HEADROOM_TOKENS);
+}
+
 // ---- dynamic watermark (refactor guide 2026-11-19 §4.3, P0 item 3) --------
 // Growth rate is the primary signal, the incremental stay/switch cost
 // comparison the secondary one; the estimator (host/watermark-estimate.js)
@@ -307,7 +330,7 @@ export function measureNow(ctx, agent) {
  * invariant). */
 const PROTOCOL_ROOT_TEXT = [
 	"[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically (folding runs before you notice; a handover may run when needed). You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.",
-	"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks you to prefer delegation of bulk reading over reading more context yourself; a hard line says broad reading is budget-limited this turn and it is time to start wrapping up; a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
+	"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap; a hard line says broad reading is budget-limited this turn and it is time to start wrapping up; a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
 ].join("\n");
 
 /** Byte-stable protocol text for subagent sessions (same invariant). */
@@ -326,9 +349,13 @@ const PAUSED_LINE =
 function renderRootWatermark(level, status) {
 	if (level === "ok") return "";
 	if (level === "soft") {
+		// Since the 2026-11-29 self-first policy neither soft line nudges
+		// toward delegation: pressure is answered by narrower reads and
+		// persisted conclusions (growth is survivable; folds are lossy, so
+		// the goal is keeping each fold cheap, not moving the work out).
 		if (status?.reason === "dynamic_cost")
-			return "[SWITCHMAN:WATERMARK] soft tier (dynamic cost): staying in this session is trending more expensive than handing over early — tighten reads now (delegate the bulk reading, keep captured results small) so the eventual handover stays cheap.";
-		return "[SWITCHMAN:WATERMARK] soft tier: prefer delegating ingestion-heavy work (bulk reading with a small captured result, via subagent/workflow) over reading more context yourself — details stay actionable in the child's report.";
+			return "[SWITCHMAN:WATERMARK] soft tier (dynamic cost): staying in this session is trending more expensive than handing over early — tighten reads now (targeted ranges, keep captured results small) so the eventual handover stays cheap.";
+		return "[SWITCHMAN:WATERMARK] soft tier: narrow the reads now — targeted ranges over whole files, conclusions persisted under .dsh-switchman/ — so folding stays cheap; delegate only bulk low-value ingestion whose raw output would bury the thread's key facts.";
 	}
 	if (level === "hard") {
 		if (status?.reason === "dynamic_growth")
@@ -469,7 +496,20 @@ function renderWatermarkContext(ctx, config, state, agent) {
 			);
 			return renderSubWatermark(levelOf(used, subTh));
 		}
-		const { level, reason } = rootTierOf(state, config, sessionId, used, th);
+		// Soft-tier start-of-session baseline (see SOFT_HEADROOM_TOKENS): the
+		// first non-null root measurement of a session is its wire-domain
+		// starting mass. Recorded once per process and never lowered by a
+		// fold/handover — a session that already showed the soft line keeps
+		// showing it (no flapping across folds), and a fresh session is still
+		// silent at its start.
+		const priorBaseline = state.softBaseline.get(sessionId);
+		if (priorBaseline === undefined) state.softBaseline.set(sessionId, used);
+		const softTh = { ...th, soft: softThresholdFor(th, priorBaseline ?? used) };
+		// rootTierOf feeds the dynamic layer (samples + verdict) as well as
+		// the fixed ladder; pass the raised soft line so the fixed tier alone
+		// decides soft, while hard/force — the only tiers the gates act on —
+		// keep their absolute thresholds.
+		const { level, reason } = rootTierOf(state, config, sessionId, used, softTh);
 		// P2 ③ observability: log the adaptive cache window when it changes.
 		// Host logger only — never model-injected (MODEL-VISIBILITY policy).
 		noteCacheWindow(ctx, config, state, sessionId);
@@ -549,6 +589,7 @@ function applyContextWatch(ctx, config) {
 		lastHandover: new Map(),
 		readUsed: new Map(),
 		samples: new Map(), // sessionId -> rolling [{ t, tokens }] growth samples (dynamic watermark)
+		softBaseline: new Map(), // sessionId -> first root wire measurement (soft-tier start baseline, SOFT_HEADROOM_TOKENS)
 		cacheWindow: new Map(), // sessionId -> last logged adaptive cache window (P2 ③ observability)
 		subWindow: new Map(), // "provider/model" -> { value: number|null, at } — resolved subagent model windows (see subagentWindowTokens)
 	};
@@ -1086,7 +1127,7 @@ function applyContextWatch(ctx, config) {
 									...base.content,
 									{
 										type: "text",
-										text: `[SWITCHMAN:WATERMARK] read budget exceeded this turn (used ${Math.round(entry.used)}/${Math.round(ceiling)} tokens) — further reads may be denied; wrap up or delegate the remaining reading.`,
+										text: `[SWITCHMAN:WATERMARK] read budget exceeded this turn (used ${Math.round(entry.used)}/${Math.round(ceiling)} tokens) — further reads may be denied; wrap up, or narrow the remaining reading to targeted ranges.`,
 									},
 								],
 							};
@@ -1118,7 +1159,7 @@ function applyContextWatch(ctx, config) {
 				kind: "deny",
 				reason:
 					`[SWITCHMAN:WATERMARK] read budget exhausted this turn (used ${Math.round(turnUsed(state, sessionId))}/${Math.round(ceiling)}).` +
-					` Wrap up, or delegate the remaining reading.`,
+					` Wrap up, or narrow the remaining reading to targeted ranges.`,
 			};
 		} catch (error) {
 			warn(`read gate failed open: ${error?.message ?? error}`);
@@ -1264,4 +1305,6 @@ export {
 	sessionIdOf,
 	readThresholds,
 	levelOf,
+	softThresholdFor,
+	SOFT_HEADROOM_TOKENS,
 };

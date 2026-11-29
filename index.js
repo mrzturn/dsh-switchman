@@ -91,7 +91,7 @@ import { applySubagentModel } from "./host/subagent-model.js";
 import { applyContextWatch } from "./host/context-watch.js";
 // Constraint recognition + skill annotations (refactor guide §4.1/§4.2):
 // per-turn advisory tag line near the pools table + annotated-skills table;
-// advice only, off by default (constraintsEnabled).
+// advice only, on by default (constraintsEnabled).
 import { applyConstraints, annotateSkillCandidates } from "./host/constraints.js";
 // Pool-feedback loop (guide §4.5, P1 item 3): maps the skill_loaded stats
 // onto pool_hint lanes as advisory tier-label feedback rows beside the

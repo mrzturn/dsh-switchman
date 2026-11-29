@@ -1122,7 +1122,7 @@ window.__ModuleLoader__.load({
 					'切换派发形态：关闭为纯 subagent 派发（DSH 出厂保守团队策略接管）；开启后注入自主团队规程并启用 Agent Teams。',
 				teamsModeLabel: '智能体团队模式',
 				teamsModeHelp:
-					'默认开启。开启后注入团队规程并自动启用 DSH 的 Agent Teams bundle；约束识别开启时，仅当命中 ≥2 条结构性标签（并行子任务/权限隔离/持续协作）才建议常驻团队，否则默认仍走无状态 subagent + 按需 skill；约束识别关闭时保持原有按优势委派（换视角/隔离优先）行为。派发池的 ⚠ 授权徽标仅在开启时显示。',
+					'默认开启。开启后注入编排规程并自动启用 DSH 的 Agent Teams bundle；规程为自优先：默认在本会话内完成工作（读取、搜索、编辑、验证），仅在需要上下文卫生或第二视角时才委派；约束识别开启时，仅当命中 ≥2 条结构性标签（并行子任务/权限隔离/持续协作）才建议常驻团队，否则默认仍走单会话 + 按需 skill；约束识别关闭时常驻团队的触发回退为无条件文本。派发池的 ⚠ 授权徽标仅在开启时显示。',
 				syncWhitelistLabel: '同步子智能体模型白名单',
 				syncWhitelistHelp:
 					'独立开关（不依赖智能体团队模式）：把六池选中模型的并集整体写入 DSH「设置 → 子智能体 → 模型选择」的授权列表；dsh-switchman 成为唯一事实源。',
@@ -1463,7 +1463,7 @@ window.__ModuleLoader__.load({
 					"Switch the dispatch shape: off is plain subagent dispatch (DSH's factory conservative team policy takes over); on injects the autonomous team doctrine and enables Agent Teams.",
 				teamsModeLabel: 'Agent teams mode',
 				teamsModeHelp:
-					'On by default. When on, the team doctrine is injected and the DSH Agent Teams bundle is enabled; with constraint recognition on, a resident team is only suggested on a >=2 structural-tag hit (parallel subtasks / permission isolation / sustained collaboration), otherwise stateless subagents + on-demand skills stay the default path; with constraints off it falls back to the original delegate-by-default behavior. The dispatch pools ⚠ authorization badges show only in this mode.',
+					'On by default. When on, the orchestration doctrine is injected and the DSH Agent Teams bundle is enabled; the doctrine is self-first: work stays in this session by default (reading, searching, editing, verifying) and is delegated only for context hygiene or a second perspective. With constraint recognition on, a resident team is only suggested on a >=2 structural-tag hit (parallel subtasks / permission isolation / sustained collaboration), otherwise the single session + on-demand skills stay the default path; with constraints off the resident-team trigger falls back to its unconditional text. The dispatch pools ⚠ authorization badges show only in this mode.',
 				syncWhitelistLabel: 'Sync the subagent model whitelist',
 				syncWhitelistHelp:
 					'Independent switch (does not require agent teams mode): writes the union of the six pools over the DSH "Settings → Subagents → model selection" authorization list; dsh-switchman becomes the single source of truth.',

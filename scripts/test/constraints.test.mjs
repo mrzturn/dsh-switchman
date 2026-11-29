@@ -25,7 +25,7 @@ import {
 	turnKeyFor,
 	applyConstraints,
 } from "../../host/constraints.js";
-import { classifierSystemPrompt, parseClassifierVerdict } from "../../host/intent.js";
+import { classifierSystemPrompt, classifySystemone, parseClassifierVerdict } from "../../host/intent.js";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const SKILLS_ROOT = join(ROOT, "skills");
@@ -246,16 +246,67 @@ test("parseClassifierVerdict: well-formed constraints ride along validated", () 
 	});
 });
 
-test("classifierSystemPrompt: off = the exact pre-feature bytes; on = base + one clause", () => {
-	const base = 'You route this conversation to one candidate model. Reply with STRICT JSON only: {"best": <candidate number>, "confidence": <0-100>}. No prose, no markdown fence.';
+test("classifierSystemPrompt: off = base + confidence definition; on = that + one clause", () => {
+	const format = 'You route this conversation to one candidate model. Reply with STRICT JSON only: {"best": <candidate number>, "confidence": <0-100>}. No prose, no markdown fence.';
+	const confidence =
+		' "confidence" is how sure you are that the best candidate is clearly better than the current one for the next reply — not how sure you are about the topic.';
+	const base = format + confidence;
 	assert.equal(classifierSystemPrompt(), base);
 	assert.equal(classifierSystemPrompt(false), base);
 	const on = classifierSystemPrompt(true);
 	assert.ok(on.startsWith(base));
 	assert.ok(on.length > base.length);
 	assert.ok(on.includes("constraints"));
-	// the base string is still verbatim in the host source (byte-compat anchor)
-	assert.ok(readFileSync(join(ROOT, "host", "intent.js"), "utf8").includes(base));
+	// the constraint clause must stay the ONLY on/off difference (zero-diff
+	// for everything but that one clause)
+	assert.equal(on.slice(base.length), CLASSIFIER_CONSTRAINTS_CLAUSE_TEXT);
+	// both literal halves are still verbatim in the host source (byte-compat
+	// anchor: the base is assembled from two literals, so pin each half)
+	const source = readFileSync(join(ROOT, "host", "intent.js"), "utf8");
+	assert.ok(source.includes(format));
+	assert.ok(source.includes(confidence));
+});
+
+const CLASSIFIER_CONSTRAINTS_CLAUSE_TEXT =
+	' You may add an optional "constraints" field: an array of at most 3 objects {"tag": <string>, "confidence": <0-1>} where tag is one of: context_pressure, verification_required, capability_gap, parallelizable, permission_boundary, skill_match — describing what this conversation needs from routing. Omit the field when unsure.';
+
+test("classifier route hint: the mid-task guard is wired into the systemone payload (state + instructions)", async () => {
+	// Capture the off-process payload with a stub fetch; the systemone
+	// endpoint must never be reached for real from a test.
+	const TIE_BREAK = "When no candidate has a clear advantage, prefer the current model.";
+	const MID_TASK = "If the recent conversation is in the middle of a task, keep the lane serving that task even when the newest message alone looks casual or trivial.";
+	const captured = [];
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async (_url, init) => {
+		captured.push(JSON.parse(init.body));
+		return {
+			ok: true,
+			json: async () => ({ answers: { best: { choice: "#1 b/strong", probabilities: { "#1 b/strong": 0.9 } } } }),
+		};
+	};
+	try {
+		const config = {
+			intentClassifierEndpoint: "http://127.0.0.1:9999/decide",
+			intentClassifierSystemoneModel: "local-classifier",
+			intentTimeoutMs: 5000,
+		};
+		const candidates = [
+			{ provider: "a", model: "quick", note: "casual" },
+			{ provider: "b", model: "strong", note: "deep work" },
+		];
+		const verdict = await classifySystemone(null, config, candidates, candidates[0], "user: rename this");
+		assert.deepEqual(verdict, { best: 1, confidence: 90 });
+		assert.equal(captured.length, 1);
+		const { state, questions } = captured[0];
+		// state carries the tie-break AND the mid-task guard (shared constant)
+		assert.ok(state.includes(TIE_BREAK), "state keeps the tie-break");
+		assert.ok(state.includes(MID_TASK), "state carries the mid-task guard");
+		// the question instructions repeat the same shared policy text
+		assert.ok(questions.best.instructions.includes(TIE_BREAK), "instructions keep the tie-break");
+		assert.ok(questions.best.instructions.includes(MID_TASK), "instructions carry the mid-task guard");
+	} finally {
+		globalThis.fetch = realFetch;
+	}
 });
 
 // ---------------------------------------------------------------------------

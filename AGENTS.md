@@ -19,7 +19,7 @@
 - 在 Web 预设编辑器保存过改动的 profile，其 patch 层会整体替换 `config.plugins`，可能丢掉本插件注入的 persona suffix。
 - plugin_manager 的改动影响整个 profile 的所有会话，且需要 danger-full-access。
 - 运行前提：`index.js` 的 inject 硬依赖 `pluginManager` / `sessionQuery`（desktop/web profile 组合都提供；无 profileContext 的 headless 组合缺 pluginManager，届时本 bundle 不 apply）。HMR 事务内 setImmediate 逃不出 AsyncLocalStorage——teams 编排被「nested」拒绝时会挂起重试标志，由下一次干净上下文的 GET 请求（config / vision-state）触发重试。
-- 质量规程见 `cordis.patch.yml` 规程第三节：改动 >20 行交 tester 验证；>300 行或核心/安全/数据一致性逻辑交独立 reviewer。
+- 质量规程见 `cordis.patch.yml` 规程第三节：默认在本会话内验证（跑相关测试与检查）；仅在改动涉及核心/安全/数据一致性逻辑、或影响面触及本会话未读过的代码时交 tester；>300 行或核心/安全/数据一致性逻辑交独立 reviewer。
 
 ## 会话日志修复（v4 生命周期校验）
 
