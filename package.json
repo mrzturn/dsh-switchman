@@ -1,7 +1,7 @@
 {
 	"name": "dsh-switchman",
 	"version": "1.11.12",
-	"description": "Autonomous Agent Teams doctrine for the four shipped DeepSeek Harness presets, plus language preferences, dispatch pools with model ranking, and context watermark control.",
+	"description": "Self-first orchestration doctrine for the four shipped DeepSeek Harness presets — act in this session by default, delegate only for context hygiene or a second perspective, with conditional Agent Teams — plus language preferences, dispatch pools with model ranking, context watermark control, and intent routing.",
 	"license": "MIT",
 	"keywords": [
 		"deepseek-harness",
