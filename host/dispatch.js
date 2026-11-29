@@ -569,13 +569,68 @@ function renderPoolsBlock(state) {
 	return lines.join("\n");
 }
 
+/** Image-input capability verdict for the session model, mirroring
+ *  vision.js' canonical gate: inputModalities undefined PASSES (no
+ *  restriction declared); a declared array must contain "image".
+ *  Probed async (short deadline, fire-and-forget), memoized sync (10-min
+ *  TTL keyed provider/model): the tail payload renders the guidance
+ *  clause only for a KNOWN verdict, so the session-route line stays
+ *  byte-stable while a probe is pending and unknowable routes keep the
+ *  exact legacy line. */
+const imageCapabilityCache = new Map(); // "provider/model" -> { capable, at }
+const IMAGE_CAPABILITY_TTL_MS = 600_000;
+const IMAGE_CAPABILITY_TIMEOUT_MS = 5_000;
+
+/** Cached sync verdict: true | false | null (unknown, expired, in flight). */
+function imageCapabilityOf(route) {
+	if (route === null) return null;
+	const cached = imageCapabilityCache.get(`${route.provider}/${route.model}`);
+	if (cached === undefined || Date.now() - cached.at >= IMAGE_CAPABILITY_TTL_MS) return null;
+	return cached.capable;
+}
+
+/** Fire-and-forget probe (the tail payload closure is sync); raced against
+ *  a short deadline so a wedged resolveModelInfo never pins a verdict.
+ *  The call MUST stay receiver-bound (LlmRuntime methods read `this` —
+ *  see vision.js modelImageCapableOf for the full contract). */
+function warmImageCapability(ctx, route) {
+	if (route === null) return;
+	const key = `${route.provider}/${route.model}`;
+	const cached = imageCapabilityCache.get(key);
+	if (cached !== undefined && Date.now() - cached.at < IMAGE_CAPABILITY_TTL_MS) return;
+	const llm = ctx.get?.("llm", false);
+	if (llm === null || typeof llm !== "object" || typeof llm.resolveModelInfo !== "function") return;
+	imageCapabilityCache.set(key, { capable: null, at: Date.now() });
+	if (imageCapabilityCache.size > 200) imageCapabilityCache.delete(imageCapabilityCache.keys().next().value);
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(new Error("image-capability probe deadline")), IMAGE_CAPABILITY_TIMEOUT_MS);
+	timer.unref?.();
+	Promise.resolve()
+		.then(() => llm.resolveModelInfo(route.provider, route.model, controller.signal))
+		.then(
+			(info) => imageCapabilityCache.set(key, {
+				capable: info?.inputModalities === undefined || (Array.isArray(info.inputModalities) && info.inputModalities.includes("image")),
+				at: Date.now(),
+			}),
+			() => imageCapabilityCache.set(key, { capable: null, at: Date.now() }),
+		)
+		.finally(() => clearTimeout(timer));
+}
 /** The per-session `session route:` line — byte-identical to the line that
  *  used to follow the [SWITCHMAN:POOLS] anchor inside renderPoolsBlock
  *  (2026-11-21 cache-stability migration: the route varies per turn, so it
  *  now travels in the switchman:dispatch-route tail payload, order 350). */
 function renderSessionRouteLine(sessionRoute) {
-	return `session route: ${sessionRoute.provider}/${sessionRoute.model}${sessionRoute.effort === null ? "" : `@${sessionRoute.effort}`}` +
+	const head = `session route: ${sessionRoute.provider}/${sessionRoute.model}${sessionRoute.effort === null ? "" : `@${sessionRoute.effort}`}` +
 		` — implicit dispatch (omitting provider/model/effort) gives the child THIS route; when it differs from the lane entries, only an explicit dispatch lands a lane model.`;
+	// Image-capability guidance: appended only for a KNOWN verdict — the
+	// async probe may still be in flight, so the line stays byte-stable until
+	// it lands, and unknowable routes keep the exact legacy line.
+	const capable = imageCapabilityOf(sessionRoute);
+	if (capable === null) return head;
+	return capable
+		? head + " The session model accepts image input — read images in-session (read_image) instead of dispatching the vision lane."
+		: head + " The session model refuses image input (read_image will fail here) — delegate image reading to the vision lane.";
 }
 
 /** The first recommended route right now: the head of the first configured
@@ -612,6 +667,7 @@ function applyDispatch(ctx, config) {
 			const anyConfigured = state.lanePools.some((pool) => pool.routes.length > 0) || state.modelRank.length > 0;
 			const route = sessionRouteOf(context);
 			if (!anyConfigured || route === null) return "";
+			warmImageCapability(ctx, route);
 			return renderSessionRouteLine(route);
 		},
 	});

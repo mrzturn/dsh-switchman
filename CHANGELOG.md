@@ -5,6 +5,13 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [Unreleased]
+
+### Changed
+
+- The per-session `session route:` line now adapts to the session model's declared image-input capability (host/dispatch.js): a fire-and-forget probe resolves the route through the llm service (`resolveModelInfo`, receiver-bound, 10-min TTL memo, 5 s abort) and, once the verdict is known, the line appends either "read images in-session with read_image — vision-lane dispatch is unnecessary" when `inputModalities` includes `image` (or is undeclared — fail-open, mirroring the vision gate) or "delegate image reading to the vision lane" when the adapter declares text-only input. While the probe is pending or the llm service is absent, the line keeps its exact legacy bytes, so per-turn tail payloads stay byte-stable and no prompt-cache prefix is invalidated. Covered by `scripts/test/session-image-capability.test.mjs`.
+- 每轮尾注的 `session route:` 行现在会适配本会话模型的图像输入能力（host/dispatch.js）：fire-and-forget 探针经 llm 服务解析路由（`resolveModelInfo`，receiver-bound，10 分钟 TTL 记忆，5 秒中止），判定已知后在行尾追加指引——`inputModalities` 含 `image`（或未声明，fail-open，与 vision 闸一致）时提示「会话内用 read_image 读取图片，无需派 vision 泳道」；适配器声明纯文本输入时提示「把图像读取交给 vision 泳道」。探针在途或 llm 服务缺失时该行保持与旧版完全相同的字节，逐轮 tail payload 字节稳定，不失效任何 prompt 缓存前缀。由 `scripts/test/session-image-capability.test.mjs` 覆盖。
+
 ## [1.11.12] — 2026-11-29
 
 ### Changed
