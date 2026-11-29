@@ -453,7 +453,7 @@ function textBlocksOf(content) {
 function sessionHistoryOf(ctx, sessionId, config) {
 	if (sessionId === null) return "";
 	const maxMessages = Math.max(1, Math.round(readNumber(config.intentHistoryMessages, 6)));
-	const maxChars = Math.max(0, Math.round(readNumber(config.intentHistoryMaxChars, 2400)));
+	const maxChars = Math.max(0, Math.round(readNumber(config.intentHistoryMaxChars, 1200)));
 	try {
 		const session = ctx.sessions?.get?.(sessionId);
 		const events = typeof session?.snapshotEvents === "function" ? session.snapshotEvents() : [];

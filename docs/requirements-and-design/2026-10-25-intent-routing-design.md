@@ -38,7 +38,7 @@
 | intentSwitchConfidence | number(0-100) | 80 | 分类置信度 ≥ 此值才允许离开当前模型 |
 | intentTimeoutMs | number(min 200) | 3000 | 分类调用预算；超时/失败 fail-open |
 | intentHistoryMessages | number(1-20) | 6 | 喂给分类器的最近消息条数 |
-| intentHistoryMaxChars | number(200-20000) | 2400 | 摘录总字符预算 |
+| intentHistoryMaxChars | number(200-20000) | 1200（2026-11-29 由 2400 下调，见 intent-classifier-eval） | 摘录总字符预算 |
 | intentContextWindow | number(>=1024) | 200000 | Auto 伪模型声明的上下文窗口（token）：驱动用量浮层与自动压缩水位（原硬编码 128k，1.8.0 起可配） |
 | intentCandidates | Array<IntentCandidateSchema> | [] | 独立候选列表；1.9.0 起 IntentCandidateSchema = {id, preset?, enabled?, provider, model, effort?, note?}，读取端经 mergeIntentCandidates 与内置预置分类合并 |
 | intentFallbackRoute | ModelRouteSchema | {provider:"",model:""} | 可选兜底模型；空 = 用候选第一位 |

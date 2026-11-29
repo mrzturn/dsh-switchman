@@ -39,7 +39,7 @@ function fullValues(overrides = {}) {
 		intentSwitchConfidence: 80,
 		intentTimeoutMs: 60000,
 		intentHistoryMessages: 6,
-		intentHistoryMaxChars: 2400,
+		intentHistoryMaxChars: 1200,
 		intentContextWindow: 200000,
 		intentClassifierKind: "chat",
 		// enums

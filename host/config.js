@@ -292,7 +292,7 @@ export const Config = z.object({
 	/** Recent user/assistant messages fed to the classifier. */
 	intentHistoryMessages: z.number().min(1).max(20).default(6).volatile(),
 	/** Total character budget for that conversation excerpt. */
-	intentHistoryMaxChars: z.number().min(200).max(20000).default(2400).volatile(),
+	intentHistoryMaxChars: z.number().min(200).max(20000).default(1200).volatile(),
 	/** Context window (tokens) declared by the "auto" pseudo-model. Purely
 	 *  advisory metadata: drives the usage popover and the auto-compaction
 	 *  pressure math for sessions routed through Auto. While wmAutoHandover

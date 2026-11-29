@@ -256,7 +256,7 @@ window.__ModuleLoader__.load({
 			{ field: 'intentSwitchConfidence', min: 0, max: 100, def: 80 },
 			{ field: 'intentTimeoutMs', min: 200, max: Infinity, def: 60000 },
 			{ field: 'intentHistoryMessages', min: 1, max: 20, def: 6 },
-			{ field: 'intentHistoryMaxChars', min: 200, max: 20000, def: 2400 },
+			{ field: 'intentHistoryMaxChars', min: 200, max: 20000, def: 1200 },
 			{ field: 'intentContextWindow', min: 1024, max: Infinity, def: 250000 },
 		];
 
