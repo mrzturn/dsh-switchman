@@ -11,10 +11,19 @@ pool_hint: mechanical
 <!-- [2026-09-05]-[full English rewrite; top rule: unknown DB access info → stop and ask, never hunt/guess]-[blocks blind or self-sourced connections] -->
 <!-- [2026-09-16]-[broaden the trigger sentence: run-this-SQL / check-the-table phrasings now match too]-[natural trigger rate rises alongside the [DB] hint surfaces] -->
 <!-- [2026-10-01]-[Language section: honor a [SWITCHMAN:LANG] system-prompt line over the English default]-[aligns with the host-side language-preference layer] -->
+<!-- [2026-11-30]-[add authoritative script-location section: the resourceBase.path reported by the skill result is the only script home; re-load the skill after context folds instead of searching the disk]-[folded long sessions lost the path and find / surfaced stale zcode/npm backup copies] -->
 # Database Query & Verification
 
 Safely query MySQL and Redis via built-in read-only scripts for debugging, data verification, and cache inspection.
 **Core red line: this skill is read-only; every write operation is refused.**
+
+## Script location (authoritative)
+
+The skill result reports the base directory (`Base directory for this skill: …` line / `resourceBase.path`). That reported path is the **only** home of the scripts:
+
+- `scripts/mysql-query.js` and `scripts/redis-query.js` exist **only** under that reported base directory.
+- Never locate the scripts with `find /` or path guessing, and never run copies from `*.bak*` directories, upgrade backups, or other plugin caches — those are stale duplicates.
+- If the path is no longer in context (for example after a context fold), **re-load this skill** instead of searching the disk.
 
 ## Trigger guide
 
@@ -44,7 +53,7 @@ Safely query MySQL and Redis via built-in read-only scripts for debugging, data 
 
 ## Environment setup
 
-Script dependencies are installed **inside the skill directory** — the `skills/db-query` folder of the dsh-switchman bundle (reported as this skill's base directory), so they never touch your project. After the bundle is updated (e.g. its checkout is pulled or reinstalled), re-run the setup once.
+Script dependencies are installed **inside the skill directory** — the directory reported by this skill's result as the base directory (see [Script location](#script-location-authoritative)), so they never touch your project. After the bundle is updated (e.g. its checkout is pulled or reinstalled), re-run the setup once.
 Before first use, run:
 
 ```bash
