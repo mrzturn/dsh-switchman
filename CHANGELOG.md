@@ -5,21 +5,16 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
-## [Unreleased]
+## [1.11.12] — 2026-11-30
+
+### Changed
+
 
 ### Changed
 
 - The per-session `session route:` line now adapts to the session model's declared image-input capability (host/dispatch.js): a fire-and-forget probe resolves the route through the llm service (`resolveModelInfo`, receiver-bound, 10-min TTL memo, 5 s abort) and, once the verdict is known, the line appends either "read images in-session with read_image — vision-lane dispatch is unnecessary" when `inputModalities` includes `image` (or is undeclared — fail-open, mirroring the vision gate) or "delegate image reading to the vision lane" when the adapter declares text-only input. While the probe is pending or the llm service is absent, the line keeps its exact legacy bytes, so per-turn tail payloads stay byte-stable and no prompt-cache prefix is invalidated. Covered by `scripts/test/session-image-capability.test.mjs`.
 - 每轮尾注的 `session route:` 行现在会适配本会话模型的图像输入能力（host/dispatch.js）：fire-and-forget 探针经 llm 服务解析路由（`resolveModelInfo`，receiver-bound，10 分钟 TTL 记忆，5 秒中止），判定已知后在行尾追加指引——`inputModalities` 含 `image`（或未声明，fail-open，与 vision 闸一致）时提示「会话内用 read_image 读取图片，无需派 vision 泳道」；适配器声明纯文本输入时提示「把图像读取交给 vision 泳道」。探针在途或 llm 服务缺失时该行保持与旧版完全相同的字节，逐轮 tail payload 字节稳定，不失效任何 prompt 缓存前缀。由 `scripts/test/session-image-capability.test.mjs` 覆盖。
 
-### Fixed
-
-- Settings page (client.js): the eight locale dictionaries (ja, ko, de, es, fr, it, pt, ru) gained the 56 UI strings they had been missing, so option labels and help texts of the intent / watermark / hand-off groups render translated instead of silently falling back (zh-TW already carried all of them). Pool lane rank rows switched from a fixed four-column grid to a wrapping flex row: narrow panels no longer squeeze the route name into a sliver — the label claims its line and the effort select never shrinks.
-- 设置页（client.js）：八个语言字典（ja、ko、de、es、fr、it、pt、ru）补齐了此前缺失的 56 条 UI 文案，意图/水位/交接分组的选项标签与帮助文本不再静默回退（zh-TW 此前已齐备）。池泳道路由行由固定四列网格改为可换行的 flex 行：窄面板不再把路由名挤成细缝——标签独占整行，effort 下拉不再被压缩。
-
-## [1.11.12] — 2026-11-29
-
-### Changed
 
 - Self-first orchestration (maintainer decision; host/teams.js `## 1` rewrite): the default is now to work in THIS session, and delegation is the exception. The section is retitled "Act in This Session by Default; Delegate Only for Context Hygiene or a Second Perspective" and names exactly two delegable classes — (a) context hygiene (bulk low-value ingestion such as large logs / dependency trees / data dumps, noisy or risky side effects better isolated, wide sweeps whose raw output would bury the thread's key facts) and (b) a second perspective (independent review, adversarial falsification, a capability this session's model lacks). Task weight, reading volume, file count, context pressure, and base-guidance suggestions are explicitly NOT reasons, and the section decides where they conflict; parallelism alone is not a trigger. Rationale: with automatic trimming, context length is no longer the bottleneck, while this session holds the user's intent, the facts read so far, every decision's rationale, and a warm prompt cache — none of which a child starts with. The 2026-11-21 "symmetric" text is retired because its heavy-work tie-breaker still routed heavy work to a child and its trigger list swept ordinary investigations (uncertain-location searches, multi-file investigations, large refactors, recon) into delegation. Integration of returned results is now spelled out: self-contained prompts carrying established facts, a fresh (never forked) context for any child meant to judge this work, and THIS session reconciling child conclusions against what it already knows.
 - 自优先编排（维护者决策；host/teams.js `## 1` 重写）：默认改为在本会话内完成工作，委派成为例外。标题改为「默认在本会话内完成；仅为上下文卫生或第二视角委派」，只列两类可委派情形——(a) 上下文卫生（大量低价值摄取，如大日志/依赖树/数据转储；最好隔离的高噪声或高风险副作用；原始输出会淹没线程关键事实的大范围扫描）；(b) 第二视角（独立审查、对抗性证伪、本会话模型不具备的能力）。任务再重、读得再多、涉及文件再多、上下文压力再大、宿主基础指引建议派 subagent，都被明确列为非理由，冲突时以本节为准；单纯可并行也不是触发条件。理由：有自动折叠后上下文长度不再是瓶颈，而本会话持有用户意图、已读事实、每个决策的理由以及温热 prompt 缓存——这些子会话一个都没有。2026-11-21 的「对称」文本退役，因为其重活 tie-breaker 仍把重活推向子会话，触发清单又把常规调查（位置不确定的搜索、多文件调查、大型重构、侦察）一并扫入委派。新增对结果整合的要求：自足 prompt 携带已知事实；用于评判本工作的子会话拿全新上下文（绝不 fork）；由本会话把子结论与已知信息对照核实后再采纳。
@@ -41,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Intent classifier prompts sharpened (host/intent.js, classifier side only — no main-session prompt bytes change): (1) the system prompt now defines `confidence` as how sure the classifier is that the best candidate is clearly better than the CURRENT model for the next reply, not how sure it is about the topic. The number gates a route switch inside the cache window (`decideRoute`, threshold 80), and a small model otherwise reports topic certainty, which runs high exactly when the newest message is trivial. (2) A mid-task guard joins the tie-break hint and is shared by the chat and systemone inputs (`CLASSIFIER_ROUTE_HINT`): when the recent conversation is in the middle of a task, the lane serving that task is kept even if the newest message alone looks casual — a confident mid-task switch to the casual lane and back evicts the strong model's prompt cache. Tests pin both halves and capture the systemone payload with a stubbed fetch (that path previously had no coverage).
 - 意图分类器提示词收窄（host/intent.js，仅分类器侧——主会话注入文本零字节变化）：(1) 系统提示词现在把 `confidence` 定义为「最优候选明显优于**当前**模型、适合下一条回复」的把握，而非对话题的把握。该数字是缓存窗口内切模型的门槛（`decideRoute`，阈值 80），而小模型自报的原本是话题确定性——恰在最新一条消息很琐碎时偏高。(2) 中途任务护栏并入 tie-break 提示，chat 与 systemone 两路输入共享同一常量（`CLASSIFIER_ROUTE_HINT`）：最近对话处于任务中途时，即使最新一条消息单独看像闲聊，也保持服务该任务的道次——任务中途自信地切到 casual 道次再切回，会把强模型的 prompt 缓存逐掉。测试钉住两半文本，并用 stub fetch 截获 systemone 载荷（该路径此前无覆盖）。
+
+### Fixed
+
+- Settings page (client.js): the eight locale dictionaries (ja, ko, de, es, fr, it, pt, ru) gained the 56 UI strings they had been missing, so option labels and help texts of the intent / watermark / hand-off groups render translated instead of silently falling back (zh-TW already carried all of them). Pool lane rank rows switched from a fixed four-column grid to a wrapping flex row: narrow panels no longer squeeze the route name into a sliver — the label claims its line and the effort select never shrinks.
+- 设置页（client.js）：八个语言字典（ja、ko、de、es、fr、it、pt、ru）补齐了此前缺失的 56 条 UI 文案，意图/水位/交接分组的选项标签与帮助文本不再静默回退（zh-TW 此前已齐备）。池泳道路由行由固定四列网格改为可换行的 flex 行：窄面板不再把路由名挤成细缝——标签独占整行，effort 下拉不再被压缩。
 
 ## [1.11.11] — 2026-11-22
 
