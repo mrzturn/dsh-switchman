@@ -5,6 +5,13 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [1.11.13] — 2026-11-30
+
+### Changed
+
+- The db-query skill now carries an authoritative "Script location" section (skills/db-query/SKILL.md): the base directory reported by the skill result (`resourceBase.path`) is the only home of the built-in scripts; disk-wide discovery (`find`-based path guessing) and executing copies found under backup, upgrade, or plugin-cache directories are forbidden; when the path is no longer in context — for example after context folds in long sessions — the skill must be re-loaded instead of searching the filesystem. Prompted by a 2026-11-30 incident in which folded sessions lost the reported path, the model searched the disk, surfaced stale September zcode-backup copies of the skill, and nearly ran them.
+- db-query 技能现在带有权威的「脚本位置」章节（skills/db-query/SKILL.md）：技能返回的 base directory（`resourceBase.path`）是内置脚本唯一所在；禁止全盘搜找（`find` 式猜路径）、禁止执行备份/升级/插件缓存目录里的副本；路径不在上下文中（例如长会话经上下文折叠后）时必须重新加载技能而非搜文件系统。起因是 2026-11-30 的一起事故：折叠后的会话丢失了返回路径，模型转而搜盘，命中 9 月 zcode 备份里的旧技能副本并险些执行。
+
 ## [1.11.12] — 2026-11-30
 
 ### Changed
