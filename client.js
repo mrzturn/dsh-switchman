@@ -150,6 +150,9 @@ window.__ModuleLoader__.load({
 							? new Headers()
 							: new Headers({ 'content-type': 'application/json' }),
 					body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+					// Optional AbortSignal (the intent-events long-poll cancels
+					// its hold on unmount / session switch).
+					signal: options?.signal,
 				});
 				let body;
 				try {
@@ -165,7 +168,7 @@ window.__ModuleLoader__.load({
 			}
 		}
 		const api = {
-			get: (resource) => apiRequest(resource),
+			get: (resource, signal) => apiRequest(resource, signal === undefined ? undefined : { signal }),
 			post: (resource, body) => apiRequest(resource, { method: 'POST', body }),
 		};
 
@@ -5031,12 +5034,21 @@ window.__ModuleLoader__.load({
 				let timer = null;
 				let inflight = false;
 				let rerun = false;
+				// Latest event seq this chip has RENDERED (host intent-state
+				// `eventSeq`). A fetch that started before a newer push landed
+				// may return an older snapshot; ordering by seq keeps the newer
+				// one, so a stale reply can never roll the chip back.
+				let renderedSeq = 0;
+				// AbortController for the parked long-poll so unmount/session
+				// switch cancels the hold at once (the Host aborts its waiter).
+				let pollAbort = null;
 				// Session-scoped slot: pass the scope's identity so the Host
 				// resolves intent-state for THIS session (restart on switch).
 				const query =
 					typeof sessionId === 'string' && sessionId !== ''
 						? `?session=${encodeURIComponent(sessionId)}`
 						: '';
+				const canLongPoll = query !== '';
 				const tick = async () => {
 					// One fetch at a time; a catch-up landing mid-flight
 					// queues exactly one short-delay re-run instead of
@@ -5050,6 +5062,15 @@ window.__ModuleLoader__.load({
 					try {
 						const reply = await api.get(`intent-state${query}`);
 						const value = reply?.ok ? reply.value : null;
+						// Drop a snapshot older than what is already rendered
+						// (see renderedSeq above): only advance, never regress.
+						if (
+							value &&
+							typeof value === 'object' &&
+							typeof value.eventSeq === 'number' &&
+							value.eventSeq < renderedSeq
+						)
+							next = 'stale';
 						// Shape per design §5; anything unexpected degrades to
 						// null (no chip), never to a wrong label.
 						if (
@@ -5110,17 +5131,61 @@ window.__ModuleLoader__.load({
 								candidates: Array.isArray(value.candidates)
 									? value.candidates.length
 									: 0,
+								// Event seq this snapshot carries (host orders
+								// chip updates by it; see renderedSeq).
+								seq: typeof value.eventSeq === 'number' ? value.eventSeq : 0,
 							};
 					} catch {
 						next = null;
 					}
 					inflight = false;
 					if (stopped) return;
-					setIntent(next);
+					if (next !== 'stale') {
+						if (next === null) renderedSeq = 0;
+						else renderedSeq = next.seq;
+						setIntent(next === 'stale' ? null : next);
+					}
 					timer = setTimeout(tick, rerun ? 400 : 15_000);
 					rerun = false;
 				};
+				// Host→Client push: park one long-poll on intent-events; the
+				// Host answers the instant a decision commits (or intent-reset
+				// clears the session), so the chip updates immediately instead
+				// of waiting for the 15s fallback poll or a burst catch-up.
+				// Falls back silently to polling alone when the hold fails.
+				const watch = async () => {
+					while (!stopped) {
+						pollAbort = new AbortController();
+						let moved = false;
+						try {
+							const reply = await api.get(
+								`intent-events${query}&after=${renderedSeq}`,
+								pollAbort.signal,
+							);
+							moved = reply?.ok && typeof reply.value?.seq === 'number' && reply.value.seq > renderedSeq;
+						} catch {
+							moved = false;
+						}
+						if (stopped) return;
+						if (moved) {
+							if (timer !== null) clearTimeout(timer);
+							void tick();
+						} else {
+							// Hold timed out / aborted / errored: back off a bit
+							// before re-arming so a broken route cannot spin.
+							await new Promise((r) => {
+								const id = setTimeout(r, 3_000);
+								pollAbort = new AbortController();
+								pollAbort.signal.addEventListener('abort', () => {
+									clearTimeout(id);
+									r();
+								});
+							});
+						}
+					}
+				};
 				void tick();
+				if (canLongPoll) void watch();
 				// Catch-up fetches after each send (burst) — the decision
 				// lands during prepareCall, typically within milliseconds
 				// for a local classifier; 4s covers a slow chat-channel one.
@@ -5135,6 +5200,9 @@ window.__ModuleLoader__.load({
 					stopped = true;
 					if (timer !== null) clearTimeout(timer);
 					for (const c of catchups) clearTimeout(c);
+					// Cancel the parked long-poll so the Host waiter is
+					// aborted at once instead of idling until the hold ends.
+					pollAbort?.abort();
 				};
 			}, [sessionId, burst]);
 			if (intent === null) return null;

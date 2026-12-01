@@ -5,6 +5,15 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [1.11.14] — 2026-11-30
+
+### Fixed
+
+- **Dock chip 「决策」 segment now updates the instant a decision commits** instead of waiting for the 15 s fallback poll. With intent routing ON and the model set to "auto", the routed model was already in use while the chip's `决策 <model>` segment still showed the previous turn: a slow classifier (up to 60 s) or a non-composer send (goal auto-continuation, schedule, retry) outlived every burst catch-up (capped at 4 s), so the chip stayed stale until the next poll tick.
+  - Host: the auto adapter bumps a per-session monotonic `eventSeq` the moment the decision is written (`host/intent.js`); `intent-state` carries it; a new `GET /api/dsh-switchman/intent-events?session=&after=` long-poll route parks a waiter (≤25 s hold, aborted on socket close) that answers the instant the seq moves — on a committed decision, `intent-reset`, or session disposal. Same `guard` trust fence as every other route.
+  - Client: `IntentDockEntry` keeps one parked long-poll and re-reads `intent-state` the moment it answers; snapshots are ordered by `eventSeq` so a stale in-flight fetch can never roll a fresher pushed one back. The long-poll is aborted on unmount / session switch; the 15 s poll and send-burst catch-ups remain as the fallback when the hold fails.
+  - 决策模型现在在决策提交的瞬间刷新（Host 长轮询推送），不再依赖 15 秒兜底轮询。
+
 ## [1.11.13] — 2026-11-30
 
 ### Changed

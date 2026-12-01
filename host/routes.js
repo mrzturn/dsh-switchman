@@ -52,7 +52,7 @@
 
 import { authorizedChildRoutes } from "./dispatch.js";
 import { handoverSnapshot } from "./handover-state.js";
-import { clearSessionState, intentStateOf } from "./intent.js";
+import { clearSessionState, intentStateOf, waitForIntentEvent } from "./intent.js";
 import { INTENT_PRESETS, mergeIntentCandidates } from "./intent-presets.js";
 import { pumpTeamsOrchestration, scheduleTeamsOrchestration, SWITCHMAN_SETTINGS_NS, teamsBundleState, teamsSyncSnapshot } from "./teams.js";
 import { reportedUiLocale, setReportedUiLocale } from "./ui-locale.js";
@@ -69,6 +69,8 @@ const ROUTES = {
 	visionState: "/api/dsh-switchman/vision-state",
 	intentState: "/api/dsh-switchman/intent-state",
 	intentReset: "/api/dsh-switchman/intent-reset",
+	/** Long-poll: parks until the session's next decision event (or timeout). */
+	intentEvents: "/api/dsh-switchman/intent-events",
 	uiLocale: "/api/dsh-switchman/ui-locale",
 	trimPressure: "/api/dsh-switchman/trim-pressure",
 };
@@ -807,6 +809,54 @@ export function makeRoutes(ctx, config) {
 				} catch (error) {
 					ctx.logger.warn(`dsh-switchman: intent-state read failed: ${error?.message ?? error}`);
 					writeJson(res, 500, { error: error?.message ?? String(error) });
+				}
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.intentEvents,
+			handler: async (req, res) => {
+				if (!guard(req, res, "GET")) return;
+				// Long-poll (Host→Client push for the dock chip). The client
+				// passes the seq it has already rendered; the route holds the
+				// response open until a decision commits, intent-reset clears
+				// the session, or the hold times out — then answers with the
+				// current seq. The client re-reads intent-state whenever the
+				// seq moved. Holding a Node response open is the same trust
+				// model as every other route: `guard` ran above.
+				const url = new URL(req.url ?? "/", "http://localhost");
+				const session = url.searchParams.get("session");
+				if (typeof session !== "string" || session === "") {
+					writeJson(res, 400, { error: "missing session" });
+					return;
+				}
+				const rawAfter = url.searchParams.get("after");
+				const after = rawAfter === null ? 0 : Number(rawAfter);
+				if (!Number.isFinite(after)) {
+					writeJson(res, 400, { error: "invalid after" });
+					return;
+				}
+				// Hold at most ~25s: under every browser/proxy idle timeout,
+				// and the client re-arms immediately, so the channel stays
+				// continuous while the chip is mounted.
+				// `hold` (ms) lets tests shorten the hold; clamped to [0, 25s].
+				const rawHold = url.searchParams.get("hold");
+				const timeoutMs = rawHold === null ? 25_000 : Math.min(25_000, Math.max(0, Number(rawHold) || 0));
+				// A disconnected browser (tab closed, route change) must not
+				// leave the waiter parked until the hold expires.
+				const abort = new AbortController();
+				const onClose = () => abort.abort();
+				req.on("close", onClose);
+				res.on("close", onClose);
+				try {
+					const seq = await waitForIntentEvent(session, Math.max(0, Math.floor(after)), { timeoutMs, signal: abort.signal });
+					if (!res.writableEnded) writeJson(res, 200, { seq });
+				} catch (error) {
+					ctx.logger.warn(`dsh-switchman: intent-events wait failed: ${error?.message ?? error}`);
+					if (!res.writableEnded) writeJson(res, 500, { error: error?.message ?? String(error) });
+				} finally {
+					req.off("close", onClose);
+					res.off("close", onClose);
 				}
 			},
 		},

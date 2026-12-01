@@ -374,9 +374,106 @@ function stateOf(sessionId) {
 	return state;
 }
 
-/** Drop one session's decision state (session/disposed + intent-reset route). */
+/** Drop one session's decision state (session/disposed + intent-reset route).
+ *  Wakes the session's event waiters first so the dock chip clears at once
+ *  (the chip's long-poll re-reads the now-empty state — see bumpIntentEvent). */
 export function clearSessionState(sessionId) {
-	if (typeof sessionId === "string" && sessionId !== "") sessionState.delete(sessionId);
+	if (typeof sessionId !== "string" || sessionId === "") return;
+	sessionState.delete(sessionId);
+	// Keep the session's event seq (it stays monotonic for the session's
+	// whole life so the client's "only advance" ordering never trips);
+	// session/disposed drops both maps' entries below.
+	bumpIntentEvent(sessionId);
+}
+
+/** Drop every per-session push record (session/disposed). */
+export function disposeIntentEvents(sessionId) {
+	if (typeof sessionId !== "string" || sessionId === "") return;
+	sessionEvents.delete(sessionId);
+	for (const wake of eventWaiters.get(sessionId) ?? []) wake();
+	eventWaiters.delete(sessionId);
+}
+
+// ---------------------------------------------------------------------------
+// Decision-event notifier (Host → Client push for the dock chip).
+//
+// The chip used to be pull-only (15s poll + staggered catch-ups after a
+// send), so a decision landed during prepareCall only showed up on the next
+// catch-up that happened to land AFTER the classifier answered — a slow
+// classifier or a non-composer send (goal round, schedule, retry) left the
+// chip stale until the 15s poll. Every state change the chip renders now
+// bumps one monotonic counter; host/routes.js's long-poll route parks a
+// waiter on it and answers the moment the decision commits.
+// ---------------------------------------------------------------------------
+
+/** Process-wide monotonic event counter (never reset, shared by every
+ *  session so cross-session ordering can never collide). */
+let eventCounter = 0;
+
+/** sessionId -> seq of that session's latest chip-visible event. Entries
+ *  live exactly as long as the session's decision state (clearSessionState
+ *  removes both) — process-lifetime bounded, never persisted. */
+const sessionEvents = new Map();
+
+/** sessionId -> Set of parked waiters (each owns one long-poll). */
+const eventWaiters = new Map();
+
+/** Seq of the session's latest chip-visible event (0 = none since reset). */
+export function intentEventSeqOf(sessionId) {
+	return typeof sessionId === "string" ? (sessionEvents.get(sessionId) ?? 0) : 0;
+}
+
+/** Record one chip-visible state change for a session and wake its waiters. */
+function bumpIntentEvent(sessionId) {
+	if (typeof sessionId !== "string" || sessionId === "") return;
+	eventCounter += 1;
+	sessionEvents.set(sessionId, eventCounter);
+	const waiters = eventWaiters.get(sessionId);
+	if (waiters === undefined) return;
+	for (const waiter of [...waiters]) waiter();
+}
+
+/**
+ * Park until the session's event seq passes `afterSeq`. Resolves with the
+ * seq current at wake time: greater than `afterSeq` when an event landed,
+ * otherwise unchanged (hold timed out or aborted) — the caller re-arms.
+ * Exported for the long-poll route and tests.
+ * @param {string} sessionId - session to watch.
+ * @param {number} afterSeq - seq the caller has already rendered.
+ * @param {{timeoutMs?: number, signal?: AbortSignal}} [options]
+ * @returns {Promise<number>} the session's event seq at wake time.
+ */
+export function waitForIntentEvent(sessionId, afterSeq, { timeoutMs = 25_000, signal = null } = {}) {
+	const current = intentEventSeqOf(sessionId);
+	if (current > afterSeq) return Promise.resolve(current);
+	return new Promise((resolve) => {
+		const wake = () => settle(intentEventSeqOf(sessionId));
+		const onAbort = () => settle(intentEventSeqOf(sessionId));
+		const settle = (seq) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			if (signal instanceof AbortSignal) signal.removeEventListener("abort", onAbort);
+			const waiters = eventWaiters.get(sessionId);
+			if (waiters !== undefined) {
+				waiters.delete(wake);
+				if (waiters.size === 0) eventWaiters.delete(sessionId);
+			}
+			resolve(seq);
+		};
+		let done = false;
+		let waiters = eventWaiters.get(sessionId);
+		if (waiters === undefined) {
+			waiters = new Set();
+			eventWaiters.set(sessionId, waiters);
+		}
+		waiters.add(wake);
+		const timer = setTimeout(() => settle(intentEventSeqOf(sessionId)), Math.max(0, timeoutMs));
+		if (signal instanceof AbortSignal) {
+			if (signal.aborted) onAbort();
+			else signal.addEventListener("abort", onAbort, { once: true });
+		}
+	});
 }
 
 // ---------------------------------------------------------------------------
@@ -783,6 +880,10 @@ async function routeAutoRequest(ctx, config, payload, warn) {
 			at: now,
 			switched: verdict.switched === true,
 		};
+		// Decision committed → push it: the dock chip's parked long-poll
+		// answers now, not on its next poll (the pin-hit path above changes
+		// nothing the chip renders, so it never bumps).
+		bumpIntentEvent(sessionId);
 	}
 	return verdict.route;
 }
@@ -848,6 +949,10 @@ export async function intentStateOf(ctx, config, sessionId = null) {
 				: classifier !== null) &&
 			candidates.length > 0,
 		current: routeOf(state?.routedCurrent) === null ? null : { provider: state.routedCurrent.provider, model: state.routedCurrent.model },
+		// Seq of the latest chip-visible event (0 = none since reset). The
+		// client orders snapshots by it so a slow stale fetch can never
+		// overwrite a fresher pushed one.
+		eventSeq: intentEventSeqOf(sessionId),
 		lastDecision: state?.lastDecision ?? null,
 		cacheWindowRemainingMs:
 			typeof state?.routedAt === "number" ? Math.max(0, Math.round(state.routedAt + ttlMs - now)) : 0,
@@ -1009,7 +1114,11 @@ export function applyIntent(ctx, config) {
 			}, "dsh-switchman:intent-auto-adapter-release");
 			llmCtx.on("session/disposed", (session) => {
 				try {
-					if (session !== null && typeof session === "object" && typeof session.id === "string") clearSessionState(session.id);
+					if (session !== null && typeof session === "object" && typeof session.id === "string") {
+					const id = session.id;
+					clearSessionState(id);
+					disposeIntentEvents(id);
+				}
 				} catch {
 					/* cleanup is best-effort */
 				}
