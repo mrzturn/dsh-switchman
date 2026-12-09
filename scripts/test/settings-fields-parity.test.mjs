@@ -231,3 +231,99 @@ test("settings field registries contain no duplicate entries", () => {
 		`client.js ALL_FIELDS (spreads expanded) has duplicate entries: ${repeated.join(", ")}`,
 	);
 });
+
+/** client.js side: TAB_GROUPS with every tab's `fields` spreads expanded.
+ *  The page saves only the ACTIVE tab's fields, so the union of all tabs
+ *  must be exactly ALL_FIELDS: a field missing from every tab could be
+ *  edited but never saved, and a field owned by two tabs would let one
+ *  tab's save ship the other tab's stale draft. */
+function clientTabGroups(source) {
+	const block = constArrayBlock(source, "TAB_GROUPS");
+	assert.ok(block !== null, "client.js must declare const TAB_GROUPS = [ ... ]");
+	const tabs = [];
+	for (const m of block.matchAll(/id:\s*'(\w+)',\s*labelKey:\s*'(\w+)',\s*fields:\s*\[([\s\S]*?)\],/g)) {
+		const fields = new Set();
+		for (const line of m[3].split("\n")) {
+			for (const s of line.matchAll(/'([A-Za-z]\w*)'/g)) fields.add(s[1]);
+			const plain = line.match(/\.\.\.(\w+),\s*$/);
+			if (plain) {
+				const spread = constArrayBlock(source, plain[1]);
+				if (spread !== null)
+					for (const s of spread.matchAll(/'([A-Za-z]\w*)'/g)) fields.add(s[1]);
+				continue;
+			}
+			const mapped = line.match(
+				/\.\.\.(\w+)\.map\(\(\{\s*(\w+)\s*\}\)\s*=>\s*\2\)/,
+			);
+			if (mapped) {
+				const spread = constArrayBlock(source, mapped[1]);
+				if (spread !== null) {
+					const entry = new RegExp(
+						`${mapped[2]}:\\s*'(\\w+)'`,
+						"g",
+					);
+					for (const s of spread.matchAll(entry)) fields.add(s[1]);
+				}
+			}
+		}
+		tabs.push({ id: m[1], labelKey: m[2], fields });
+	}
+	return tabs;
+}
+
+test("TAB_GROUPS partition ALL_FIELDS exactly (per-tab save safety)", () => {
+	const tabs = clientTabGroups(clientSrc);
+	const client = clientAllFields(clientSrc);
+	assert.ok(tabs.length >= 2, "TAB_GROUPS extraction implausibly small");
+	const ids = tabs.map((t) => t.id);
+	assert.equal(new Set(ids).size, ids.length, "tab ids must be unique");
+	const owner = new Map();
+	const duplicates = [];
+	for (const tab of tabs)
+		for (const field of tab.fields) {
+			if (owner.has(field))
+				duplicates.push(`${field} (${owner.get(field)} + ${tab.id})`);
+			owner.set(field, tab.id);
+		}
+	assert.deepEqual(
+		duplicates,
+		[],
+		`fields owned by more than one tab: ${duplicates.join(", ")}`,
+	);
+	const missing = [...client].filter((f) => !owner.has(f)).sort();
+	const extra = [...owner.keys()].filter((f) => !client.has(f)).sort();
+	assert.deepEqual(
+		missing,
+		[],
+		`ALL_FIELDS entries no tab owns (editable but never saved): ${missing.join(", ")}`,
+	);
+	assert.deepEqual(
+		extra,
+		[],
+		`tab fields absent from ALL_FIELDS (no host coercion parity): ${extra.join(", ")}`,
+	);
+	// Every tab label resolves in every UI dictionary; the dictionary count
+	// is derived from a known per-dictionary key rather than hard-coded.
+	const dictCount = (clientSrc.match(/^\t+langScopeLabel: /gm) ?? []).length;
+	assert.ok(dictCount >= 11, `dictionary count implausibly small: ${dictCount}`);
+	// The value must be a non-empty string literal in every dictionary:
+	// anything else (e.g. a function left behind by a patch script) renders
+	// as a blank tab label, because t() only accepts strings.
+	const labelKeys = [
+		...tabs.map(({ labelKey }) => labelKey),
+		'tabUnsaved',
+		'tabsLabel',
+		'savedUpToDate',
+		'saveConflictTabs',
+	];
+	for (const key of labelKeys) {
+		const hits = (
+			clientSrc.match(new RegExp(`^\\t+${key}: '[^']+',\\r?$`, 'gm')) ?? []
+		).length;
+		assert.equal(
+			hits,
+			dictCount,
+			`UI text key ${key} must be a non-empty string literal in all ${dictCount} dictionaries`,
+		);
+	}
+});

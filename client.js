@@ -437,6 +437,107 @@ window.__ModuleLoader__.load({
 			'editFeedbackEnabled',
 		];
 
+		/** Settings-page tabs: each entry owns a disjoint slice of ALL_FIELDS.
+		 * The union MUST equal ALL_FIELDS with no key twice (asserted by
+		 * scripts/test/settings-fields-parity.test.mjs). Order is tab order.
+		 * Invariant rationale: a per-tab dirty check and a per-tab save
+		 * both read `fields`; a key that is missing here would be edited
+		 * but never saved, and a duplicated key would make two tabs
+		 * report dirty for one write. */
+		const TAB_GROUPS = [
+		{
+			id: 'general',
+			labelKey: 'tabGeneral',
+			fields: [
+				...LANG_FIELDS,
+				'uiLocale',
+				'langScope',
+			],
+		},
+		{
+			id: 'dispatch',
+			labelKey: 'tabDispatch',
+			fields: [
+				...POOL_FIELDS.map(({ field }) => field),
+				...POOL_FIELDS.map(({ manualField }) => manualField),
+				...POOL_FIELDS.map(({ effortsField }) => effortsField),
+				'modelRank',
+				'dispatchEnforce',
+			],
+		},
+		{
+			id: 'intent',
+			labelKey: 'tabIntent',
+			fields: [
+				'intentEnabled',
+				'intentClassifierRoute',
+				'intentClassifierEffort',
+				'intentClassifierKind',
+				'intentClassifierEndpoint',
+				'intentClassifierSystemoneModel',
+				'intentCandidates',
+				...INTENT_NUMBER_FIELDS.map(({ field }) => field),
+				'intentFallbackRoute',
+			],
+		},
+		{
+			id: 'constraints',
+			labelKey: 'tabConstraints',
+			fields: [
+				'constraintsEnabled',
+				'skillRegistryDir',
+				'poolFeedbackEnabled',
+				'dispatchStatsEnabled',
+				'poolDifferentiationEnabled',
+				'editFeedbackEnabled',
+			],
+		},
+		{
+			id: 'watermark',
+			labelKey: 'tabWatermark',
+			fields: [
+				...WM_NUMBER_FIELDS.map(({ field }) => field),
+				'wmDenyMode',
+				'wmAutoHandover',
+				'wmSubagentCap',
+				'wmDynamicEnabled',
+				'wmCacheAdaptive',
+				'wmHandoffSplit',
+				'costProfileEnabled',
+			],
+		},
+		{
+			id: 'trim',
+			labelKey: 'tabTrim',
+			fields: [
+				'trimMode',
+				'trimEnabled',
+				'trimLadderEnabled',
+				'trimBudgetEnabled',
+				'trimProtectTaskIntent',
+				'trimCriticalRelief',
+				'trimVerboseLog',
+				'surfaceFold',
+				'trimSideModel',
+				'trimFoldFallbackModel',
+				'trimStateDir',
+				...TRIM_NUMBER_FIELDS.map(({ field }) => field),
+			],
+		},
+		{
+			id: 'teams',
+			labelKey: 'tabTeams',
+			fields: [
+				'teamsMode',
+				'syncWhitelist',
+			],
+		},
+		];
+		/** id -> tab spec, for the per-tab lookups in the page component. */
+		const TAB_BY_ID = Object.fromEntries(
+			TAB_GROUPS.map((tab) => [tab.id, tab]),
+		);
+
 		/** Stable identity of one provider/model route. */
 		const routeKey = (route) => `${route.provider}\0${route.model}`;
 
@@ -657,8 +758,12 @@ window.__ModuleLoader__.load({
 		 * (their order IS the dispatch priority), the ranking as an ordered
 		 * tier-annotated sequence, everything else verbatim (numbers as
 		 * numbers — never their input-string forms). */
-		function canonical(values) {
-			return JSON.stringify({
+		function canonical(values, keys) {
+			// `keys` optionally projects one tab's fields out of the full
+			// object (per-tab dirty check). The projection reuses the
+			// full canonical form so every normalizer below (route and
+			// effort cleaning, rank ordering) applies unchanged.
+			const full = JSON.stringify({
 				langScope: values.langScope,
 				langConversation: values.langConversation,
 				langComments: values.langComments,
@@ -743,12 +848,11 @@ window.__ModuleLoader__.load({
 				poolDifferentiationEnabled: values.poolDifferentiationEnabled,
 				editFeedbackEnabled: values.editFeedbackEnabled,
 			});
+			if (!keys) return full;
+			const plain = JSON.parse(full);
+			return JSON.stringify(keys.map((key) => [key, plain[key]]));
 		}
 
-		/** Deep-enough equality across every edited field. */
-		function sameValues(left, right) {
-			return canonical(left) === canonical(right);
-		}
 
 		/** Index one catalog answer: route key → display metadata. Models are
 		 * keyed by `id` (the sessionController wire shape: {id, name}) with
@@ -1055,6 +1159,17 @@ window.__ModuleLoader__.load({
 				wmCommands:
 					'命令：/ctx-pause 暂停水位干预 · /ctx-resume 恢复干预 · /ctx-handover 立即写交接文档并压缩。',
 				trimSectionTitle: '上下文裁剪',
+				tabGeneral: '通用',
+				saveConflictTabs: '设置已被其他来源修改，请先放弃所有页签的未保存更改',
+				tabDispatch: '派发',
+				tabIntent: '意图',
+				tabConstraints: '约束',
+				tabWatermark: '水位',
+				tabTrim: '裁剪',
+				tabTeams: '团队',
+				tabUnsaved: '未保存',
+				tabsLabel: '配置分类',
+				savedUpToDate: '已是最新',
 				trimModeLabel: '自动裁剪模式',
 				trimModeHelp:
 					'空闲时何时把历史折叠为摘要：off = 从不折叠，advisory = 模型自主折叠（压力达线时引擎在系统提示注入一次性提醒），auto = 自动折叠。',
@@ -1388,6 +1503,17 @@ window.__ModuleLoader__.load({
 				wmCommands:
 					'Commands: /ctx-pause suspends watermark actions · /ctx-resume resumes them · /ctx-handover writes the handover doc and compacts now.',
 				trimSectionTitle: 'Context trim',
+				tabGeneral: 'General',
+				saveConflictTabs: 'Settings changed elsewhere — discard the unsaved changes in every tab first',
+				tabDispatch: 'Dispatch',
+				tabIntent: 'Intent',
+				tabConstraints: 'Constraints',
+				tabWatermark: 'Watermark',
+				tabTrim: 'Trim',
+				tabTeams: 'Teams',
+				tabUnsaved: 'Unsaved',
+				tabsLabel: 'Settings sections',
+				savedUpToDate: 'Up to date',
 				trimModeLabel: 'Trim mode',
 				trimModeHelp:
 					'When to fold history into summaries at idle: off = never, advisory = the model folds itself (the engine appends a one-off nudge line at the pressure line), auto = automatic folds.',
@@ -1688,6 +1814,17 @@ window.__ModuleLoader__.load({
 				wmSubagentFollowForce: '跟隨 force 檔（0）',
 				wmCommands: '命令：/ctx-pause 暫停水位干預 · /ctx-resume 恢復干預 · /ctx-handover 立即寫交接文件並壓縮。',
 				trimSectionTitle: '上下文裁剪',
+				tabGeneral: '通用',
+				saveConflictTabs: '設定已被其他來源修改，請先放棄所有分頁的未儲存變更',
+				tabDispatch: '派發',
+				tabIntent: '意圖',
+				tabConstraints: '約束',
+				tabWatermark: '水位',
+				tabTrim: '裁剪',
+				tabTeams: '團隊',
+				tabUnsaved: '未儲存',
+				tabsLabel: '設定分類',
+				savedUpToDate: '已是最新',
 				trimModeLabel: '自動裁剪模式',
 				trimModeHelp:
 					'閒置時何時將歷史摺疊為摘要：off = 從不摺疊，advisory = 模型自主摺疊（達壓力線時引擎於系統提示注入一次性提醒），auto = 自動摺疊。',
@@ -2009,6 +2146,17 @@ window.__ModuleLoader__.load({
 				wmSubagentFollowForce: 'force 段階に従う（0）',
 				wmCommands: 'コマンド：/ctx-pause で水位アクションを一時停止 · /ctx-resume で再開 · /ctx-handover で今すぐ引き継ぎ文書を書いて圧縮。',
 				trimSectionTitle: 'コンテキストトリム',
+				tabGeneral: '一般',
+				saveConflictTabs: '設定が他から変更されました。すべてのタブの未保存の変更を破棄してください',
+				tabDispatch: 'ディスパッチ',
+				tabIntent: 'インテント',
+				tabConstraints: '制約',
+				tabWatermark: '水位',
+				tabTrim: 'トリム',
+				tabTeams: 'エージェントチーム',
+				tabUnsaved: '未保存',
+				tabsLabel: '設定カテゴリ',
+				savedUpToDate: '最新の状態',
 				trimModeLabel: 'トリムモード',
 				trimModeHelp:
 					'アイドル時に履歴を要約へ折りたたむタイミング：off = 折りたたまない、advisory = モデルが自発的に折りたたむ（圧力しきい値でエンジンがシステムプロンプトに一度だけ注意喚起を追記）、auto = 自動で折りたたむ。',
@@ -2325,6 +2473,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: '요약 모델 호출이 실패하면 이 모델로 재시도합니다. 이것도 실패하면 압력 접기는 기계적 접기로 전환됩니다. 추론 수준은 별도로 지정할 수 있으며, 비워 두면 이 모델의 권장 설정을 사용합니다. 쿨다운, 위험 제어, 동시성 제한에 여유가 있는 모델을 선택하고 주 세션과 같은 계정을 공유하지 않는 편이 좋습니다. 비우면 대체 경로가 없습니다.',
 				trimFallbackUnset: '미설정(실패 시 바로 기계적 접기)',
 				trimSectionTitle: '컨텍스트 트림',
+				tabGeneral: '일반',
+				saveConflictTabs: '설정이 다른 곳에서 변경되었습니다. 모든 탭의 저장 안 된 변경을 먼저 버리세요',
+				tabDispatch: '디스패치',
+				tabIntent: '의도',
+				tabConstraints: '제약',
+				tabWatermark: '수위',
+				tabTrim: '트림',
+				tabTeams: '에이전트 팀',
+				tabUnsaved: '저장 안 됨',
+				tabsLabel: '설정 분류',
+				savedUpToDate: '최신 상태',
 				trimModeLabel: '트림 모드',
 				trimModeHelp:
 					'유휴 시 언제 기록을 요약으로 접을지: off = 접지 않음, advisory = 모델이 스스로 접음(압력 임계값에서 엔진이 시스템 프롬프트에 일회성 알림 추가), auto = 자동 접기.',
@@ -2633,6 +2792,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Wenn der Zusammenfassungsaufruf fehlschlägt, wird mit diesem Modell erneut versucht; schlägt auch das fehl, wird ein Druck-Fold mechanisch ausgeführt. Die Denkstufe kann unabhängig festgelegt werden; ohne Angabe greift die Modellempfehlung. Möglichst ein Modell ohne Cooldown-, Risiko- oder Parallelitätsbeschränkungen wählen und nicht dasselbe Konto wie die Hauptsitzung verwenden. Leer = kein Fallback.',
 				trimFallbackUnset: 'Nicht festgelegt (bei Fehler direkt mechanisch falten)',
 				trimSectionTitle: 'Kontext-Trim',
+				tabGeneral: 'Allgemein',
+				saveConflictTabs: 'Einstellungen wurden anders geändert – verwerfe zuerst die ungespeicherten Änderungen aller Tabs',
+				tabDispatch: 'Dispatch',
+				tabIntent: 'Intent',
+				tabConstraints: 'Constraints',
+				tabWatermark: 'Wasserstand',
+				tabTrim: 'Trim',
+				tabTeams: 'Agent-Teams',
+				tabUnsaved: 'Ungespeichert',
+				tabsLabel: 'Einstellungsbereiche',
+				savedUpToDate: 'Aktuell',
 				trimModeLabel: 'Trim-Modus',
 				trimModeHelp:
 					'Wann der Verlauf im Leerlauf zu Zusammenfassungen gefaltet wird: off = nie, advisory = das Modell faltet selbst (der Motor hängt eine einmalige Erinnerung an den Systemprompt an), auto = automatisches Falten.',
@@ -2944,6 +3114,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Si falla la llamada al modelo de resumen, se reintenta con este modelo; si también falla, el plegado por presión pasa a ser mecánico. El nivel de razonamiento se puede fijar por separado; si se deja vacío, se aplica la recomendación de este modelo. Elige un modelo con margen en límites de enfriamiento, riesgo y concurrencia, y evita compartir cuenta con la sesión principal. Vacío = sin respaldo.',
 				trimFallbackUnset: 'Sin configurar (si falla, pasar directamente al plegado mecánico)',
 				trimSectionTitle: 'Recorte de contexto',
+				tabGeneral: 'General',
+				saveConflictTabs: 'La configuración cambió en otro lugar: descarta primero los cambios sin guardar de todas las pestañas',
+				tabDispatch: 'Despacho',
+				tabIntent: 'Intención',
+				tabConstraints: 'Restricciones',
+				tabWatermark: 'Nivel',
+				tabTrim: 'Recorte',
+				tabTeams: 'Equipos',
+				tabUnsaved: 'Sin guardar',
+				tabsLabel: 'Secciones de ajustes',
+				savedUpToDate: 'Actualizado',
 				trimModeLabel: 'Modo de recorte',
 				trimModeHelp:
 					'Cuándo plegar el historial en resúmenes en reposo: off = nunca, advisory = el modelo pliega por sí mismo (el motor añade un aviso puntual al system prompt), auto = plegado automático.',
@@ -3256,6 +3437,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Si l’appel au modèle de résumé échoue, une nouvelle tentative utilise ce modèle ; en cas de nouvel échec, un pliage sous pression devient mécanique. Le niveau de raisonnement se règle séparément ; sans choix, la recommandation de ce modèle s’applique. Choisissez un modèle avec de la marge sur le refroidissement, le contrôle des risques et la concurrence, et évitez le même compte que la session principale. Vide = aucun secours.',
 				trimFallbackUnset: 'Non défini (en cas d’échec, passer directement au pliage mécanique)',
 				trimSectionTitle: 'Rognage du contexte',
+				tabGeneral: 'Général',
+				saveConflictTabs: 'Les paramètres ont été modifiés ailleurs — abandonnez d’abord les modifications non enregistrées de tous les onglets',
+				tabDispatch: 'Dispatch',
+				tabIntent: 'Intention',
+				tabConstraints: 'Contraintes',
+				tabWatermark: 'Niveau d’eau',
+				tabTrim: 'Élagage',
+				tabTeams: 'Agent Teams',
+				tabUnsaved: 'Non enregistré',
+				tabsLabel: 'Catégories de paramètres',
+				savedUpToDate: 'À jour',
 				trimModeLabel: 'Mode de rognage',
 				trimModeHelp:
 					'Quand replier l’historique en résumés au repos : off = jamais, advisory = le modèle replie lui-même (le moteur ajoute un rappel ponctuel au system prompt), auto = repli automatique.',
@@ -3568,6 +3760,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Se la chiamata al modello di riepilogo fallisce, si riprova con questo modello; se fallisce anche questo, la piegatura sotto pressione diventa meccanica. Il livello di ragionamento si può impostare separatamente; se vuoto, si usa la raccomandazione del modello. Scegli un modello con margine per cooldown, controllo del rischio e concorrenza, evitando di condividere l’account con la sessione principale. Vuoto = nessun fallback.',
 				trimFallbackUnset: 'Non impostato (in caso di errore, passa direttamente alla piegatura meccanica)',
 				trimSectionTitle: 'Riduzione del contesto',
+				tabGeneral: 'Generale',
+				saveConflictTabs: 'Le impostazioni sono state modificate altrove — scarta prima le modifiche non salvate di tutte le schede',
+				tabDispatch: 'Dispatch',
+				tabIntent: 'Intent',
+				tabConstraints: 'Vincoli',
+				tabWatermark: 'Livello',
+				tabTrim: 'Trim',
+				tabTeams: 'Agent Teams',
+				tabUnsaved: 'Non salvato',
+				tabsLabel: 'Sezioni delle impostazioni',
+				savedUpToDate: 'Aggiornato',
 				trimModeLabel: 'Modalità di riduzione',
 				trimModeHelp:
 					'Quando comprimere la cronologia in riepiloghi a riposo: off = mai, advisory = il modello comprime da solo (il motore aggiunge un promemoria una tantum al system prompt), auto = riduzione automatica.',
@@ -3880,6 +4083,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Se a chamada do modelo de resumo falhar, tenta novamente com este modelo; se também falhar, a dobra por pressão passa a ser mecânica. O nível de raciocínio pode ser definido separadamente; se ficar vazio, usa-se a recomendação deste modelo. Escolha um modelo com margem para cooldown, controle de risco e concorrência, evitando compartilhar a conta com a sessão principal. Vazio = sem fallback.',
 				trimFallbackUnset: 'Não configurado (em caso de falha, usar dobra mecânica diretamente)',
 				trimSectionTitle: 'Corte de contexto',
+				tabGeneral: 'Geral',
+				saveConflictTabs: 'As configurações foram alteradas em outro lugar — descarte primeiro as alterações não salvas de todas as abas',
+				tabDispatch: 'Despacho',
+				tabIntent: 'Intenção',
+				tabConstraints: 'Restrições',
+				tabWatermark: 'Nível',
+				tabTrim: 'Corte',
+				tabTeams: 'Agent Teams',
+				tabUnsaved: 'Não salvo',
+				tabsLabel: 'Seções de configurações',
+				savedUpToDate: 'Atualizado',
 				trimModeLabel: 'Modo de corte',
 				trimModeHelp:
 					'Quando dobrar o histórico em resumos na ociosidade: off = nunca, advisory = o modelo dobra por si (o motor acrescenta um aviso pontual ao system prompt), auto = dobra automática.',
@@ -4192,6 +4406,17 @@ window.__ModuleLoader__.load({
 				trimFoldFallbackModelHelp: 'Если вызов модели сводки завершается ошибкой, повтор выполняется на этой модели; при повторном сбое сворачивание под давлением становится механическим. Уровень рассуждения задаётся отдельно; если не указан, действует рекомендация этой модели. Выбирайте модель с запасом по охлаждению, контролю рисков и параллельным запросам и не используйте общий аккаунт с главной сессией. Пусто = без резервного маршрута.',
 				trimFallbackUnset: 'Не задано (при сбое сразу перейти к механическому сворачиванию)',
 				trimSectionTitle: 'Обрезка контекста',
+				tabGeneral: 'Общие',
+				saveConflictTabs: 'Настройки изменены в другом месте — сначала отмените несохранённые изменения во всех вкладках',
+				tabDispatch: 'Диспетчеризация',
+				tabIntent: 'Намерение',
+				tabConstraints: 'Ограничения',
+				tabWatermark: 'Уровень воды',
+				tabTrim: 'Обрезка',
+				tabTeams: 'Agent Teams',
+				tabUnsaved: 'Не сохранено',
+				tabsLabel: 'Разделы настроек',
+				savedUpToDate: 'Актуально',
 				trimModeLabel: 'Режим обрезки',
 				trimModeHelp:
 					'Когда сворачивать историю в сводки в простое: off = никогда, advisory = модель сворачивает сама (движок добавляет разовое напоминание в системный промпт), auto = автоматически.',
@@ -5439,16 +5664,6 @@ window.__ModuleLoader__.load({
 				fontSize: '12px',
 				lineHeight: 1.5,
 			},
-			footer: {
-				display: 'flex',
-				alignItems: 'center',
-				justifyContent: 'space-between',
-				gap: '12px',
-				flexWrap: 'wrap',
-				borderTop: '.5px solid var(--dsw-alias-border-l1)',
-				marginTop: '20px',
-				paddingTop: '12px',
-			},
 			message: {
 				color: 'var(--dsw-alias-label-secondary)',
 				margin: 0,
@@ -5461,9 +5676,104 @@ window.__ModuleLoader__.load({
 				fontSize: '12px',
 				lineHeight: 1.5,
 			},
+			// ---- Settings tabs (v1.12): tab list, panels, sticky save bar. Sizes follow
+			// DSH's SegmentedTabs (34px pill tabs) and the native 34px primary button;
+			// colours come from DSH alias tokens so the page tracks the active theme.
+			// Sticky to the top of the nearest scrolling ancestor (the settings
+			// pane / plugin page body), mirroring the sticky save bar at the bottom:
+			// the tab list stays in view however long the active tab is. When tabs
+			// wrap onto a second row the whole block sticks, so no tab is cut off.
+			tabs: {
+				position: 'sticky',
+				top: 0,
+				zIndex: 2,
+				display: 'flex',
+				flexWrap: 'wrap',
+				gap: '4px',
+				padding: '4px',
+				marginBottom: '16px',
+				borderRadius: 'var(--dsw-radius-lg)',
+				background: 'var(--dsw-alias-bg-module-platform)',
+				// The spread covers the 16px margin below the bar with the page
+				// colour, so panel content scrolling underneath never shows through
+				// the gap; the hairline is the divider between bar and content.
+				boxShadow: '0 16px 0 0 var(--dsw-alias-bg-layer-2), 0 0.5px 0 0 var(--dsw-alias-border-l1)',
+			},
+			tab: {
+				height: '34px',
+				padding: '0 12px',
+				border: 'none',
+				borderRadius: 'var(--dsw-radius-md)',
+				background: 'transparent',
+				// Longhand, not the `font` shorthand: the shorthand resets
+				// fontWeight and collided with tabActive's weight on rerender.
+				fontFamily: 'inherit',
+				fontSize: '14px',
+				lineHeight: '20px',
+				color: 'var(--dsw-alias-label-secondary)',
+				cursor: 'pointer',
+				whiteSpace: 'nowrap',
+				display: 'inline-flex',
+				alignItems: 'center',
+				gap: '6px',
+			},
+			tabActive: {
+				background: 'var(--dsw-alias-bg-layer-3)',
+				boxShadow: 'inset 0 0 0 0.5px var(--dsw-alias-border-l3)',
+				color: 'var(--dsw-alias-label-primary)',
+				fontWeight: 500,
+			},
+			panel: { display: 'block' },
+			panelHidden: { display: 'none' },
+			saveBar: {
+				// Sticky to the bottom of the nearest scrolling ancestor (the
+				// settings pane / plugin page body): the Save button stays visible
+				// however long the active tab is.
+				position: 'sticky',
+				bottom: 0,
+				zIndex: 2,
+				display: 'flex',
+				alignItems: 'center',
+				justifyContent: 'space-between',
+				gap: '12px',
+				marginTop: '16px',
+				padding: '10px 12px',
+				borderTop: '0.5px solid var(--dsw-alias-border-l1)',
+				borderRadius: '0 0 var(--dsw-radius-md)',
+				background: 'var(--dsw-alias-bg-layer-2)',
+			},
+			// Secondary mirrors DSH's ghost button: transparent fill, primary
+			// label color, 0.5px border of the same token.
+			buttonSecondary: {
+				background: 'transparent',
+				border: '0.5px solid var(--dsw-alias-border-l3)',
+				color: 'var(--dsw-alias-label-primary)',
+			},
+			buttonDisabled: { opacity: 0.5, cursor: 'default' },
+			buttonPrimary: {
+				height: '34px',
+				padding: '0 14px',
+				border: 'none',
+				borderRadius: 'var(--dsw-radius-md)',
+				background: 'var(--dsw-alias-button-primary-fill)',
+				color: 'var(--dsw-alias-label-primary-foreground)',
+				fontWeight: 500,
+				fontSize: '14px',
+				lineHeight: 1.5,
+				cursor: 'pointer',
+			},
+			unsavedDot: {
+				width: '6px',
+				height: '6px',
+				borderRadius: '50%',
+				background: 'var(--dsw-alias-brand-primary)',
+				flex: 'none',
+			},
 			actions: { display: 'flex', gap: '8px', flex: 'none' },
+			// Longhand on purpose: a `font` shorthand resets fontWeight, which
+			// conflicted with buttonPrimary's fontWeight on every rerender.
 			buttonBase: {
-				font: 'inherit',
+				fontFamily: 'inherit',
 				fontSize: '13px',
 				lineHeight: 1.5,
 				padding: '4px 14px',
@@ -5481,9 +5791,12 @@ window.__ModuleLoader__.load({
 				fontSize: '12px',
 				lineHeight: 1.5,
 			},
+			// One pool per row (user preference, 2026-12-09): a single full-width
+			// column reads top-to-bottom and gives every pool the same rhythm,
+			// instead of two unequal side-by-side cards.
 			poolGrid: {
 				display: 'grid',
-				gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
+				gridTemplateColumns: 'minmax(0, 1fr)',
 				gap: '12px',
 				margin: '16px 0 0',
 			},
@@ -5524,7 +5837,8 @@ window.__ModuleLoader__.load({
 				cursor: 'pointer',
 			},
 			poolList: {
-				maxHeight: '320px',
+				// Full-width cards fit more per line, so the scroll ceiling is higher.
+				maxHeight: '420px',
 				overflowY: 'auto',
 				display: 'grid',
 				gap: '2px',
@@ -5595,6 +5909,36 @@ window.__ModuleLoader__.load({
 				flex: '1 1 auto',
 			},
 			rankActions: { display: 'flex', gap: '4px', flex: 'none' },
+			// Pool "selected" row, one line: index · name · effort · actions,
+			// left-aligned as one group (user preference, 2026-12-09). The name
+			// column is content-sized (minmax(14em, max-content)) so the effort
+			// select and the four icon buttons sit right after the name instead
+			// of being flung to the far right of a full-width card; a very long
+			// name can still shrink below max-content down to 14em and wrap.
+			// Effort/actions tracks are max-content, NOT auto: auto tracks stretch to
+			// absorb the leftover row width, which blew the native select up to ~240px
+			// and left a blank tail after the buttons (user report, 2026-12-09).
+			poolRow: {
+				display: 'grid',
+				gridTemplateColumns: '14px minmax(14em, max-content) max-content max-content',
+				alignItems: 'center',
+				columnGap: '10px',
+				rowGap: '4px',
+				padding: '4px 0',
+				minWidth: '0',
+				},
+			poolRowLabel: {
+				color: 'var(--dsw-alias-label-primary)',
+				fontSize: '12.5px',
+				lineHeight: 1.6,
+				whiteSpace: 'normal',
+				overflowWrap: 'break-word',
+				minWidth: '0',
+				},
+			// Effort select in the single-line row: natural width, never stretched.
+			poolRowEffort: { flex: 'none', width: 'auto', minWidth: '0', marginLeft: '0' },
+			// Actions group: hugs content, sits right after the effort select.
+			poolRowActions: { display: 'flex', gap: '4px', flex: 'none' },
 			effortSelect: {
 				flex: 'none',
 				font: 'inherit',
@@ -5836,11 +6180,11 @@ window.__ModuleLoader__.load({
 			/** Effort dropdown for one selected model ('' = follow the lane
 			 *  default); stop propagation so the outer label's checkbox does not
 			 *  toggle. */
-			const effortSelect = (route) =>
+			const effortSelect = (route, style) =>
 				h(
 					'select',
 					{
-						style: STYLE.effortSelect,
+						style: { ...STYLE.effortSelect, ...style },
 						title: t('poolEffortHelp'),
 						'aria-label': `${t('poolEffortLabel')} · ${route.provider}/${route.model}`,
 						disabled: !editable,
@@ -5901,22 +6245,22 @@ window.__ModuleLoader__.load({
 									...routes.map((route, index) =>
 										h(
 											'div',
-											{ key: routeKey(route), style: STYLE.rankRow },
+											{ key: routeKey(route), style: STYLE.poolRow },
 											h('span', { style: STYLE.rankIndex }, String(index + 1)),
 											h(
 												'span',
 												{
-													style: STYLE.rankLabel,
+													style: STYLE.poolRowLabel,
 													title: `${route.provider}/${route.model}`,
 												},
 												nameByKey.get(routeKey(route)) ??
 													`${route.provider} · ${route.model}`,
 												drift(route) ? unauthorizedBadge() : null,
 											),
-											effortSelect(route),
+											effortSelect(route, STYLE.poolRowEffort),
 											h(
 												'div',
-												{ style: STYLE.rankActions },
+												{ style: STYLE.poolRowActions },
 												h(
 													'button',
 													{
@@ -6170,6 +6514,9 @@ window.__ModuleLoader__.load({
 		const [failed, setFailed] = React.useState(false);
 		const [failDetail, setFailDetail] = React.useState('');
 		const [conflicted, setConflicted] = React.useState(false);
+		/** Active settings tab: in-memory only, never persisted (the
+		 * Host stores settings, not view state). */
+		const [activeTab, setActiveTab] = React.useState(TAB_GROUPS[0].id);
 		/** Last whitelist sync status from the Host config answer: null when
 		 *  both teams switches are off (the Host omits the field), otherwise
 		 *  { ok, count, at, error? }. */
@@ -6253,7 +6600,7 @@ window.__ModuleLoader__.load({
 		React.useEffect(() => {
 			loadCatalog();
 		}, [loadCatalog]);
-			const catalogIndex = indexCatalog(catalog.groups);
+		const catalogIndex = indexCatalog(catalog.groups);
 
 		// DSH-side child-model authorization (which routes this session may
 		// name explicitly on subagent/workflow calls): loaded once on mount
@@ -6330,18 +6677,39 @@ window.__ModuleLoader__.load({
 					},
 				),
 			);
-			const anyNumberInvalid = Object.values(numberInvalid).some(Boolean);
 			/** Ported hard rule (opencode config.ts): strict soft < hard < force. */
 			const orderInvalid =
 				!(values.wmSoftTokens < values.wmHardTokens) ||
 				!(values.wmHardTokens < values.wmForceTokens);
-			const invalid =
-				(values.langScope === 'global' &&
-					customActive &&
-					values.langConversation.trim() === '') ||
-				anyNumberInvalid ||
-				orderInvalid;
-			const dirty = !sameValues(current, values);
+			/** Per-tab dirty flag: a tab reads dirty when ANY of its own
+			 * fields differs from the loaded baseline (the draft is one
+			 * object shared by all tabs, so the projection is what makes
+			 * the check tab-local). Drives the unsaved dot and each
+			 * tab's Save button. */
+			const tabDirty = Object.fromEntries(
+				TAB_GROUPS.map(({ id, fields }) => [
+					id,
+					canonical(current, fields) !== canonical(values, fields),
+				]),
+			);
+			const activeTabDirty = tabDirty[activeTab];
+			/** Per-tab validity. The draft is one object shared by all tabs, but
+			 * an invalid field is never written to the wire (save() ships its
+			 * last saved value instead), so a problem only blocks the Save
+			 * button of the tab that owns it. */
+			const tabInvalid = Object.fromEntries(
+				TAB_GROUPS.map(({ id, fields }) => [
+					id,
+					fields.some((key) => numberInvalid[key]) ||
+						(id === 'general' &&
+							values.langScope === 'global' &&
+							customActive &&
+							values.langConversation.trim() === '') ||
+						(id === 'watermark' && orderInvalid),
+				]),
+			);
+			const activeTabInvalid = tabInvalid[activeTab];
+			const discardable = activeTabDirty || failed || conflicted;
 			const available = form.status === 'ready';
 			const editable = available && form.writable && !saving;
 
@@ -6536,10 +6904,17 @@ window.__ModuleLoader__.load({
 			}
 
 		async function save() {
-			// Defense in depth: the save button already gates on `invalid`;
-			// re-check here so any other call path cannot ship an
-			// out-of-range draft to the Host's 400.
-			if (form.status !== 'ready' || !form.writable || savingRef.current || invalid)
+			// Defense in depth: the save button already gates on the active
+			// tab's validity; re-check here so any other call path cannot
+			// ship an out-of-range draft to the Host's 400. The check is
+			// tab-local on purpose: an unfinished number in another tab
+			// must not silently swallow this tab's Save click.
+			if (
+				form.status !== 'ready' ||
+				!form.writable ||
+				savingRef.current ||
+				tabInvalid[activeTab]
+			)
 				return;
 			const desired = {
 				langScope: values.langScope,
@@ -6659,13 +7034,17 @@ window.__ModuleLoader__.load({
 				// 400 "invalid values payload" on every save.
 				editFeedbackEnabled: values.editFeedbackEnabled,
 			};
-			if (sameValues(current, desired)) {
-				// Whitespace-only differences: nothing to write, close the draft.
-				if (draftRef.current !== null) {
-					assignDraft(null);
-					setCustomArmed(false);
-					clearNumText();
-				}
+			// Per-tab save (scope B): only the ACTIVE tab's fields are written;
+			// every other field in the payload is the Host's own snapshot, so
+			// drafts parked in other tabs are neither shipped nor lost. The
+			// optimistic-concurrency fence still covers the whole object. An
+			// invalid tab is never the active one here (its Save button is
+			// disabled), so nothing below can ship a broken draft.
+			const savedTab = TAB_BY_ID[activeTab];
+			if (canonical(current, savedTab.fields) === canonical(desired, savedTab.fields)) {
+				// Whitespace-only differences in this tab: nothing to write.
+				// Rebase the tab onto the baseline, keep other tabs' drafts.
+				if (draftRef.current !== null) rebaseTab(activeTab, current);
 				return;
 			}
 			const generation = ++saveGeneration.current;
@@ -6676,9 +7055,11 @@ window.__ModuleLoader__.load({
 			setConflicted(false);
 			let response;
 			try {
+				const payload = { ...loadedRef.current };
+				for (const key of savedTab.fields) payload[key] = desired[key];
 				response = await api.post('config', {
 					expected: loadedRef.current,
-					values: desired,
+					values: payload,
 				});
 			} catch {
 				response = { ok: false, status: 0 };
@@ -6704,9 +7085,21 @@ window.__ModuleLoader__.load({
 						void refreshWhitelistSync();
 					}, 2000);
 				}
-				assignDraft(null);
-				setCustomArmed(false);
-				clearNumText();
+				// Saved. Other tabs may still hold unsaved drafts: rebase this tab
+				// onto the fresh baseline instead of dropping the whole draft.
+				// A single-tab edit behaves exactly like the old whole-page save.
+				const fresh = readCurrent({ values: response.value.values });
+				// `tabDirty` uses canonical equality, which cannot see a
+				// half-edited row on another tab (it canonicalises away to the
+				// baseline), so the draft object itself decides: closing it
+				// would silently drop that typing.
+				if (draftRef.current !== null) {
+					rebaseTab(activeTab, fresh);
+				} else {
+					assignDraft(null);
+					setCustomArmed(false);
+					clearNumText();
+				}
 				return;
 			}
 			if (response.status === 409) {
@@ -6734,11 +7127,62 @@ window.__ModuleLoader__.load({
 			setFailed(true);
 		}
 
+			/** Put one tab back onto `base` values while keeping every other
+			 * tab's draft. The draft is one shared object, so this writes the
+			 * tab's fields from `base` and leaves the rest untouched; when no
+			 * tab is dirty any more the draft closes entirely. Custom-language
+			 * arming and half-typed numbers are cleared only for the fields the
+			 * tab owns. */
+			function rebaseTab(tabId, base) {
+				const { fields } = TAB_BY_ID[tabId];
+				const next = draftRef.current === null ? { ...base } : { ...draftRef.current.values };
+				for (const key of fields) next[key] = base[key];
+				if (canonical(next) === canonical(base)) {
+					assignDraft(null);
+					setCustomArmed(false);
+					clearNumText();
+					return;
+				}
+				assignDraft(next);
+				if (tabId === 'general') setCustomArmed(false);
+				setNumText((prev) => {
+					const rest = { ...prev };
+					for (const key of fields) delete rest[key];
+					return rest;
+				});
+				}
+
+			/** Roving tabindex for the tab list (WAI-ARIA tabs pattern):
+			 * Left/Right move focus, Home/End jump to the ends, and the
+			 * focused tab becomes active (automatic activation). */
+			const onTabKeyDown = (event) => {
+				const index = TAB_GROUPS.findIndex(({ id }) => id === activeTab);
+				let next = -1;
+				if (event.key === 'ArrowRight') next = (index + 1) % TAB_GROUPS.length;
+				else if (event.key === 'ArrowLeft') next = (index - 1 + TAB_GROUPS.length) % TAB_GROUPS.length;
+				else if (event.key === 'Home') next = 0;
+				else if (event.key === 'End') next = TAB_GROUPS.length - 1;
+				if (next < 0) return;
+				event.preventDefault();
+				const id = TAB_GROUPS[next].id;
+				setActiveTab(id);
+				document.getElementById(`${headingId}-tab-${id}`)?.focus();
+				};
+
+			/** Discard only the ACTIVE tab's changes and keep every other
+			 * tab's draft. After a 409 conflict the draft is dropped as a
+			 * whole, as before: the conflict copy tells the user that every
+			 * tab's unsaved changes go. A plain failure (400 / 500 / network)
+			 * leaves the baseline untouched, so the other tabs keep theirs. */
 			function discard() {
 				if (savingRef.current) return;
-				assignDraft(null);
-				setCustomArmed(false);
-				clearNumText();
+				if (conflicted) {
+					assignDraft(null);
+					setCustomArmed(false);
+					clearNumText();
+				} else {
+					rebaseTab(activeTab, current);
+				}
 				setFailed(false);
 				setFailDetail('');
 				setConflicted(false);
@@ -6768,7 +7212,7 @@ window.__ModuleLoader__.load({
 			/** Status lines under one row's control. */
 			const linesFor = (field) => {
 				const lines = [];
-				if (field === 'langConversation' && invalid)
+				if (field === 'langConversation' && tabInvalid.general)
 					lines.push({ text: t('customLanguageRequired'), invalid: true });
 				lines.push(
 					current[field] === ''
@@ -6838,7 +7282,7 @@ window.__ModuleLoader__.load({
 			);
 
 			const saveDisabled =
-				!form.writable || saving || conflicted || invalid || !dirty;
+				!form.writable || saving || conflicted || activeTabInvalid || !activeTabDirty;
 
 			// ---- dispatch section derived state ----
 			const dispatchId = `${headingId}-dispatch`;
@@ -6942,7 +7386,7 @@ window.__ModuleLoader__.load({
 			// ---- intent section controls ----
 			/** One intent number input: the watermark rows' raw-text overlay
 			 * pattern under the intent section id (invalid text shows the
-			 * shared minimum hint and blocks saving via `invalid`). */
+			 * shared minimum hint and blocks that tab's Save via `tabInvalid`). */
 			const intentNumberControl = (spec) => {
 				const { field } = spec;
 				const shown = numText[field] ?? String(values[field]);
@@ -6974,7 +7418,7 @@ window.__ModuleLoader__.load({
 					: [];
 			/** One trim number input: the watermark rows' raw-text overlay
 			 * pattern under the trim section id (invalid text shows the
-			 * shared minimum hint and blocks saving via `invalid`). */
+			 * shared minimum hint and blocks that tab's Save via `tabInvalid`). */
 			const trimNumberControl = (spec) => {
 				const { field } = spec;
 				const shown = numText[field] ?? String(values[field]);
@@ -7443,6 +7887,39 @@ window.__ModuleLoader__.load({
 				{ 'data-dsh-switchman': 'settings', style: STYLE.page },
 				h('p', { style: STYLE.description }, t('settingsDescription')),
 				h(
+					'div',
+					{ role: 'tablist', style: STYLE.tabs, 'aria-label': t('tabsLabel') },
+					...TAB_GROUPS.map(({ id, labelKey }) =>
+						h(
+							'button',
+							{
+						key: id,
+						type: 'button',
+						role: 'tab',
+						id: `${headingId}-tab-${id}`,
+						'aria-selected': activeTab === id,
+						'aria-controls': `${headingId}-panel-${id}`,
+						tabIndex: activeTab === id ? 0 : -1,
+						onClick: () => setActiveTab(id),
+						onKeyDown: onTabKeyDown,
+						style: activeTab === id ? { ...STYLE.tab, ...STYLE.tabActive } : STYLE.tab,
+							},
+							t(labelKey),
+							tabDirty[id]
+						? h('span', { style: STYLE.unsavedDot, role: 'img', 'aria-label': t('tabUnsaved') })
+						: null,
+						),
+					),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-general`,
+						'aria-labelledby': `${headingId}-tab-general`,
+						style: activeTab === 'general' ? STYLE.panel : STYLE.panelHidden,
+					},
+				h(
 					'section',
 					{ 'aria-labelledby': uiHeadingId, style: STYLE.section },
 					h('h3', { id: uiHeadingId, style: STYLE.heading }, t('uiSectionTitle')),
@@ -7570,6 +8047,15 @@ window.__ModuleLoader__.load({
 						),
 					),
 				),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-dispatch`,
+						'aria-labelledby': `${headingId}-tab-dispatch`,
+						style: activeTab === 'dispatch' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h(
 					'section',
 					{
@@ -7689,6 +8175,15 @@ window.__ModuleLoader__.load({
 						],
 					}),
 				),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-intent`,
+						'aria-labelledby': `${headingId}-tab-intent`,
+						style: activeTab === 'intent' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h(
 					'section',
 					{
@@ -8041,6 +8536,15 @@ window.__ModuleLoader__.load({
 						),
 					),
 				),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-constraints`,
+						'aria-labelledby': `${headingId}-tab-constraints`,
+						style: activeTab === 'constraints' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h(
 					'section',
 					{
@@ -8159,6 +8663,15 @@ window.__ModuleLoader__.load({
 						}),
 					),
 				),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-watermark`,
+						'aria-labelledby': `${headingId}-tab-watermark`,
+						style: activeTab === 'watermark' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h(
 					'section',
 					{
@@ -8331,6 +8844,17 @@ window.__ModuleLoader__.load({
 							),
 						}),
 					),
+					h('p', { style: STYLE.progress }, t('wmCommands')),
+				),
+			),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-trim`,
+						'aria-labelledby': `${headingId}-tab-trim`,
+						style: activeTab === 'trim' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h('h4', { style: STYLE.subheading }, t('trimSectionTitle')),
 				h(
 					'div',
@@ -8518,8 +9042,15 @@ window.__ModuleLoader__.load({
 						}),
 					),
 				),
-					h('p', { style: STYLE.progress }, t('wmCommands')),
 				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-teams`,
+						'aria-labelledby': `${headingId}-tab-teams`,
+						style: activeTab === 'teams' ? STYLE.panel : STYLE.panelHidden,
+					},
 				h(
 					'section',
 					{
@@ -8616,64 +9147,58 @@ window.__ModuleLoader__.load({
 						? h('p', { style: STYLE.progress }, t('whitelistSyncNote'))
 						: null,
 				),
+			),
 				h(
 					'div',
-					{ style: STYLE.footer },
+					{ style: STYLE.saveBar },
 					h(
 						'p',
 						{
-							role: 'status',
-							style: failed ? STYLE.messageError : STYLE.message,
+						role: 'status',
+						style: failed ? STYLE.messageError : STYLE.message,
 						},
 						failed
-							? failDetail === ''
-								? t('saveFailed')
-								: `${t('saveFailed')} (${failDetail})`
-							: conflicted
-								? t('saveConflict')
-								: saving
-									? t('saving')
-									: !form.writable
-										? t('formReadOnly')
-										: '',
+						? failDetail === ''
+							? t('saveFailed')
+							: `${t('saveFailed')} (${failDetail})`
+						: conflicted
+							? t('saveConflictTabs')
+						: saving
+							? t('saving')
+						: TAB_GROUPS.some(({ id }) => tabDirty[id])
+							? t('tabUnsaved')
+						: !form.writable
+							? t('formReadOnly')
+						: t('savedUpToDate'),
 					),
 					form.writable
 						? h(
-								'div',
-								{ style: STYLE.actions },
-								draft === null && !failed && !conflicted
-									? null
-									: h(
-											'button',
-											{
-												type: 'button',
-												onClick: discard,
-												disabled: saving,
-												style: {
-													...STYLE.buttonBase,
-													color: 'var(--dsw-alias-label-secondary)',
-												},
-											},
-											t('discard'),
-										),
-								h(
-									'button',
-									{
-										type: 'button',
-										onClick: save,
-										disabled: saveDisabled,
-										style: {
-											...STYLE.buttonBase,
-											color: 'var(--dsw-alias-brand-primary)',
-											borderColor: 'var(--dsw-alias-brand-primary)',
-											opacity: saveDisabled ? 0.5 : 1,
-											cursor: saveDisabled ? 'default' : 'pointer',
-										},
-									},
-									saving ? t('saving') : t('save'),
+							'div',
+							{ style: STYLE.actions },
+							!discardable
+							? null
+							: h(
+								'button',
+								{
+									type: 'button',
+									onClick: discard,
+									disabled: saving,
+									style: { ...STYLE.buttonBase, ...STYLE.buttonSecondary, ...(saving ? STYLE.buttonDisabled : null) },
+								},
+								t('discard'),
+							),
+							h(
+								'button',
+								{
+									type: 'button',
+									onClick: save,
+									disabled: saveDisabled,
+									style: { ...STYLE.buttonBase, ...STYLE.buttonPrimary, ...(saveDisabled ? STYLE.buttonDisabled : null) },
+								},
+								saving ? t('saving') : t('save'),
 								),
-							)
-						: null,
+						)
+					: null,
 				),
 			);
 		}

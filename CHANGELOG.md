@@ -5,6 +5,27 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [1.11.15] — 2026-12-09
+
+### Changed
+
+- **The settings page is now tabbed, and every tab saves on its own.** The single long form became seven tabs — General (interface + language preferences), Dispatch (six pools), Intent (capability ranking + enforcement), Constraints, Watermark, Trim, Teams — one functional group per tab. Each tab has its own Save button in a bar that is pinned to the bottom of the pane, and the tab list is pinned to the top, so both stay in view however long the active tab is. Save writes only the current tab's fields (the optimistic-concurrency fence still sends the full loaded snapshot); the other tabs keep their unsaved drafts, and a dot on a tab marks unsaved edits. Discard gives up the current tab's changes only; after a 409 conflict it still resets the whole page, as the status line says. The active tab is in-memory only. Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End). New controls (tabs, save bar, primary button) match DSH's native 34px spec; existing row controls are unchanged.
+- **设置页改为页签式，每个页签独立保存。** 原来的单页长表单拆成 7 个页签——通用（界面 + 语言偏好）、派发（六个泳道）、意图（能力排序 + 执行模式）、约束、水位、裁剪、团队——一类功能一个页签。每个页签有自己的保存按钮，位于吸底保存栏；页签栏同时吸顶，无论当前页签多长，顶栏与保存按钮都始终可见。保存只写当前页签的字段（乐观并发围栏仍传整份加载快照），其他页签的未保存草稿保留，页签上的圆点标记未保存的更改。「放弃」只放弃当前页签；409 冲突后仍整页重置，状态栏会明示。当前页签仅存于内存。页签遵循 WAI-ARIA tabs 键盘模式（方向键、Home/End）。新增控件（页签、保存栏、主按钮）对齐 DSH 原生 34px 规格，现有行控件不变。
+- **Dispatch pool rows are a single-line four-column grid.** After the tab split the pool cards are narrower; the selected-model row is now a fixed grid (index / model name / effort select / action buttons) that never wraps and never squeezes the native `<select>`. Columns 3–4 use `max-content` instead of `auto`, which had stretched the select to ~240px and left a blank gap after the buttons.
+- **派发池已选行改为单行四列 grid。** 页签化后池卡片变窄；已选模型行改为固定 grid（序号 / 模型名 / 档位下拉 / 操作按钮），任何宽度下都不换行、不压扁原生 `<select>`。第 3、4 列用 `max-content` 而非 `auto`——后者曾把下拉撑到约 240px 并在按钮后留白。
+
+### Fixed
+
+- **Switching the interface language no longer blanks the settings page.** The first edit on the page (a language pick included) threw `ReferenceError: discard is not defined` at render time and React unmounted the whole tree. Root cause was an internal refactor that dropped the `discard` function's declaration line while every syntax-only check stayed green.
+- **切换界面语言不再导致设置页整页空白。** 页面上第一次编辑（包括切换语言）在渲染时抛出 `ReferenceError: discard is not defined`，React 卸载整棵树。根因是内部重构误删了 `discard` 函数的声明行，而仅做语法检查的测试全部通过。
+- Button and tab styles no longer use the `font` shorthand, which reset `fontWeight` and collided with the primary button's and the active tab's weight on rerender.
+- 按钮与页签样式不再使用 `font` 简写——它会重置 `fontWeight`，在重渲染时与主按钮、选中页签的字重冲突。
+
+### Added
+
+- Two regression tests that would have caught the blank-page bug: a real-render interaction test (jsdom + React: seven tabs, every UI locale through the real `<select>`, Discard, tab-scoped Save payload and fence) and a binder-level check that `client.js` references no undeclared name. Both load their devDependencies (react, react-dom, jsdom, typescript) dynamically and skip when those are not installed; the package keeps zero runtime dependencies. `settings-fields-parity` now also asserts that the tab groups partition the editable field set exactly (every field owned by exactly one tab) and that every tab label resolves in all 11 dictionaries.
+- 新增两个本可拦住空白页 bug 的回归测试：真实渲染交互测试（jsdom + React：7 个页签、经真实 `<select>` 切换全部界面语言、放弃、按页签保存的载荷与围栏）和 `client.js` 无未声明名引用的绑定级检查。两者的 devDependencies（react、react-dom、jsdom、typescript）均为动态加载、未安装时跳过；包仍保持零运行时依赖。`settings-fields-parity` 现在还断言页签组恰好划分全部可编辑字段（每个字段恰属一个页签），且每个页签标签在全部 11 份字典中都有文案。
+
 ## [1.11.14] — 2026-11-30
 
 ### Fixed
