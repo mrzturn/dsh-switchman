@@ -5,7 +5,7 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
-## [1.12.0] — 2026-12-14
+## [1.11.16] — 2026-12-14
 
 ### Fixed
 

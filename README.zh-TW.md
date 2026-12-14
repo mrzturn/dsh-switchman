@@ -147,7 +147,7 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 
 **fold 如何保住快取命中。** 每次 fold 都要為前綴重付一次；目標是攤銷成本，不是滿分命中率。引擎守住快取契約：fold 只附加——frontier 只前進，凍結區永不再改；view 由（歷史, 折疊狀態）確定性重建，因此兩次 fold 之間序列化前綴位元組不變，服務商快取持續命中；fold 邊界絕不把 assistant 的 tool-call 與其 tool 結果拆開；最後 `trimProtectedTail` 則訊息豁免；一切皆 fail-open——內部出錯退化為透傳，絕不產生壞請求。
 
-**壓縮仲裁（1.12.0 起移除）。** 預設層的 `auto: false` 仲裁曾用來關停 DSH 的自動壓縮，讓裁剪引擎成為唯一語義裁剪器。1.12.0 起 bundle 不再做任何預設修改，DSH 的自動壓縮（步間壓力線、溢出重試、切換模型時的壓縮）恢復為出廠兜底，位於裁剪層更早、確定性的摺疊梯隊之後；裁剪層已內建對宿主壓縮 epoch 的防禦（壓縮後重錨基線，壓縮鎖開啟期間暫停摺疊）。手動 `/compact` 照常可用，force 級交接（借用的正是這條手動路徑）不受影響。
+**壓縮仲裁（1.11.16 起移除）。** 預設層的 `auto: false` 仲裁曾用來關停 DSH 的自動壓縮，讓裁剪引擎成為唯一語義裁剪器。1.11.16 起 bundle 不再做任何預設修改，DSH 的自動壓縮（步間壓力線、溢出重試、切換模型時的壓縮）恢復為出廠兜底，位於裁剪層更早、確定性的摺疊梯隊之後；裁剪層已內建對宿主壓縮 epoch 的防禦（壓縮後重錨基線，壓縮鎖開啟期間暫停摺疊）。手動 `/compact` 照常可用，force 級交接（借用的正是這條手動路徑）不受影響。
 
 **fork 繼承。** 被 fork 的對話（子代理 fork）按 copy-on-fork 繼承父對話的折疊狀態——但僅當父狀態存在且子對話歷史確實能解析到父 frontier；否則子對話從乾淨狀態起步。每個子對話只繼承一次，跨重啟冪等。
 
@@ -158,11 +158,11 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 - Host 半（`index.js` + `host/`）注入位元組恆定的系統提示詞段（語言 / 泳道 / 水位協定 / 團隊），即時水位線改走尾部 runtime-context 快照通道（只附加、不改寫提示詞頭部，廠商 prompt cache 不受影響）、讀取預算與 enforce 雙閘、四個斜線指令（ctx 三件套 + `/vision`）。設定儲存後下一輪提示詞組裝即生效，無須重新啟動。
 - Client 半（`client.js`）渲染設定頁、對話標頭的 ⚡ 徽章與 ◇ 模型標識、交接進行中的動態提示；設定快照經 Host 路由家族讀寫。
 - 首頁側邊欄的「Switchman 調度中心」入口，點一下即以中央面板開啟同一設定頁；原設定入口保留。
-- `cordis.patch.yml` 自 1.12.0 起只保留 insert 行：bundle 不再修改任何出廠預設——自優先規程於執行期以靜態 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每個工作階段（自訂預設同樣生效），DSH 預設升級不可能再破壞工作階段建立。Agent Teams 工具本體來自出廠 bundle，開啟團隊模式時自動啟用。
+- `cordis.patch.yml` 自 1.11.16 起只保留 insert 行：bundle 不再修改任何出廠預設——自優先規程於執行期以靜態 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每個工作階段（自訂預設同樣生效），DSH 預設升級不可能再破壞工作階段建立。Agent Teams 工具本體來自出廠 bundle，開啟團隊模式時自動啟用。
 
 ## 維護須知
 
-- 1.12.0 起 DSH 升級後無需再做任何同步：bundle 攜帶零預設覆蓋，出廠預設的變化不可能影響它（1.12.0 之前「每次預設變化都要重新同步複刻的外掛清單」的維護負擔隨之退役）。
+- 1.11.16 起 DSH 升級後無需再做任何同步：bundle 攜帶零預設覆蓋，出廠預設的變化不可能影響它（1.11.16 之前「每次預設變化都要重新同步複刻的外掛清單」的維護負擔隨之退役）。
 - 協定行（全部 `[SWITCHMAN:*]` 標籤：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）刻意保持英文且位元組穩定——不要在地化。
 - `npm pack --dry-run` 應保持稽核過的 72 個檔案 / ~550 kB 形態（解壓後 ~1.7 MB，`docs/` 不進包）。
 

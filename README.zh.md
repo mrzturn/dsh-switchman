@@ -147,7 +147,7 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 **fold 如何保住缓存命中。** 每次 fold 都要为前缀重付一次；目标是摊销成本，不是满分命中率。引擎守住缓存契约：fold 只追加——frontier 只前进，冻结区永不再改；view 由（历史, 折叠状态）确定性重建，因此两次 fold 之间序列化前缀字节不变，服务商缓存持续命中；fold 边界绝不把 assistant 的 tool-call 与其 tool 结果拆开；最后 `trimProtectedTail` 条消息豁免；一切皆 fail-open——内部出错退化为透传，绝不产生坏请求。
 
-**压缩仲裁（1.12.0 起移除）。** 预设层的 `auto: false` 仲裁曾用来关停 DSH 的自动压缩，让裁剪引擎成为唯一语义裁剪器。1.12.0 起 bundle 不再做任何预设修改，DSH 的自动压缩（步间压力线、溢出重试、切换模型时的压缩）恢复为出厂兜底，位于裁剪层更早、确定性的折叠梯队之后；裁剪层已内建对宿主压缩 epoch 的防御（压缩后重锚基线，压缩锁打开期间暂停折叠）。手动 `/compact` 照常可用，force 档交接（借用的正是这条手动路径）不受影响。
+**压缩仲裁（1.11.16 起移除）。** 预设层的 `auto: false` 仲裁曾用来关停 DSH 的自动压缩，让裁剪引擎成为唯一语义裁剪器。1.11.16 起 bundle 不再做任何预设修改，DSH 的自动压缩（步间压力线、溢出重试、切换模型时的压缩）恢复为出厂兜底，位于裁剪层更早、确定性的折叠梯队之后；裁剪层已内建对宿主压缩 epoch 的防御（压缩后重锚基线，压缩锁打开期间暂停折叠）。手动 `/compact` 照常可用，force 档交接（借用的正是这条手动路径）不受影响。
 
 **fork 继承。** 被 fork 的会话（子代理 fork）按 copy-on-fork 继承父会话的折叠状态——但仅当父状态存在且子会话历史确实能解析到父 frontier；否则子会话从干净状态起步。每个子会话只继承一次，跨重启幂等。
 
@@ -158,11 +158,11 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 - Host 半（`index.js` + `host/`）注入字节恒定的系统提示词段（语言 / 泳道 / 水位协议 / 团队），实时水位行改走尾部 runtime-context 快照通道（只追加、不改写提示词头部，供应商提示词缓存不受影响）、读预算与 enforce 双闸、四个斜杠命令（ctx 三件套 + `/vision`）。设置保存后下一轮提示词装配即生效，无需重启。
 - Client 半（`client.js`）渲染设置页、会话头部的 ⚡ 徽标与 ◇ 模型标识、交接进行中的动态提示；配置快照经 Host 路由家族读写。
 - 首页侧边栏的「Switchman 调度中心」入口，单击即以中央面板打开同一配置页；原设置入口保留。
-- `cordis.patch.yml` 自 1.12.0 起只保留 insert 行：bundle 不再修改任何出厂预设——自优先规程在运行时以静态 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每个会话（自定义预设同样生效），DSH 预设升级不可能再破坏会话创建。Agent Teams 工具本体来自出厂 bundle，开启团队模式时自动启用。
+- `cordis.patch.yml` 自 1.11.16 起只保留 insert 行：bundle 不再修改任何出厂预设——自优先规程在运行时以静态 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每个会话（自定义预设同样生效），DSH 预设升级不可能再破坏会话创建。Agent Teams 工具本体来自出厂 bundle，开启团队模式时自动启用。
 
 ## 维护注意
 
-- 1.12.0 起 DSH 升级后无需再做任何同步：bundle 携带零预设覆盖，出厂预设的变化不可能影响它（1.12.0 之前「每次预设变化都要重新同步复刻的插件列表」的维护负担随之退役）。
+- 1.11.16 起 DSH 升级后无需再做任何同步：bundle 携带零预设覆盖，出厂预设的变化不可能影响它（1.11.16 之前「每次预设变化都要重新同步复刻的插件列表」的维护负担随之退役）。
 - 协议行（全部 `[SWITCHMAN:*]` 标签：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）刻意保持英文且字节稳定——不要本地化。
 - `npm pack --dry-run` 应保持审计过的 72 文件 / ~550 kB 形态（解压后 ~1.7 MB，`docs/` 不进包）。
 - **零运行时依赖——硬性不变量。** 宿主侧包（`@deepseek-ai/schemastery`、cordis 等）只允许声明为 `peerDependencies`，由运行中的 DSH 用它自己的副本满足。普通 `dependencies` 会被物理安装进 profile 工作区（`<profile>/node_modules/…`），从而对同处 profile 的其他插件遮蔽宿主副本——1.7.0 把 schemastery 声明为普通依赖时，正是这个机制让 dshmarket 插件市场崩溃（一个进程里出现两份 schemastery，市场产生的 schema 与宿主不再同类）。`scripts/validate.mjs` 会在 `dependencies` 再次出现时直接失败；因此安装、升级、卸载 dsh-switchman 都不会再影响 dshmarket 或任何其他社区包在运行时解析到的模块。
