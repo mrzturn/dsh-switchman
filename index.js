@@ -7,9 +7,13 @@
  * layer is ON — the open workspace registry scanned per session cwd by
  * host/skill-registry.js (refactor guide §5.2.2; source "local", same rank,
  * bundled names win conflicts). Every provider get() records a bounded
- * skill_loaded stat (§5.2.1) feeding the P1 pool-feedback loop. The preset
- * overrides live in cordis.patch.yml; the Client half in
- * client.js renders the "team autonomy" badge beside the preset chip.
+ * skill_loaded stat (§5.2.1) feeding the P1 pool-feedback loop. Since 1.12.0
+ * the bundle carries ZERO preset overrides: the self-first doctrine mounts at
+ * runtime as the static, byte-stable "switchman:doctrine" systemPrompt
+ * section (order 10200, host/doctrine.js) instead of riding on the persona
+ * suffix of four replicated factory presets — a DSH preset upgrade can no
+ * longer break session creation. The Client half in client.js renders the
+ * "team autonomy" badge beside the preset chip.
  *
  * Phase 1 additionally mounts the language-preference layer (host/lang.js):
  * a dynamic systemPrompt section carrying the `[SWITCHMAN:LANG]` protocol
@@ -35,8 +39,8 @@
  * tool implementations validate them, eliminating a recurring class of
  * self-correcting tool-call retries observed in production session logs.
  * Teams mode mounts two more layers: host/teams.js carries the team clauses
- * extracted from the cordis.patch.yml suffix in a `[SWITCHMAN:TEAMS]` section
- * (order 10250, injected only while teamsMode is ON) plus the deferred ON
+ * (the `## 1` delegation block) in a `[SWITCHMAN:TEAMS]` section (order
+ * 10250, injected only while teamsMode is ON) plus the deferred ON
  * orchestration (agent-team bundle enable, then the optional dispatch-model
  * union — six pools + modelRank — → DSH whitelist replace-sync);
  * host/subagent-model.js annotates successful
@@ -74,6 +78,10 @@ export { Config, LANES, laneField } from "./host/config.js";
 
 // Language-preference layer (dynamic prompt section + answer capture).
 import { applyLanguage } from "./host/lang.js";
+
+// Doctrine layer (static self-first orchestration section at order 10200;
+// replaces the persona-suffix extension the preset overrides used to carry).
+import { applyDoctrine } from "./host/doctrine.js";
 
 // Dispatch-pool layer (pools recommendation section + enforce gate).
 import { applyDispatch } from "./host/dispatch.js";
@@ -155,7 +163,11 @@ const name = "dsh-switchman";
  * only inside each preset's per-agent isolated group (isolate: { compaction:
  * true }), never at this root — host/context-watch.js reaches it by borrowing
  * the session's own per-agent /compact handler through
- * ctx.commands.find(agent, "compact").
+ * ctx.commands.find(agent, "compact"). Since 1.12.0 the DSH engine's
+ * automatic compaction runs again (the preset-level auto:false arbitration
+ * left with the preset overrides) as the safety net behind the trim layer's
+ * earlier, deterministic fold ladder; the trim layer already defends
+ * host-compaction epochs.
  *
  * The context-trim layer (host/context-trim/) adds fully-automatic context
  * compression: an llm/stream listener rebuilds a deterministic outbound
@@ -207,7 +219,8 @@ function loadSkillCandidates(root, warn) {
 }
 
 /** Register the bundled dsh-switchman skill provider on `ctx.skills` and
- *  mount the language (lang), dispatch (dispatch), teams (teams), watermark
+ *  mount the doctrine (static orchestration section), language (lang),
+ *  dispatch (dispatch), teams (teams), watermark
  *  (context-watch), constraints (constraint-recognition + skill annotations),
  *  vision (vision), intent routing (intent), subagent model
  *  visibility (subagent-model), client-bridge (routes), and the PTC
@@ -234,6 +247,7 @@ function apply(ctx, config) {
 		},
 	};
 	ctx.skills.registerProvider(() => provider);
+	applyDoctrine(ctx);
 	applyLanguage(ctx, config);
 	applyDispatch(ctx, config);
 	applyTeams(ctx, config);

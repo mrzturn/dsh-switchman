@@ -6,8 +6,7 @@
  *  path still renders ZERO bytes on every assembly and the DSH factory
  *  conservative team policy takes over; (2) the ON-mode doctrine is the
  *  `## 1` delegation block + the teams clauses. The teams clauses remain
- *  extracted verbatim from the cordis.patch.yml persona-suffix anchor, and
- *  the byte snapshots below still pin them so any accidental rewrite fails
+ *  pinned by the byte snapshots below so any accidental rewrite fails
  *  loudly; the delegation block is owned by host/teams.js — REWRITTEN on
  *  2026-11-21 (post-trim calibration) and again on 2026-11-29 (self-first
  *  policy: act in this session by default, delegate only for context
@@ -162,27 +161,51 @@ test("teamsMode OFF renders zero bytes on every assembly (delegation gone too)",
 
 // ---- 3. the yaml no longer ships the delegation block -----------------------------
 
-test("persona suffix no longer carries the delegation block", () => {
+test("the patch carries no doctrine at all (insert-only since 1.12.0)", () => {
 	const yaml = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
-	assert.ok(!yaml.includes("## 1. Delegate by Default"), "delegation heading extracted from the yaml");
-	assert.ok(!yaml.includes("delegate by default"), "no delegation text left in the yaml");
-	assert.ok(!yaml.includes("Delegate for Perspective"), "retired 2026-11-21 delegation block stays out of the yaml");
-	assert.ok(!yaml.includes("Act in This Session by Default"), "current delegation block stays out of the yaml too");
-	// The rest of the doctrine is untouched: the boundary rule survives verbatim
-	// (the user override always wins — guide risk table, manual /team path).
-	assert.ok(yaml.includes("that immediate request overrides this section"), "immediate-exit rule preserved");
-	assert.ok(yaml.includes("## 2. Orchestration"), "following doctrine heading intact");
+	// The factory presets are never restated and no doctrine text rides on
+	// them any more — the whole doctrine lives in host/doctrine.js and the
+	// [SWITCHMAN:TEAMS] section. Any doctrine heading re-appearing in the
+	// patch means the preset-decoupling invariant broke.
+	for (const retired of [
+		"## 1. Delegate by Default",
+		"delegate by default",
+		"Delegate for Perspective",
+		"Act in This Session by Default",
+		"## 2. Orchestration",
+		"## 3. Tiered Verification",
+		"## Native Edit Discipline",
+		"## 4. Boundaries",
+		"dsh-switchman autonomous-agent orchestration doctrine",
+		"- id: persona",
+		"- id: preset-standard",
+		"- id: preset-ptc",
+		"- id: preset-minimal",
+		"- id: preset-cordis",
+		"auto: false",
+	]) {
+		assert.ok(!yaml.includes(retired), `patch must stay doctrine-free: ${retired}`);
+	}
+});
+
+test("the doctrine text moved to host/doctrine.js verbatim", () => {
+	const doctrine = readFileSync(join(ROOT, "host", "doctrine.js"), "utf8");
+	// The boundary rule survives verbatim (the user override always wins —
+	// guide risk table, manual /team path) and the section headings keep
+	// their order (## 2 orchestration, ## 3 verification, ## 4 boundaries).
+	assert.ok(doctrine.includes("that immediate request overrides this section"), "immediate-exit rule preserved");
+	assert.ok(doctrine.includes("## 2. Orchestration"), "following doctrine heading intact");
 });
 
 // ---- 3b. §3 verification defaults to in-session; the tester is risk-gated ----
 
 test("§3: in-session verification is the standard, the tester is dispatched only for risk", () => {
-	const yaml = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
-	assert.ok(yaml.includes("Default: verify in this session"), "in-session verification stated as the default");
-	assert.ok(yaml.includes("This is the standard, not a downgrade."), "in-session verification is not framed as a downgrade");
-	assert.ok(!yaml.includes("Changes >20 lines"), "the unconditional >20-line tester dispatch is retired");
-	assert.match(yaml, /Hand to a tester only when an independent perspective adds information the author cannot supply/u);
-	assert.ok(yaml.includes("silently skipping a required tester or reviewer is forbidden"), "skipping a REQUIRED verification stays forbidden");
+	const doctrine = readFileSync(join(ROOT, "host", "doctrine.js"), "utf8");
+	assert.ok(doctrine.includes("Default: verify in this session"), "in-session verification stated as the default");
+	assert.ok(doctrine.includes("This is the standard, not a downgrade."), "in-session verification is not framed as a downgrade");
+	assert.ok(!doctrine.includes("Changes >20 lines"), "the unconditional >20-line tester dispatch is retired");
+	assert.match(doctrine, /Hand to a tester only when an independent perspective adds information the author cannot supply/u);
+	assert.ok(doctrine.includes("silently skipping a required tester or reviewer is forbidden"), "skipping a REQUIRED verification stays forbidden");
 	// The zh market description ships in the package and must describe the same
 	// policy as the READMEs (a reviewer caught it still saying advantage-first).
 	const zh = JSON.parse(readFileSync(join(ROOT, "locale/zh.json"), "utf8"));

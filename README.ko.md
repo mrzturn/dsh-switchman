@@ -147,7 +147,7 @@ bash <설치-디렉터리>/skills/db-query/scripts/setup.sh
 
 **fold가 캐시 히트를 지키는 방식.** fold는 매번 프리픽스를 한 번 재지불한다; 목표는 완벽한 히트율이 아니라 상각 비용이다. 엔진은 캐시 계약을 지킨다: fold는 append-only — frontier는 앞으로만 가고 동결 구역은 다시 편집되지 않는다. view는 (히스토리, fold 상태)에서 결정론적으로 재구성되므로 fold 사이에 직렬화된 프리픽스는 바이트 동일을 유지하고 프로바이더 캐시는 계속 히트한다. fold 경계는 assistant의 tool-call과 그 tool 결과를 절대 분리하지 않고, 마지막 `trimProtectedTail`개 메시지는 면제되며, 모든 것은 fail-open — 내부 오류는 패스스루로 퇴화하고 깨진 요청은 생기지 않는다.
 
-**컴팩션 중재.** 하나의 히스토리 위에 자동 트리머가 둘이면 서로 이중 요약하고 서로의 frontier를 부수므로, `cordis.patch.yml`은 호스트의 `dsh-compaction-basic` 행에 `auto: false`를 설정한다: context-trim이 유일한 시맨틱 트리머가 된다. 수동 `/compact`은 그대로 동작하고, force 단계 인계(같은 수동 경로를 빌려 쓴다)도 무사하다. 오버플로 복구는 트림으로 이동한다: 창을 넘은 시도는 한 번 실패하고, 그다음 비상 단계가 view를 fold해 다음 시도는 들어간다.
+**컴팩션 중재(1.12.0에서 제거).** 프리셋 수준의 `auto: false` 중재는 DSH 자동 컴팩션을 꺼서 트림 엔진이 유일한 시맨틱 트리머로 남게 했다. 1.12.0부터 번들은 프리셋을 전혀 수정하지 않으므로, DSH의 자동 컴팩션(스텝 간 압력선·오버플로 재시도·모델 전환 시 압축)이 공장 기본 세이프티넷으로 돌아오고, 트림 계층의 더 이르고 결정론적 fold 사다리 뒤에 위치한다. 트림 계층은 호스트 컴팩션 epoch에 이미 방어된다(컴팩션 후 베이스라인을 재고정하고, 컴팩션 잠금 중에는 fold를 중단). 수동 `/compact`은 그대로 동작하고, force 단계 인계(같은 수동 경로를 빌려 쓴다)도 무사하다.
 
 **fork 상속.** fork된 세션(서브에이전트 fork)은 copy-on-fork로 부모의 fold 상태를 상속한다 — 단, 부모 상태가 존재하고 자식 히스토리가 실제로 부모 frontier를 해석할 때만. 그렇지 않으면 자식은 깨끗하게 시작한다. 자식당 상속은 한 번뿐이며 재시작을 넘어 멱등이다.
 
@@ -158,11 +158,11 @@ bash <설치-디렉터리>/skills/db-query/scripts/setup.sh
 - 호스트 쪽(`index.js` + `host/`)이 바이트 단위로 불변인 시스템 프롬프트 단(언어 / 레인 / 수위 프로토콜 / 팀)과, 뒤에 오는 runtime-context 스냅샷 채널로 전달되는 실시간 수위선(추가만 하고 프롬프트 앞부분을 재작성하지 않으므로 공급자 prompt cache는 영향받지 않는다), 읽기 예산과 enforce 이중 게이트, 슬래시 명령 4개(ctx 3종 + `/vision`)를 주입한다. 설정을 저장하면 다음 턴 프롬프트 조립 때 바로 반영되고 재시작은 필요 없다.
 - 클라이언트 쪽(`client.js`)은 설정 페이지, 세션 헤더의 ⚡ 배지와 ◇ 모델 표시, 인계 진행 중 동적 표시를 그린다. 설정 스냅샷은 Host 라우트 패밀리를 통해 읽고 쓴다.
 - 홈 사이드바의 'Switchman 디스패치 센터' 입구는 클릭 한 번으로 같은 설정 페이지를 중앙 패널로 연다. 기존 설정 입구는 그대로 둔다.
-- `cordis.patch.yml`은 출고 프리셋 플러그인 목록을 온전히 유지하고 persona suffix만 확장한다. Agent Teams 도구 본체는 출고 번들에서 오며 팀 모드를 켜면 자동으로 활성화된다.
+- `cordis.patch.yml`은 1.12.0부터 insert 행만 있다: 번들은 어떤 출고 프리셋도 수정하지 않는다 — 셀프퍼스트 규율은 런타임에 정적 system-prompt 섹션(`switchman:doctrine`, order 10200, 예전 persona suffix 슬롯)으로 모든 세션에 주입되고(사용자 지정 프리셋 포함), DSH 프리셋 업그레이드가 세션 생성을 깨는 일은 다시 없다. Agent Teams 도구 본체는 출고 번들에서 오며 팀 모드를 켜면 자동으로 활성화된다.
 
 ## 유지보수 주의사항
 
-- DSH 업그레이드 후 출고 프리셋 플러그인 목록이 바뀌면 새 `presets/*.patch.yml`에서 `cordis.patch.yml`을 다시 동기화하고(doctrine suffix와 `compaction-basic` 행의 `auto: false` 압축 중재도 유지) 재설치한다.
+- 1.12.0부터 DSH 업그레이드 후 재동기화는 불필요하다: 번들은 프리셋 재정의를 하나도 갖지 않아 출고 프리셋 변화가 영향을 줄 수 없다(1.12.0 이전의 '프리셋 변경마다 복제한 플러그인 목록을 재동기화' 유지 보수는 함께 은퇴).
 - 프로토콜 행(모든 `[SWITCHMAN:*]` 태그: LANG, POOLS, POOLS-FEEDBACK, POOLS-DIFF, WATERMARK, TEAMS, CONSTRAINTS, SKILLS, TRIM, PTC, PTC-LEDGER, VISION, HANDOVER, HANDOVER-REFRESH)은 의도적으로 영어 그대로 바이트 안정으로 둔다 — 현지화하지 않는다.
 - `npm pack --dry-run`은 감사된 72 파일 / ~550 kB 형태를 유지해야 한다(~1.7 MB 해제, `docs/`는 제외된다).
 

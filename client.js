@@ -977,7 +977,7 @@ window.__ModuleLoader__.load({
 			zh: {
 				badge: '自主决策',
 				badgeTip:
-					'dsh-switchman：四个内置预设（standard / ptc / minimal / cordis）已注入自主智能体编排规程（能自己做的尽量自己做，适合派发时才派发）',
+					'dsh-switchman：自主智能体编排规程已运行时注入到每个会话（能自己做的尽量自己做，适合派发时才派发）——不修改任何内置预设，自定义预设同样生效',
 				handoverActive: '交接进行中',
 				handoverPhaseBackup: '写入交接文档',
 				handoverPhaseCompacting: '压缩上下文',
@@ -1320,7 +1320,7 @@ window.__ModuleLoader__.load({
 			en: {
 				badge: 'Autonomous delegation',
 				badgeTip:
-					'dsh-switchman: the four built-in presets (standard / ptc / minimal / cordis) carry the self-first delegation doctrine (do the work in-session; delegate only when it qualifies)',
+					"dsh-switchman: the self-first orchestration doctrine (do the work in-session; delegate only when it qualifies) is injected into every session at runtime — no built-in preset is modified, custom presets included",
 				handoverActive: 'Handover in progress',
 				handoverPhaseBackup: 'writing handover doc',
 				handoverPhaseCompacting: 'compacting context',
@@ -1689,7 +1689,7 @@ window.__ModuleLoader__.load({
 		const EXTRA_UI_DICTS = {
 			'zh-TW': {
 				badge: '自主決策',
-				badgeTip: 'dsh-switchman：四個內建預設（standard / ptc / minimal / cordis）已注入自主智能體編排規程（能自己做的盡量自己做，適合派發時才派發）',
+				badgeTip: 'dsh-switchman：自主智慧代理編排規程已於執行期注入到每個工作階段（能自己做的盡量自己做，適合派發時才派發）——不修改任何內建預設，自訂預設同樣生效',
 				handoverActive: '交接進行中',
 				handoverPhaseBackup: '寫入交接文件',
 				handoverPhaseCompacting: '壓縮上下文',
@@ -2021,7 +2021,7 @@ window.__ModuleLoader__.load({
 			},
 			ja: {
 				badge: '自律ディスパッチ',
-				badgeTip: 'dsh-switchman：内蔵の 4 プリセット（standard / ptc / minimal / cordis）には自己完結型ディスパッチ規律（可能な限りセッション内で処理し、該当する場合のみ委譲）が注入済み',
+				badgeTip: 'dsh-switchman：自己完結型ディスパッチ規律（可能な限りセッション内で処理し、該当する場合のみ委譲）を実行時に全セッションへ注入——内蔵プリセットは変更せず、カスタムプリセットにも適用',
 				handoverActive: 'ハンドオーバー進行中',
 				handoverPhaseBackup: '引き継ぎ文書を作成中',
 				handoverPhaseCompacting: 'コンテキスト圧縮中',
@@ -2341,7 +2341,7 @@ window.__ModuleLoader__.load({
 			},
 			ko: {
 				badge: '자율 디스패치',
-				badgeTip: 'dsh-switchman: 네 가지 내장 프리셋(standard / ptc / minimal / cordis)에 셀프퍼스트 디스패치 규율(가능한 한 세션 내에서 직접 처리하고, 위임이 적합할 때만 위임)이 주입되어 있습니다',
+				badgeTip: 'dsh-switchman: 셀프퍼스트 디스패치 규율(가능한 한 세션 내에서 직접 처리하고, 위임이 적합할 때만 위임)이 런타임에 모든 세션에 주입됩니다 — 내장 프리셋을 수정하지 않으며 사용자 지정 프리셋에도 적용됩니다',
 				handoverActive: '핸드오버 진행 중',
 				handoverPhaseBackup: '핸드오버 문서 작성 중',
 				handoverPhaseCompacting: '컨텍스트 압축 중',
@@ -2660,7 +2660,7 @@ window.__ModuleLoader__.load({
 			},
 			de: {
 				badge: 'Autonome Delegation',
-				badgeTip: 'dsh-switchman: Die vier integrierten Presets (standard / ptc / minimal / cordis) tragen die Self-First-Delegationsdoktrin (möglichst im Session-Kontext arbeiten, nur bei Eignung delegieren)',
+				badgeTip: 'dsh-switchman: die Self-First-Delegationsdoktrin (möglichst im Session-Kontext arbeiten, nur bei Eignung delegieren) wird zur Laufzeit in jede Session injiziert — keine integrierten Presets werden verändert, eigene Presets eingeschlossen',
 				handoverActive: 'Übergabe läuft',
 				handoverPhaseBackup: 'Übergabedokument wird geschrieben',
 				handoverPhaseCompacting: 'Kontext wird komprimiert',
@@ -2982,7 +2982,7 @@ window.__ModuleLoader__.load({
 			},
 			es: {
 				badge: 'Delegación autónoma',
-				badgeTip: 'dsh-switchman: los cuatro preajustes integrados (standard / ptc / minimal / cordis) incorporan la doctrina de delegación self-first (trabajar en la sesión cuando sea posible, delegar solo cuando corresponde)',
+				badgeTip: 'dsh-switchman: la doctrina de delegación self-first (trabajar en la sesión cuando sea posible, delegar solo cuando corresponde) se inyecta en tiempo de ejecución en todas las sesiones — no se modifica ningún preajuste integrado, incluidos los personalizados',
 				handoverActive: 'Traspaso en curso',
 				handoverPhaseBackup: 'escribiendo documento de traspaso',
 				handoverPhaseCompacting: 'compactando contexto',
@@ -3305,7 +3305,7 @@ window.__ModuleLoader__.load({
 			},
 			fr: {
 				badge: 'Délégation autonome',
-				badgeTip: 'dsh-switchman : les quatre préréglages intégrés (standard / ptc / minimal / cordis) embarquent la doctrine de délégation self-first (traiter en session autant que possible, déléguer uniquement quand cela se justifie)',
+				badgeTip: "dsh-switchman : la doctrine de délégation self-first (traiter en session autant que possible, déléguer uniquement quand cela se justifie) est injectée à l'exécution dans chaque session — aucun préréglage intégré n'est modifié, préréglages personnalisés compris",
 				handoverActive: 'Remise en cours',
 				handoverPhaseBackup: 'écriture du document de remise',
 				handoverPhaseCompacting: 'compactage du contexte',
@@ -3628,7 +3628,7 @@ window.__ModuleLoader__.load({
 			},
 			it: {
 				badge: 'Delega autonoma',
-				badgeTip: 'dsh-switchman: i quattro preset integrati (standard / ptc / minimal / cordis) portano con sé la dottrina di delega self-first (lavorare in sessione quando possibile, delegare solo quando opportuno)',
+				badgeTip: 'dsh-switchman: la dottrina di delega self-first (lavorare in sessione quando possibile, delegare solo quando opportuno) viene iniettata a runtime in ogni sessione — nessun preset integrato viene modificato, preset personalizzati inclusi',
 				handoverActive: 'Handover in corso',
 				handoverPhaseBackup: 'scrittura del documento di handover',
 				handoverPhaseCompacting: 'compattazione del contesto',
@@ -3951,7 +3951,7 @@ window.__ModuleLoader__.load({
 			},
 			pt: {
 				badge: 'Delegação autônoma',
-				badgeTip: 'dsh-switchman: os quatro presets embutidos (standard / ptc / minimal / cordis) carregam a doutrina de delegação self-first (trabalhar na sessão sempre que possível, delegar apenas quando adequado)',
+				badgeTip: 'dsh-switchman: a doutrina de delegação self-first (trabalhar na sessão sempre que possível, delegar apenas quando adequado) é injetada em tempo de execução em todas as sessões — nenhum preset embutido é modificado, incluindo os personalizados',
 				handoverActive: 'Handover em andamento',
 				handoverPhaseBackup: 'escrevendo documento de handover',
 				handoverPhaseCompacting: 'compactação do contexto',
@@ -4274,7 +4274,7 @@ window.__ModuleLoader__.load({
 			},
 			ru: {
 				badge: 'Автономная делегация',
-				badgeTip: 'dsh-switchman: четыре встроенных пресета (standard / ptc / minimal / cordis) несут с собой регламент делегирования self-first (работать в сессии, где возможно, делегировать только при необходимости)',
+				badgeTip: 'dsh-switchman: регламент делегирования self-first (работать в сессии, где возможно, делегировать только при необходимости) внедряется во время выполнения в каждую сессию — встроенные пресеты не изменяются, включая пользовательские',
 				handoverActive: 'Идёт передача',
 				handoverPhaseBackup: 'запись документа передачи',
 				handoverPhaseCompacting: 'сжатие контекста',

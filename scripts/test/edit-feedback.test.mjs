@@ -510,16 +510,16 @@ test("config OFF: listener never registered; ON (default) registers", () => {
 // §5.8 W3 patch section + CHANGELOG
 // ---------------------------------------------------------------------------
 
-test("W3: patch carries the Native Edit Discipline section between ## 3 and ## 4", () => {
-	const patch = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
-	assert.ok(patch.includes("## Native Edit Discipline (edit / str_replace_editor)"));
-	const three = patch.indexOf("## 3. Tiered Verification");
-	const native = patch.indexOf("## Native Edit Discipline");
-	const four = patch.indexOf("## 4. Boundaries");
+test("W3: doctrine text carries the Native Edit Discipline section between ## 3 and ## 4", () => {
+	const doctrine = readFileSync(join(ROOT, "host", "doctrine.js"), "utf8");
+	assert.ok(doctrine.includes("## Native Edit Discipline (edit / str_replace_editor)"));
+	const three = doctrine.indexOf("## 3. Tiered Verification");
+	const native = doctrine.indexOf("## Native Edit Discipline");
+	const four = doctrine.indexOf("## 4. Boundaries");
 	assert.ok(three >= 0 && native > three && native < four, "section must sit between ## 3 and ## 4");
-	assert.match(patch, /Copy `old_string` \/ `old_str` verbatim from a fresh read/);
-	assert.match(patch, /str_replace_editor` has no `replace_all`/);
-	assert.match(patch, /After bash\/git\/formatters touched the file, re-read before editing/);
+	assert.match(doctrine, /Copy `old_string` \/ `old_str` verbatim from a fresh read/);
+	assert.match(doctrine, /str_replace_editor` has no `replace_all`/);
+	assert.match(doctrine, /After bash\/git\/formatters touched the file, re-read before editing/);
 });
 
 test("CHANGELOG: the watcher's release section (currently 1.11.10) documents it bilingually", () => {

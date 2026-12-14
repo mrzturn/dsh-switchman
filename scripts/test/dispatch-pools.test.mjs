@@ -8,8 +8,8 @@
  *
  *  Also locks the two sibling doctrine surfaces: the teams section must
  *  keep the child_message channel rule (subagent ids are not teammate
- *  ids), and the cordis.patch.yml persona suffix must keep the
- *  IMPLICIT-DOWNGRADED declaration requirement.
+ *  ids), and the doctrine text (host/doctrine.js since 1.12.0) must keep
+ *  the IMPLICIT-DOWNGRADED declaration requirement.
  */
 
 import assert from "node:assert/strict";
@@ -106,8 +106,8 @@ test("teams section keeps the run_code parallel-isolation rule", () => {
 	assert.match(TEAMS_SECTION_TEXT, /retry the same call verbatim/);
 });
 
-test("persona suffix in cordis.patch.yml keeps the implicit-downgrade doctrine", () => {
-	const yml = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
-	assert.ok(yml.includes("IMPLICIT-DOWNGRADED"), "suffix must require the declared downgrade");
-	assert.ok(yml.includes("only after an explicit attempt was denied or list_subagent_models confirms no authorized route"));
+test("doctrine text (host/doctrine.js) keeps the implicit-downgrade doctrine", () => {
+	const doctrine = readFileSync(join(ROOT, "host", "doctrine.js"), "utf8");
+	assert.ok(doctrine.includes("IMPLICIT-DOWNGRADED"), "doctrine must require the declared downgrade");
+	assert.ok(doctrine.includes("only after an explicit attempt was denied or list_subagent_models confirms no authorized route"));
 });

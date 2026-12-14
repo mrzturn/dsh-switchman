@@ -5,6 +5,27 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [1.12.0] — 2026-12-14
+
+### Fixed
+
+- **Session creation works again after the DSH 0.3.0-rc.1 upgrade.** The bundle used to override all four factory presets (standard / ptc / minimal / cordis), restating each preset's plugin list verbatim and extending the persona suffix with the switchman doctrine. DSH 0.3.0-rc.1 changed those factory presets (e.g. `@deepseek-ai/dsh-tool-office` was removed in favor of `dsh-tool-document`), so the stale replicas failed to compose and NO new session could be created on any of the four presets while the bundle was enabled. This release removes the whole override mechanism (see Changed), which both fixes the breakage and makes it impossible to recur.
+- **修复 DSH 0.3.0-rc.1 升级后无法创建会话的问题。** 本插件原先整体覆盖四个出厂预设（standard / ptc / minimal / cordis）：逐字段复刻每个预设的插件列表，并把规程文本挂到 persona suffix 上。DSH 0.3.0-rc.1 变更了出厂预设（如 `@deepseek-ai/dsh-tool-office` 被 `dsh-tool-document` 取代），过时的复刻列表组合失败，导致启用本插件时四个预设都无法创建新会话。本版本直接移除整套覆盖机制（见 Changed），既修复了故障，也让这一故障类别不可能再发生。
+
+### Changed
+
+- **Preset decoupling: the bundle now carries ZERO preset overrides.** `cordis.patch.yml` is insert-only (just the bundle's own plugin row). The self-first orchestration doctrine — previously the persona-suffix extension inside every preset override — now mounts at runtime as the static, byte-stable `switchman:doctrine` systemPrompt section (order 10200, the `DEPLOYMENT_PERSONA_SUFFIX` slot the suffix used to occupy; `host/doctrine.js`, text byte-identical to the old suffix, so rendered prompt bytes are unchanged). It reaches every session regardless of preset, custom presets included, and a DSH preset upgrade can never break session creation again. The Web-preset-editor consequence also disappears: user-saved presets keep their full shape, with no bundle layer left to replace `config.plugins`.
+- **预设解耦：bundle 不再携带任何预设覆盖。** `cordis.patch.yml` 只保留 insert 行（本插件自己的插件行）。原先随每个预设覆盖注入的自优先编排规程，改为运行时挂载为静态、字节稳定的 `switchman:doctrine` systemPrompt section（order 10200，即原 persona suffix 所在的 `DEPLOYMENT_PERSONA_SUFFIX` 槽位；文本在 `host/doctrine.js`，与旧 suffix 逐字节一致，渲染字节不变）。规程覆盖所有会话，自定义预设同样生效，DSH 预设升级不再可能破坏会话创建。网页预设编辑器的遗留问题也随之消失：用户保存的预设保持完整形态，不再有 bundle 层整体替换 `config.plugins`。
+- **The compaction `auto: false` arbitration is retired with the overrides.** DSH's automatic compaction (step-pressure line, overflow retry, model-switch pricing) runs again as factory behavior — the safety net behind the trim layer's earlier, deterministic fold ladder. The trim layer already defends host-compaction epochs (baseline re-arm on a compacted history; folding pauses under an open compaction lock), so the two coexist; manual `/compact` and the watermark force-tier handover (which borrows that manual path) are untouched.
+- **压缩 `auto: false` 仲裁随预设覆盖一并退役。** DSH 的自动压缩（步间压力线、溢出重试、切换模型时的压缩）恢复为出厂行为，作为裁剪层更早、确定性折叠梯队之后的兜底。裁剪层已内建对宿主压缩 epoch 的防御（压缩后重锚基线；压缩锁打开期间暂停折叠），两者可共存；手动 `/compact` 与水位 force 档交接（借用的正是手动路径）不受影响。
+- **Badge copy and package description updated** to describe runtime injection instead of the four built-in presets (all 11 UI dictionaries), plus `locale/en.json` / `locale/zh.json` meta descriptions.
+- **徽章文案与包描述更新**为「运行时注入」表述（全部 11 份界面字典），以及 `locale/en.json` / `locale/zh.json` 的 meta 描述。
+
+### Removed
+
+- The four factory-preset overrides (and with them the per-preset snapshot tooling): `scripts/snapshot-presets.mjs`, `scripts/dsh-app-source.mjs` consumers for preset comparison, the committed snapshots under `scripts/fixtures/dsh-presets/`, the `compaction-arbitration` test suite, and the shipped-engine drift guard in `validate.mjs`. `validate.mjs` now pins the decoupling invariant itself: the patch must carry exactly one insert row and ZERO overrides, and the doctrine section must be mounted (`switchman:doctrine`, order 10200, `interpolate: false`). New `doctrine-section` test suite covers the text shape, the mount, fail-open registration, and the kept handover-borrow path.
+- 移除四个出厂预设覆盖（以及随之而来的预设快照工具）：`scripts/snapshot-presets.mjs`、`scripts/dsh-app-source.mjs` 中用于预设比对的消费方、`scripts/fixtures/dsh-presets/` 提交的快照、`compaction-arbitration` 测试套件，以及 `validate.mjs` 中的引擎 drift guard。`validate.mjs` 现在直接锁定解耦不变量：patch 必须恰好一条 insert 行、零覆盖，且 doctrine section 已挂载（`switchman:doctrine`、order 10200、`interpolate: false`）。新增 `doctrine-section` 测试套件覆盖文本形态、挂载、fail-open 注册与保留的交接借用路径。
+
 ## [1.11.15] — 2026-12-09
 
 ### Changed
