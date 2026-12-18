@@ -1,6 +1,6 @@
 {
 	"name": "dsh-switchman",
-	"version": "1.11.16",
+	"version": "1.11.17",
 	"description": "Runtime-injected self-first orchestration for every DeepSeek Harness session (zero preset modifications — survives DSH upgrades): act in this session by default, delegate only for context hygiene or a second perspective, with conditional Agent Teams — plus language preferences, dispatch pools with model ranking, context watermark control, and intent routing.",
 	"license": "MIT",
 	"keywords": [
