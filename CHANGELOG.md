@@ -5,6 +5,13 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [Unreleased]
+
+### Fixed
+
+- **The settings page lists models again on DSH 0.3.0-rc.** DSH 0.3.0-rc moved the model catalog from `sessionController.modelCatalog()` to the settings controller's `modelController.catalog()` (the `models` Remote namespace). The `/api/dsh-switchman/models` route only knew the old call, and its registry fallback read `info.models` off provider info — a field provider info does not carry — so every pool showed "No model provider currently advertises a model" / "No candidate models". The route now reads `modelController.catalog()` first, then the pre-0.3.0-rc `sessionController`, then lists each provider's models straight from the LLM registry (per-provider failures are isolated into `failures`); a source that is absent, throws, or answers a non-catalog shape defers to the next one instead of surfacing as an empty catalog.
+- **修复 DSH 0.3.0-rc 下配置页派发池无模型可选的问题。** DSH 0.3.0-rc 把模型目录从 `sessionController.modelCatalog()` 迁到了设置控制器的 `modelController.catalog()`（`models` Remote 命名空间），而 `/api/dsh-switchman/models` 路由只认旧调用；其注册表回退又是从提供方信息上读 `info.models`（提供方信息并不携带该字段），于是每个池都显示「当前没有模型提供方公布模型 / 暂无候选模型」。现在路由优先读 `modelController.catalog()`，其次读 0.3.0-rc 之前的 `sessionController`，最后直接从 LLM 注册表逐个提供方列出模型（单个提供方的失败隔离进 `failures`）；某个来源缺失、抛错或返回非目录结构时，顺延到下一个来源，而不再表现为空目录。
+
 ## [1.11.16] — 2026-12-14
 
 ### Fixed

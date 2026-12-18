@@ -17,8 +17,10 @@
  *                                      A successful write schedules the teams
  *                                      orchestration (fire-and-forget).
  *   GET  /api/dsh-switchman/models   — model-catalog pass-through from the
- *                                      host sessionController (degrades to
- *                                      llm.listProviders, then []).
+ *                                      host modelController (DSH >= 0.3.0-rc),
+ *                                      degrading to the pre-0.3.0-rc
+ *                                      sessionController, then the LLM
+ *                                      registry, then [].
  *   GET  /api/dsh-switchman/authorized — the session's DSH-authorized child
  *                                      models ({enabled, routes}; both null
  *                                      when the host service is unreadable).
@@ -598,25 +600,117 @@ export function sameValues(a, b) {
 	return canonicalJson(a) === canonicalJson(b);
 }
 
-/** Enumerate the model catalog from the host session controller. */
-async function modelCatalogOf(ctx) {
-	const controller = typeof ctx.get === "function" ? ctx.get("sessionController", false) : undefined;
-	if (controller !== undefined && typeof controller.modelCatalog === "function") {
-		const catalog = await controller.modelCatalog();
-		if (catalog !== null && typeof catalog === "object") return catalog;
+/** Whether a controller answer carries the catalog wire shape the client
+ *  indexes (`groups` is an array). Anything else defers to the next source
+ *  instead of surfacing as an empty catalog. */
+function isCatalog(value) {
+	return value !== null && typeof value === "object" && Array.isArray(value.groups);
+}
+
+/** Reasoning options for one model in the catalog wire shape, or {} when the
+ *  registry exposes none or cannot resolve the model (the model then stays
+ *  listed, just without effort options). */
+async function reasoningOf(llm, provider, model) {
+	if (typeof llm.resolveModelInfo !== "function") return {};
+	let resolved;
+	try {
+		resolved = await llm.resolveModelInfo(provider, model);
+	} catch {
+		return {};
 	}
-	const llm = typeof ctx.get === "function" ? ctx.get("llm", false) : undefined;
+	const source = resolved?.reasoning;
+	if (source === null || typeof source !== "object") return {};
+	const efforts = (Array.isArray(source.efforts) ? source.efforts : [])
+		.filter((effort) => typeof effort?.id === "string")
+		.map((effort) => ({
+			id: effort.id,
+			name: typeof effort.name === "string" ? effort.name : effort.id,
+			...effort.description === undefined ? {} : { description: effort.description },
+		}));
+	return {
+		reasoning: {
+			efforts,
+			...source.defaultEffort === undefined ? {} : { defaultEffort: source.defaultEffort },
+		},
+	};
+}
+
+/** Build the catalog straight from the LLM registry — the same calls the
+ *  host controllers make — for profiles that mount neither controller.
+ *  Provider info carries no model list, so every provider is listed on its
+ *  own; one provider's listing failure becomes a `failures` row and never a
+ *  failed catalog. Emits the canonical wire shape: `{ groups: [{ id, name,
+ *  models: [{ id, name, reasoning? }] }], failures: [{ id, name, message }] }`
+ *  (groups without models are dropped). */
+async function catalogFromRegistry(llm) {
+	if (typeof llm.listModels !== "function") return { groups: [], failures: [] };
+	const providers = await llm.listProviders();
+	const items = await Promise.all(
+		(Array.isArray(providers) ? providers : []).map(async (provider) => {
+			const id = provider?.id;
+			if (typeof id !== "string" || id === "") return null;
+			const name = typeof provider?.name === "string" && provider.name !== "" ? provider.name : id;
+			try {
+				const models = await llm.listModels(id);
+				const entries = [];
+				for (const model of Array.isArray(models) ? models : []) {
+					if (typeof model?.id !== "string") continue;
+					entries.push({
+						id: model.id,
+						name: typeof model.name === "string" && model.name !== "" ? model.name : model.id,
+						...model.description === undefined ? {} : { description: model.description },
+						...(await reasoningOf(llm, id, model.id)),
+					});
+				}
+				return { kind: "group", group: { id, name, models: entries } };
+			} catch (error) {
+				return {
+					kind: "failure",
+					failure: { id, name, message: error instanceof Error ? error.message : String(error) },
+				};
+			}
+		}),
+	);
+	const groups = [];
+	const failures = [];
+	for (const item of items) {
+		if (item === null) continue;
+		if (item.kind === "group") {
+			if (item.group.models.length > 0) groups.push(item.group);
+		} else failures.push(item.failure);
+	}
+	return { routableProviders: groups.map((group) => group.id), groups, failures };
+}
+
+/** Enumerate the model catalog. Sources, in order: the settings controller's
+ *  `modelController` (DSH >= 0.3.0-rc: the catalog moved there from
+ *  `sessionController.modelCatalog` under the `models` namespace), the
+ *  pre-0.3.0-rc `sessionController`, and finally the LLM registry itself. A
+ *  source that is absent, throws, or answers a non-catalog shape never ends
+ *  the search: an unreadable controller must not surface to the settings page
+ *  as "no provider advertises a model". */
+async function modelCatalogOf(ctx) {
+	const service = (name) => (typeof ctx.get === "function" ? ctx.get(name, false) : undefined);
+	for (const [name, method] of [
+		["modelController", "catalog"],
+		["sessionController", "modelCatalog"],
+	]) {
+		const controller = service(name);
+		if (controller === undefined || typeof controller[method] !== "function") continue;
+		try {
+			const catalog = await controller[method]();
+			if (isCatalog(catalog)) return catalog;
+		} catch (error) {
+			ctx.logger?.warn?.(`dsh-switchman: ${name}.${method} unreadable: ${error?.message ?? error}`);
+		}
+	}
+	const llm = service("llm");
 	if (llm !== undefined && typeof llm.listProviders === "function") {
-		const providers = await llm.listProviders();
-		return {
-			groups: Array.isArray(providers)
-				? providers.map((info) => ({
-						provider: info?.id ?? info?.name ?? "unknown",
-						models: Array.isArray(info?.models) ? info.models : [],
-					}))
-				: [],
-			failures: [],
-		};
+		try {
+			return await catalogFromRegistry(llm);
+		} catch (error) {
+			ctx.logger?.warn?.(`dsh-switchman: llm provider listing failed: ${error?.message ?? error}`);
+		}
 	}
 	return { groups: [], failures: [] };
 }
