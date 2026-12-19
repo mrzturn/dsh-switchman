@@ -41,6 +41,8 @@ dsh-switchman은 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 - **db-query** — MySQL / Redis 읽기 전용 검증: SQL로 데이터를 대조하고, 캐시 키 / TTL을 조회하고, DB 간 일관성을 검사한다. 쓰기는 일절 거절. 첫 사용 전 초기화 필요(아래).
 - **git-commit-message** — 규칙에 맞는 커밋 메시지를 만든다. 텍스트만 내고 git을 대신 실행하지 않는다.
 - **requirement-docs** — 요구사항 분석 / PRD / 설계 문서의 통일 규범. 산출물은 `docs/requirements-and-design/`에 보관된다.
+- **sharp-review** — 아이디어·계획·설계·결정에 대한 적대적 리뷰. 전제 확인, 실제 약점(최대 5개, 부풀리지 않음)과 근거·최저비용 수정안, 대안 경로, 사전 검토를 거쳐 "진행 / 한 가지 고치고 진행 / 중단" 판정으로 마무리한다. 지명 시에만 로드하며 코드 diff에는 쓰지 않는다.
+- **advisory-modes** — 출력 구조가 고정된 다섯 가지 사고 템플릿: 먼저 clarify, 목표부터 역산, 전문가 시점, 의사결정표, 자료 발굴. 하나를 지명할 때만 로드하며 기본 동작이 아니다.
 
 ## 빠른 시작
 

@@ -5,6 +5,13 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
+## [1.12.0] — 2026-12-19
+
+### Added
+
+- **Two bundled advisory skills extend the doctrine's prime directive to *before* work starts.** `sharp-review` — adversarial review of an idea, plan, design, or decision: premise framing, at most 5 real weaknesses (each with the concrete failure scenario, the evidence that would settle it, and the cheapest fix), overlooked costs, alternative paths, a pre-mortem, and a proceed / fix-one-thing / stop verdict; when the idea was shaped in the current session it delegates a fresh-context reviewer (review lane). Annotated `verification_required`, pool `review`. `advisory-modes` — five in-session templates with a fixed output structure (clarify-first, backplan, expert-lens, decision-table, mine-the-material), unannotated so it stays out of the `[SWITCHMAN:SKILLS]` table. Neither is default behavior: both load only when named. Standing cost is two catalog lines per turn.
+- **新增两个随包顾问技能，把规程的首要指令延伸到「动手之前」。** `sharp-review`——对想法、方案、设计或决策做对抗式评审：先框定前提，最多列 5 个真实弱点（各带具体失败场景、能判定它的证据、最便宜的补救），再看被忽略的、替代路径、事前验尸，以「继续 / 改一处再继续 / 停」收尾；被评内容是本会话形成的，则委派新鲜上下文的评审者（review 泳道）。标注 `verification_required`、泳道 `review`。`advisory-modes`——五个本会话完成、输出结构固定的模板（先澄清再回答、从目标倒推、行家视角、决策对比、挖干货），不带标注，不进 `[SWITCHMAN:SKILLS]` 表。两者都不是默认行为，只在点名后加载；每轮常驻成本只有技能目录的两行。
+
 ## [1.11.17] — 2026-12-18
 
 ### Fixed

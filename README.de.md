@@ -41,6 +41,8 @@ Auch mit nur einem Modell lohnt sich die Installation — automatisches Trimming
 - **db-query** — Nur-Lese-Prüfung für MySQL / Redis: SQL-Abgleiche fahren, Cache-Keys / TTL nachschlagen, Konsistenz über Datenbanken hinweg prüfen; jede Schreiboperation wird abgelehnt. Vor der ersten Nutzung einmalig initialisieren (siehe unten).
 - **git-commit-message** — erzeugt regelkonforme Commit-Texte; nur Text, nie git.
 - **requirement-docs** — der einheitliche Standard für Anforderungsanalyse / PRD / Design-Dokumente; Ergebnisse werden nach `docs/requirements-and-design/` archiviert.
+- **sharp-review** — adversative Bewertung einer Idee, eines Plans, Designs oder einer Entscheidung: Prämissen klären, echte Schwächen (höchstens 5, nie aufgefüllt) mit Beleg und billigster Korrektur, alternative Pfade, Pre-Mortem, Urteil „weiter / eine Sache ändern / stopp“. Wird nur auf ausdrücklichen Wunsch geladen; nicht für Code-Diffs.
+- **advisory-modes** — fünf nachfragegesteuerte Denkvorlagen mit fester Ausgabestruktur: erst klären, vom Ziel rückwärts planen, Expertenblick, Entscheidungstabelle, Material ausbeuten. Wird nur geladen, wenn eine davon benannt wird; nie Standardverhalten.
 
 ## Schnellstart
 

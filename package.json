@@ -1,6 +1,6 @@
 {
 	"name": "dsh-switchman",
-	"version": "1.11.17",
+	"version": "1.12.0",
 	"description": "Runtime-injected self-first orchestration for every DeepSeek Harness session (zero preset modifications — survives DSH upgrades): act in this session by default, delegate only for context hygiene or a second perspective, with conditional Agent Teams — plus language preferences, dispatch pools with model ranking, context watermark control, and intent routing.",
 	"license": "MIT",
 	"keywords": [
@@ -48,6 +48,9 @@
 		"skills/git-commit-message/SKILL.md",
 		"skills/requirement-docs/SKILL.md",
 		"skills/requirement-docs/references",
+		"skills/sharp-review/SKILL.md",
+		"skills/advisory-modes/SKILL.md",
+		"skills/advisory-modes/references",
 		"locale/",
 		"icon.svg",
 		"cordis.patch.yml"

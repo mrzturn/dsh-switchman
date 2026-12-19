@@ -41,6 +41,8 @@ Worth installing even with a single model — automatic trimming, watermark cont
 - **db-query** — read-only MySQL / Redis verification: run SQL to reconcile data, inspect cache keys / TTL, cross-database consistency checks; every write refused. Needs one-time initialization before first use (see below).
 - **git-commit-message** — generates disciplined commit messages; text only, never runs git for you.
 - **requirement-docs** — the house standard for requirement analysis / PRD / design docs; output is archived to `docs/requirements-and-design/`.
+- **sharp-review** — adversarial review of an idea, plan, design, or decision: premise framing, the real weaknesses (at most 5, never padded) with evidence and cheapest fix, alternative paths, a pre-mortem, and a proceed / fix-one-thing / stop verdict. Loads only when you ask for it; not for code diffs.
+- **advisory-modes** — five on-demand thinking templates with a fixed output structure: clarify first, backplan from the goal, expert lens, decision table, mine the material. Loads only when you name one; never default behavior.
 
 ## Quick start
 

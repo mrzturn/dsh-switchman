@@ -41,6 +41,8 @@ dsh-switchman es un plugin para [DeepSeek Harness](https://github.com/deepseek-a
 - **db-query** — verificación de MySQL / Redis en solo lectura: ejecuta SQL para cotejar datos, consulta claves de caché / TTL y la consistencia entre almacenes; rechaza cualquier escritura. Requiere inicialización en el primer uso (ver abajo).
 - **git-commit-message** — genera el texto de commit conforme a la convención; solo texto, nunca hace git por ti.
 - **requirement-docs** — una especificación unificada para análisis de requisitos / PRD / documentos de diseño; los entregables se archivan en `docs/requirements-and-design/`.
+- **sharp-review** — revisión adversativa de una idea, plan, diseño o decisión: encuadre de premisas, debilidades reales (5 como máximo, nunca rellenadas) con evidencia y la corrección más barata, rutas alternativas, pre-mortem y veredicto «seguir / corregir una cosa y seguir / parar». Se carga solo si lo pides; no para diffs de código.
+- **advisory-modes** — cinco plantillas de pensamiento bajo demanda con estructura de salida fija: aclarar primero, planificar hacia atrás desde el objetivo, mirada de experto, tabla de decisión, exprimir el material. Se carga solo cuando nombras una; nunca es el comportamiento por defecto.
 
 ## Inicio rápido
 

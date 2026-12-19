@@ -163,6 +163,8 @@ for (const published of [
 	"skills/db-query/scripts",
 	"skills/git-commit-message/SKILL.md",
 	"skills/requirement-docs/SKILL.md",
+	"skills/sharp-review/SKILL.md",
+	"skills/advisory-modes/SKILL.md",
 	"locale/",
 	"icon.svg",
 	"cordis.patch.yml",

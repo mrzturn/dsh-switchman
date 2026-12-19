@@ -41,6 +41,8 @@ Un seul modèle ? Ça vaut quand même l'installation — le trim automatique, l
 - **db-query** — vérification MySQL / Redis en lecture seule : exécuter du SQL pour recouper les enregistrements, contrôler les clés de cache / TTL et la cohérence entre stores ; refuse toute écriture. Initialisation au premier usage (voir ci-dessous).
 - **git-commit-message** — produit un texte de commit conforme aux conventions. Du texte seulement ; il ne lance jamais git à votre place.
 - **requirement-docs** — une spécification unifiée pour l'analyse des besoins / PRD / documents de conception, avec archivage dans `docs/requirements-and-design/`.
+- **sharp-review** — revue contradictoire d'une idée, d'un plan, d'un design ou d'une décision : cadrage des prémisses, faiblesses réelles (5 au maximum, jamais gonflées) avec preuve et correction au moindre coût, chemins alternatifs, pré-mortem, verdict « continuer / corriger un point puis continuer / arrêter ». Chargée uniquement sur demande ; pas pour les diffs de code.
+- **advisory-modes** — cinq modèles de réflexion à la demande, à structure de sortie fixe : clarifier d'abord, planifier à rebours depuis le but, regard d'expert, tableau de décision, exploiter le matériau. Chargé uniquement quand on en nomme un ; jamais le comportement par défaut.
 
 ## Démarrage rapide
 

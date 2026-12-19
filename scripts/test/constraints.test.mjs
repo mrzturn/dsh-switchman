@@ -194,21 +194,25 @@ test("parseSkillAnnotations: frontmatter parsing + bytes/3.5 estimate; un-annota
 });
 
 test("bundled skills carry the intended annotations and measured sizes", () => {
-	const candidates = ["db-query", "git-commit-message", "requirement-docs"].map((name) => ({
+	// "advisory-modes" is listed on purpose: it is unannotated by design, so it must
+	// not count toward `annotated` (a stray tag there would surface in the SKILLS table).
+	const candidates = ["db-query", "git-commit-message", "requirement-docs", "sharp-review", "advisory-modes"].map((name) => ({
 		name,
 		locator: join(SKILLS_ROOT, name, "SKILL.md"),
 	}));
 	const annotated = annotateSkillCandidates(candidates);
-	assert.equal(annotated.length, 3);
+	assert.equal(annotated.length, 4);
 	assert.deepEqual(byName("db-query").tags, ["verification_required", "permission_boundary"]);
 	assert.deepEqual(byName("git-commit-message").tags, ["parallelizable"]);
 	assert.deepEqual(byName("requirement-docs").tags, ["verification_required"]);
+	assert.deepEqual(byName("sharp-review").tags, ["verification_required"]);
 	// Pin the real frontmatter pool_hint values: the pool-feedback rows group
 	// by these, so a typo in a SKILL.md must fail here, not silently drop the
 	// lane grouping (review: fixture/real-frontmatter drift guard).
 	assert.equal(byName("db-query").poolHint, "mechanical");
 	assert.equal(byName("git-commit-message").poolHint, "mechanical");
 	assert.equal(byName("requirement-docs").poolHint, "main");
+	assert.equal(byName("sharp-review").poolHint, "review");
 	function byName(name) {
 		const entry = annotated.find((skill) => skill.name === name);
 		assert.ok(entry !== undefined, `missing annotation for ${name}`);

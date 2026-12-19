@@ -41,6 +41,8 @@ dsh-switchman 是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 - **db-query**——MySQL / Redis 只读核验：跑 SQL 对数、查缓存键 / TTL、跨库一致性检查，拒绝一切写入。首次使用需初始化（见下）。
 - **git-commit-message**——生成规范的 commit 文案，只出文本，从不替你 git。
 - **requirement-docs**——需求分析 / PRD / 设计文档的统一规范，产出归档到 `docs/requirements-and-design/`。
+- **sharp-review**（犀利评审）——对想法、方案、设计或决策做对抗式评审：先框定前提，列出真实弱点（最多 5 个，不凑数）并各带证据与最便宜的补救，再看替代路径、事前验尸，以「继续 / 改一处再继续 / 停」收尾。只在点名时加载；代码 diff 不走这里。
+- **advisory-modes**（顾问模式）——五种按需的思考模板，输出结构固定：先澄清再回答（思考搭子）、从目标倒推（含战略顾问）、行家视角、决策对比（决策参谋）、挖干货。只在点名其一时加载，不是默认行为。
 
 ## 快速上手
 
