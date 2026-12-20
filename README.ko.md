@@ -170,7 +170,7 @@ bash <설치-디렉터리>/skills/db-query/scripts/setup.sh
 
 - 1.11.16부터 DSH 업그레이드 후 재동기화는 불필요하다: 번들은 프리셋 재정의를 하나도 갖지 않아 출고 프리셋 변화가 영향을 줄 수 없다(1.11.16 이전의 '프리셋 변경마다 복제한 플러그인 목록을 재동기화' 유지 보수는 함께 은퇴).
 - 프로토콜 행(모든 `[SWITCHMAN:*]` 태그: LANG, POOLS, POOLS-FEEDBACK, POOLS-DIFF, WATERMARK, TEAMS, CONSTRAINTS, SKILLS, TRIM, PTC, PTC-LEDGER, VISION, HANDOVER, HANDOVER-REFRESH)은 의도적으로 영어 그대로 바이트 안정으로 둔다 — 현지화하지 않는다.
-- `npm pack --dry-run`은 감사된 형태를 유지해야 한다(82 파일 / 패킹 후 ~620 kB, 해제 후 ~1.95 MB, 1.12.0 기준). `docs/`는 패키지에서 빠진다(`package.json files`에 넣지 않는다). 반면 11개의 README 파일(영어 + 10개의 `README.*` 번역)은 npm이 항상 함께 배포한다.
+- `npm pack --dry-run`은 감사된 형태를 유지해야 한다(82 파일 / 패킹 후 ~645 kB, 해제 후 ~2.0 MB, 1.12.0 기준). `docs/`는 패키지에서 빠진다(`package.json files`에 넣지 않는다). 반면 11개의 README 파일(영어 + 10개의 `README.*` 번역)은 npm이 항상 함께 배포한다.
 - **런타임 의존성 0 — 바꿀 수 없는 불변식.** 호스트 쪽 패키지(`@deepseek-ai/schemastery`, cordis 등)는 `peerDependencies`로만 선언하며, 실행 중인 DSH가 자기 사본으로 이를 충족한다. 일반 `dependencies` 항목은 프로필 워크스페이스(`<profile>/node_modules/…`)에 물리적으로 설치되어, 같은 프로필에 거주하는 다른 모든 플러그인에 대해 호스트 사본을 가린다 — 1.7.0이 schemastery를 의존성으로 싣고 있던 시기에 dshmarket 플러그인 마켓이 무너진 것이 바로 이 때문이다(한 프로세스에 schemastery 인스턴스 두 개; 마켓의 스키마가 호스트 것과 더 이상 맞지 않았다). `dependencies` 항목이 다시 나타나면 `scripts/validate.mjs`가 실패하므로, dsh-switchman을 설치·갱신·제거하는 일이 dshmarket나 그 밖의 커뮤니티 번들이 런타임에 해석하는 대상을 건드리는 일은 결코 없다.
 
 ## 감사의 말

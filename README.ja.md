@@ -170,7 +170,7 @@ bash <インストールディレクトリ>/skills/db-query/scripts/setup.sh
 
 - 1.11.16 から DSH のアップグレード後に再同期は不要：バンドルはプリセット上書きを一切持たず、出荷プリセットの変更の影響を受けない（1.11.16 以前の「プリセット変更のたびに複刻したプラグイン一覧を再同期する」保守は廃止）。
 - プロトコル行（全 `[SWITCHMAN:*]` タグ：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）は意図的に英語のままバイト安定——ローカライズしない。
-- `npm pack --dry-run` は監査済みの形状を保つこと（82 ファイル / パック後 ~620 kB、展開後 ~1.95 MB、1.12.0 時点）。`docs/` はパッケージに含めない（`package.json files` に入れていない）。一方、11 の README ファイル（英語 + 10 の `README.*` 翻訳）は npm から常に同梱される。
+- `npm pack --dry-run` は監査済みの形状を保つこと（82 ファイル / パック後 ~645 kB、展開後 ~2.0 MB、1.12.0 時点）。`docs/` はパッケージに含めない（`package.json files` に入れていない）。一方、11 の README ファイル（英語 + 10 の `README.*` 翻訳）は npm から常に同梱される。
 - **ランタイム依存性ゼロ——固い不変条件。** ホスト側パッケージ（`@deepseek-ai/schemastery`、cordis など）は `peerDependencies` としてのみ宣言し、実行中の DSH が自身のコピーで満たします。通常の `dependencies` エントリはプロファイルワークスペース（`<profile>/node_modules/…`）に物理的にインストールされ、同じプロファイルに住む他のすべてのプラグインにとってホストのコピーを覆い隠します——1.7.0 が schemastery を依存関係として抱えていたときに dshmarket のプラグインマーケットが落ちたのは、まさにこれが原因です（1 つのプロセスに 2 つの schemastery インスタンス；マーケットのスキーマがホストのものと一致しなくなった）。`dependencies` エントリが再び現れたら `scripts/validate.mjs` が失敗するので、dsh-switchman のインストール・更新・削除が、dshmarket をはじめ他のコミュニティバンドルがランタイムに解決するものに触れることは決してありません。
 
 ## 謝辞

@@ -170,7 +170,7 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 - 1.11.16 起 DSH 升级后无需再做任何同步：bundle 携带零预设覆盖，出厂预设的变化不可能影响它（1.11.16 之前「每次预设变化都要重新同步复刻的插件列表」的维护负担随之退役）。
 - 协议行（全部 `[SWITCHMAN:*]` 标签：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）刻意保持英文且字节稳定——不要本地化。
-- `npm pack --dry-run` 应保持审计过的形态（82 个文件 / 打包后 ~620 kB，解压后 ~1.95 MB，1.12.0 时点）。`docs/` 不进包（未列入 `package.json files`）；而全部 11 个 README 文件（英文加上 10 份 `README.*` 译文）一律由 npm 随包发布。
+- `npm pack --dry-run` 应保持审计过的形态（82 个文件 / 打包后 ~645 kB，解压后 ~2.0 MB，1.12.0 时点）。`docs/` 不进包（未列入 `package.json files`）；而全部 11 个 README 文件（英文加上 10 份 `README.*` 译文）一律由 npm 随包发布。
 - **零运行时依赖——硬性不变量。** 宿主侧包（`@deepseek-ai/schemastery`、cordis 等）只允许声明为 `peerDependencies`，由运行中的 DSH 用它自己的副本满足。普通 `dependencies` 会被物理安装进 profile 工作区（`<profile>/node_modules/…`），从而对同处 profile 的其他插件遮蔽宿主副本——1.7.0 把 schemastery 声明为普通依赖时，正是这个机制让 dshmarket 插件市场崩溃（一个进程里出现两份 schemastery，市场产生的 schema 与宿主不再同类）。`scripts/validate.mjs` 会在 `dependencies` 再次出现时直接失败；因此安装、升级、卸载 dsh-switchman 都不会再影响 dshmarket 或任何其他社区包在运行时解析到的模块。
 
 ## 致谢
