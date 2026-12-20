@@ -103,9 +103,9 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 **编辑失败回喂**：`editFeedbackEnabled` = 开（对原生编辑工具失败做只读诊断改写；关闭时原生错误原样透传）。
 
-**意图识别**（默认不可用，需配置分类器 + 至少一个候选 + 打开主开关）：`intentEnabled` = 关（关闭时 Auto 入口隐藏，已选 Auto 的会话走兜底链）；分类器路由未设置；分类器类型 `chat`；候选列表空（预置分类需填模型才参与路由）；缓存窗口 `300` 秒 / 切换置信度 `80` / 分类超时 `60000` ms；历史 `6` 条 / `1200` 字符；`intentContextWindow` = `250000`。
+**意图识别**（默认不可用，需配置分类器 + 至少一个候选 + 打开主开关）：`intentEnabled` = 关（关闭时 Auto 入口隐藏，已选 Auto 的会话走兜底链）；分类器路由未设置；分类器类型 `chat`；候选列表空（预置分类需填模型才参与路由）；缓存窗口 `300` 秒 / 切换置信度 `80` / 分类超时 `60000` ms；历史 `6` 条 / `1200` 字符；可选的 `intentFallbackRoute` 未设置（日后配置时，其专属 effort 取模型默认）；`intentContextWindow` = `250000`。
 
-**上下文裁剪**：`trimEnabled` = 开；`trimMode` = `auto`（提醒＋折叠工具＋空闲边界自动折叠：增长闸门 / 预算线 / 压力 / 紧急）；增长闸门 `22500` token + 增量 `55000` token；预算线开（压缩目标 = 当前 × `0.5`，以池预算为上限）；压力 `45%` / 紧急 `90%`；advisory 提醒 `50%` / `80%`；保护尾部 `6` 条；折叠节奏上限每小时 `30` 次；side model 未设置（继承会话模型）——详见下文「自动上下文裁剪」一节。
+**上下文裁剪**：`trimEnabled` = 开；`trimMode` = `auto`（提醒＋折叠工具＋空闲边界自动折叠：增长闸门 / 预算线 / 压力 / 紧急）；增长闸门 `22500` token + 增量 `55000` token；预算线开（压缩目标 = 当前 × `0.5`，以池预算为上限）；压力 `45%` / 紧急 `90%`；advisory 提醒 `50%` / `80%`；保护尾部 `6` 条；折叠节奏上限每小时 `30` 次；side model 未设置（跟随会话的服务商/模型，而非该会话调用的 effort）；没有显式 effort 固定值时，取模型元数据中已启用的最低推理级别，纯开关式模型选 `off`，推理不受支持或元数据不可用时省略 effort（模型默认）。阶梯蒸馏共用同一路由与策略；配置了 fold 兜底路由时，它有独立的 effort 固定值，默认值同样依模型而定。**阶梯折叠开启**——T2 蒸馏累积的 T1 摘要（8000 token 质量、≥3 块），T3 蒸馏 T2（6000 token 质量、≥2 块）；引擎绝不向模型显示水位、百分比或进度数字——详见下文「自动上下文裁剪」一节与 [docs/ladder-fold.md](./docs/ladder-fold.md)。
 
 **开箱要点**：① 意图识别开箱不可用是有意设计，三步开启（分类器、候选、开关）；② Auto 有效窗口开箱即为 250000——护栏保证 0.8×窗口 ≥ force 档（200000），核心压缩线（200000）恰好落在平滑交接线（200000）上；③ 开箱最有感的是水位三件套：80k 提醒委派 / 100k 收敛读取 / 200k 自动交接（写文档+压缩），无需任何设置。
 
@@ -145,11 +145,15 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 **线上真值与稳态。** 决策行携带 `view=<n>`，响应落地后还会带上 `wire=<n>`——真实的供应商提示词（未缓存输入 + 缓存读取 + 缓存写入，从流的 usage 事件采样得到）。view 估算只统计 messages 数组，并且总是比线上读数小一个固定开销（实测 ≈ 17.3k：系统提示词 + 工具 schema + persona），所以压力档与紧急档按 `max(view, wire)` 评估，只有 `wire` 才是提示词大小的读数。150k 窗口下，实测锯齿波（真实会话、默认值）在每次 fold 刚结束时线上 ≈ 40–44k ↔ 下次 fold 时 64–97.5k（占窗口的 ≈27%–65%），每 ~25k 原始增长折叠一次，上限由压力档而非窗口钉在 97.5k。若 `view` 持续攀升却从不出现 `surface-replace` 行，就去读跳过行（`incomplete-seqs`、`no-service`、`compaction-lock`）。
 
-**宿主压缩纪元。** fold 引用锚定在消息 id 与内容哈希上，因此宿主自身的压缩一旦替换了重发历史，整本账就会同时老化：所有块都无法定位，view 静默回退为原始历史（fail-open——决策日志会记录 `view-applied applied=0`），插件在下一次请求时把增长基线重锚到压缩后的视图。宿主压缩因此是兜底的裁剪层，插件 fold 负责单个宿主纪元内的细粒度工作。 部分派发改用完全冻结的请求数组或选项对象（当前的 agent loop 会深冻结装配好的请求）；对这类派发，`injectView` 会在决策日志里报告结果：`nothing-to-apply`（没有定位到 fold 块——原始历史本身就是 view）、`in-place`/`swapped`（fold view 已随请求发出）或 `none`（fold 存在但冻结的派发带不动它——线上发送原始历史）。**Surface replace 是可用时的发送路径**（`surfaceFold`，默认开启）：在串行的 `agent/turn-stopping` 边界外加一次空闲清扫，插件追加宿主风格的 shadow-price 计量事件和一条携带 `surfaceOp {op:'replace', startSeq, endSeq}` 的 `user/message` 替换事件，`sourceEventSeqs` 覆盖被遮蔽的每个表面节点——与宿主自身压缩用的是同一机制——已提交的 fold 由此从源头直达线上，冻结派发也不例外。当某会话近期派发都记录 `none` 时，view 仅用于计量：水位改用服务商上报的计数（force 档与自动交接照常工作）。折叠只在 surface 通道同样不可用时才暂停——由持久的可用性探测判定（会话在线且暴露 `append`/`surface.nodes`、没有打开的 compaction 锁），与「最近是否发过货」无关，因此重启不再把引擎冻住。只有当该会话从未成功发出过任何 surface 替换时，裁剪横幅才以 `wire=raw`（folds not shipping; watermark reads the tally）标记该行；没有 surface 机制的宿主（或开关关闭时）保持的正是这套旧行为。
+**宿主压缩纪元。** fold 引用锚定在消息 id 与内容哈希上，因此宿主自身的压缩一旦替换了重发历史，整本账就会同时老化：所有块都无法定位，view 静默回退为原始历史（fail-open——决策日志会记录 `view-applied applied=0`），插件在下一次请求时把增长基线重锚到压缩后的视图。宿主压缩因此是兜底的裁剪层，插件 fold 负责单个宿主纪元内的细粒度工作。 部分派发改用完全冻结的请求数组或选项对象（当前的 agent loop 会深冻结装配好的请求）；对这类派发，`injectView` 会在决策日志里报告结果：`nothing-to-apply`（没有定位到 fold 块——原始历史本身就是 view）、`in-place`/`swapped`（fold view 已随请求发出）或 `none`（fold 存在但冻结的派发带不动它——线上发送原始历史）。**Surface replace 是可用时的发送路径**（`surfaceFold`，默认开启）：在串行的 `agent/turn-stopping` 边界外加一次空闲清扫，插件追加宿主风格的 shadow-price 计量事件和一条携带 `surfaceOp {op:'replace', startSeq, endSeq}` 的 `user/message` 替换事件，`sourceEventSeqs` 覆盖被遮蔽的每个表面节点——与宿主自身压缩用的是同一机制——已提交的 fold 由此从源头直达线上，冻结派发也不例外。当某会话近期派发都记录 `none` 时，view 仅用于计量：水位改用服务商上报的计数（force 档与自动交接照常工作）。折叠只在 surface 通道同样不可用时才暂停——由持久的可用性探测判定（会话在线且暴露 `append`/`surface.nodes`、没有打开的 compaction 锁），与「最近是否发过货」无关，因此重启不再把引擎冻住。只有当该会话从未成功发出过任何 surface 替换时，裁剪横幅才以 `wire=raw`标记该行；没有 surface 机制的宿主（或开关关闭时）保持的正是这套旧行为。
 
 **fold 如何保住缓存命中。** 每次 fold 都要为前缀重付一次；目标是摊销成本，不是满分命中率。引擎守住缓存契约：fold 只追加——frontier 只前进，冻结区永不再改；view 由（历史, 折叠状态）确定性重建，因此两次 fold 之间序列化前缀字节不变，服务商缓存持续命中；fold 边界绝不把 assistant 的 tool-call 与其 tool 结果拆开；最后 `trimProtectedTail` 条消息豁免；一切皆 fail-open——内部出错退化为透传，绝不产生坏请求。
 
 **压缩仲裁（1.11.16 起移除）。** 预设层的 `auto: false` 仲裁曾用来关停 DSH 的自动压缩，让裁剪引擎成为唯一语义裁剪器。1.11.16 起 bundle 不再做任何预设修改，DSH 的自动压缩（步间压力线、溢出重试、切换模型时的压缩）恢复为出厂兜底，位于裁剪层更早、确定性的折叠梯队之后；裁剪层已内建对宿主压缩 epoch 的防御（压缩后重锚基线，压缩锁打开期间暂停折叠）。手动 `/compact` 照常可用，force 档交接（借用的正是这条手动路径）不受影响。
+
+**阶梯（v1.11）：T1/T2/T3 分层折叠。** 每次对原始区间的折叠都产生一个 T1 块。当 T1 摘要本身累积起来（≥3 个块、摘要质量 ≥8000 token），引擎会把它们蒸馏成「一个」T2 块；T2 再以同样方式凝缩成 T3——已折叠的底部不再随每次折叠增长，因此长达一个月的会话也不会持续向上漂移。被消化掉的块会停用（绝不删除），所以覆盖范围仍可表达、账本仍可检查。蒸馏走同一个 side model，有独立的 120 秒节奏，并以质量闸门保持稀少（每次蒸馏都会从其锚点起改写线上内容——质量闸门就是刻意让这项成本保持稀少）。
+
+**不向模型泄露。** 引擎绝不向会话模型透露水位、填充百分比、窗口大小或增长数字——判断始终植根于任务（被告知「你已到 20%」的模型会锚定在「看起来还健康」上而拒绝折叠）。模型「可以」按需查看的是 `ctx_trim_status`：带真实大小的具体可压缩区间。所有计量都存在于 `decisions.log` 与设置页徽标——人类通道。advisory 模式的压力提醒是刻意的例外：在 `advisory` 模式下由模型主导折叠，因此引擎确实会通过明确的指令通道告知它压力与折叠线。
 
 **fork 继承。** 被 fork 的会话（子代理 fork）按 copy-on-fork 继承父会话的折叠状态——但仅当父状态存在且子会话历史确实能解析到父 frontier；否则子会话从干净状态起步。每个子会话只继承一次，跨重启幂等。
 
@@ -157,7 +161,7 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 ## 工作原理
 
-- Host 半（`index.js` + `host/`）注入字节恒定的系统提示词段（语言 / 泳道 / 水位协议 / 团队），实时水位行改走尾部 runtime-context 快照通道（只追加、不改写提示词头部，供应商提示词缓存不受影响）、读预算与 enforce 双闸、四个斜杠命令（ctx 三件套 + `/vision`）。设置保存后下一轮提示词装配即生效，无需重启。
+- Host 半（`index.js` + `host/`）注入字节恒定的系统提示词段（语言 / 泳道 / 水位协议 / 团队），实时水位行改走尾部 runtime-context 快照通道（只追加、不改写提示词头部，供应商提示词缓存不受影响）、读预算与 enforce 双闸、四个斜杠命令（ctx 三件套 + `/vision`）。设置保存后下一轮提示词装配即生效，无需重启。在 PTC 会话（程序化工具调用）中，PTC 守卫会作为最后一节渲染，重申每个被点名的工具都必须在 `run_code` 程序内调用（`await tools.name(args)`）；当规程或技能目录直接点名工具时，`unknown tool` 拒绝因此变得少见得多（提示词层面的缓解，而非硬性保证）。
 - Client 半（`client.js`）渲染设置页、会话头部的 ⚡ 徽标与 ◇ 模型标识、交接进行中的动态提示；配置快照经 Host 路由家族读写。
 - 首页侧边栏的「Switchman 调度中心」入口，单击即以中央面板打开同一配置页；原设置入口保留。
 - `cordis.patch.yml` 自 1.11.16 起只保留 insert 行：bundle 不再修改任何出厂预设——自优先规程在运行时以静态 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每个会话（自定义预设同样生效），DSH 预设升级不可能再破坏会话创建。Agent Teams 工具本体来自出厂 bundle，开启团队模式时自动启用。
@@ -166,8 +170,12 @@ bash <安装目录>/skills/db-query/scripts/setup.sh
 
 - 1.11.16 起 DSH 升级后无需再做任何同步：bundle 携带零预设覆盖，出厂预设的变化不可能影响它（1.11.16 之前「每次预设变化都要重新同步复刻的插件列表」的维护负担随之退役）。
 - 协议行（全部 `[SWITCHMAN:*]` 标签：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）刻意保持英文且字节稳定——不要本地化。
-- `npm pack --dry-run` 应保持审计过的 72 文件 / ~550 kB 形态（解压后 ~1.7 MB，`docs/` 不进包）。
+- `npm pack --dry-run` 应保持审计过的形态（82 个文件 / 打包后 ~620 kB，解压后 ~1.95 MB，1.12.0 时点）。`docs/` 不进包（未列入 `package.json files`）；而全部 11 个 README 文件（英文加上 10 份 `README.*` 译文）一律由 npm 随包发布。
 - **零运行时依赖——硬性不变量。** 宿主侧包（`@deepseek-ai/schemastery`、cordis 等）只允许声明为 `peerDependencies`，由运行中的 DSH 用它自己的副本满足。普通 `dependencies` 会被物理安装进 profile 工作区（`<profile>/node_modules/…`），从而对同处 profile 的其他插件遮蔽宿主副本——1.7.0 把 schemastery 声明为普通依赖时，正是这个机制让 dshmarket 插件市场崩溃（一个进程里出现两份 schemastery，市场产生的 schema 与宿主不再同类）。`scripts/validate.mjs` 会在 `dependencies` 再次出现时直接失败；因此安装、升级、卸载 dsh-switchman 都不会再影响 dshmarket 或任何其他社区包在运行时解析到的模块。
+
+## 致谢
+
+分层折叠设计（T1/T2/T3）的灵感来自 [billion-context](https://github.com/ranxianglei/billion-context)——感谢开源这个想法。
 
 ## 下载量
 

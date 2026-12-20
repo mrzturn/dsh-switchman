@@ -71,7 +71,7 @@ dsh-switchman 是一個 [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 
    ![dsh-switchman 設定頁全貌：介面語言、語言偏好、六個派發池、能力排序與執行模式、團隊開關、上下文水位與指令](docs/assets/conf-interface-zh-TW.png)
 
-   - **介面**——外掛自己的介面語言。圖中下拉停在「繁體中文」——切換的即時預覽；出廠預設是「自動」（跟隨 DSH 應用程式語言）。選定語言當場整頁切換，儲存後記住，隨時切回「自動」。
+   - **介面**——外掛自己的介面語言。圖中下拉停在「繁體中文」——切換的即時預覽；出廠預設是簡體中文（`uiLocale` = `zh`）；「自動」跟隨 DSH 應用程式語言。選定語言當場整頁切換，儲存後記住，隨時切回「自動」。
    - **語言**——代理產出物的語言。作用域圖中為「全域（本 profile）」（也可按專案，各自讀 `.switchman/lang.json`）；回覆 / 程式碼註解 / 文件三個下拉圖中都定在繁體中文，每項顯示為「原生語名（標籤）」，如「繁體中文 (zh-TW)」，每項下方有「目前：…」狀態行。全不設也行，首次用到問一次、記住即用。
    - **派發池**——六張卡片兩行三列：上排輕量、機械、主力，下排高難、多模態、複審。卡片按供應商分組勾候選模型；勾上「手動排序」變成編號優先清單，用 ↑ ↓ ✕ 調順序；每條路線可釘思考強度（預設「跟隨泳道」）。頂部彙總行即時更新，圖中即「已設定 4/6 池 · 排名 2 項 · 模式 建議」。
    - **能力排序 + 執行模式**——六池選中模型的聯集按能力排序、最強在前（圖中 glm-5.3 錨 S 級、glm-5.3-flash 錨 A 級），可調序、可刪減；執行模式建議 / enforce（enforce = 池外模型直接拒絕）。
@@ -103,9 +103,9 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 
 **編輯失敗回饋**：`editFeedbackEnabled` = 開（對原生編輯工具失敗做唯讀診斷改寫；關閉時原生錯誤原樣透傳）。
 
-**意圖識別**（預設不可用，需設定分類器 + 至少一個候選 + 打開主開關）：`intentEnabled` = 關（關閉時 Auto 入口隱藏，已選 Auto 的對話走備援鏈）；分類器路由未設定；分類器類型 `chat`；候選清單空（預置分類需填模型才參與路由）；快取視窗 `300` 秒 / 切換信心閾值 `80` / 分類逾時 `60000` ms；歷史 `6` 則 / `1200` 字元；`intentContextWindow` = `250000`。
+**意圖識別**（預設不可用，需設定分類器 + 至少一個候選 + 打開主開關）：`intentEnabled` = 關（關閉時 Auto 入口隱藏，已選 Auto 的對話走備援鏈）；分類器路由未設定；分類器類型 `chat`；候選清單空（預置分類需填模型才參與路由）；快取視窗 `300` 秒 / 切換信心閾值 `80` / 分類逾時 `60000` ms；歷史 `6` 則 / `1200` 字元；選用的 `intentFallbackRoute` 未設定（日後設定時，其專屬 effort 取模型預設）；`intentContextWindow` = `250000`。
 
-**上下文裁剪**：`trimEnabled` = 開；`trimMode` = `auto`（提醒＋摺疊工具＋閒置邊界自動摺疊：增長閘門 / 預算線 / 壓力 / 緊急）；增長閘門 `22500` token + 增量 `55000` token；預算線開（壓縮目標 = 目前 × `0.5`，以池預算為上限）；壓力 `45%` / 緊急 `90%`；advisory 提醒 `50%` / `80%`；保護尾部 `6` 則；摺疊節奏上限每小時 `30` 次；side model 未設定（繼承對話模型）——詳見下文「自動上下文裁剪」一節。
+**上下文裁剪**：`trimEnabled` = 開；`trimMode` = `auto`（提醒＋摺疊工具＋閒置邊界自動摺疊：增長閘門 / 預算線 / 壓力 / 緊急）；增長閘門 `22500` token + 增量 `55000` token；預算線開（壓縮目標 = 目前 × `0.5`，以池預算為上限）；壓力 `45%` / 緊急 `90%`；advisory 提醒 `50%` / `80%`；保護尾部 `6` 則；摺疊節奏上限每小時 `30` 次；side model 未設定（跟隨對話的服務商/模型，而非該對話呼叫的 effort）；沒有明確的 effort 固定值時，取模型中繼資料裡已啟用的最低推理級別，純切換式模型選 `off`，推理不受支援或中繼資料不可用時省略 effort（模型預設）。階梯蒸餾共用同一套路由與策略；設定了 fold 備援路由時，它有獨立的 effort 固定值，預設值同樣依模型而定。**階梯摺疊開啟**——T2 蒸餾累積的 T1 摘要（8000 token 質量、≥3 區塊），T3 蒸餾 T2（6000 token 質量、≥2 區塊）；引擎絕不向模型顯示水位、百分比或進度數字——詳見下文「自動上下文裁剪」一節與 [docs/ladder-fold.md](./docs/ladder-fold.md)。
 
 **開箱要點**：① 意圖識別開箱不可用是有意設計，三步開啟（分類器、候選、開關）；② Auto 有效視窗開箱即為 250000——護欄保證 0.8×視窗 ≥ force 級（200000），核心壓縮線（200000）恰好落在平滑交接線（200000）上；③ 開箱最有感的是水位三件套：80k 提醒委派 / 100k 收斂讀取 / 200k 自動交接（寫文件+壓縮），無須任何設定。
 
@@ -145,11 +145,15 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 
 **線上真值與穩態。** 決策列攜帶 `view=<n>`，回應落地後還會帶上 `wire=<n>`——真實的廠商提示詞（未快取輸入 + 快取讀取 + 快取寫入，從串流的 usage 事件取樣得到）。view 估算只統計 messages 陣列，而且總是比線上讀數小一個固定額外開銷（實測 ≈ 17.3k：系統提示詞 + 工具 schema + persona），所以壓力級與緊急級按 `max(view, wire)` 評估，只有 `wire` 才是提示詞大小的讀數。150k 視窗下，實測鋸齒波（真實對話、預設值）在每次 fold 剛結束時線上 ≈ 40–44k ↔ 下次 fold 時 64–97.5k（佔視窗的 ≈27%–65%），每 ~25k 原始增長摺疊一次，上限由壓力級而非視窗釘在 97.5k。若 `view` 持續攀升卻從不出現 `surface-replace` 列，就去讀跳過列（`incomplete-seqs`、`no-service`、`compaction-lock`）。
 
-**宿主壓縮紀元。** fold 引用錨定在訊息 id 與內容雜湊上，因此宿主自身的壓縮一旦替換了重發歷史，整本帳就會同時老化：所有塊都無法定位，view 靜默回退為原始歷史（fail-open——決策日誌會記錄 `view-applied applied=0`），外掛在下一次請求時把增長基線重錨到壓縮後的視圖。宿主壓縮因此是兜底的裁剪層，外掛 fold 負責單一宿主紀元內的細粒度工作。 部分派發改用完全凍結的請求陣列或選項物件（目前的 agent loop 會深凍結裝配好的請求）；對這類派發，`injectView` 會在決策日誌裡報告結果：`nothing-to-apply`（沒有定位到 fold 塊——原始歷史本身就是 view）、`in-place`/`swapped`（fold view 已隨請求送出）或 `none`（fold 存在但凍結的派發帶不動它——線上送出原始歷史）。**Surface replace 是可用時的發送路徑**（`surfaceFold`，預設開啟）：在序列的 `agent/turn-stopping` 邊界外加一次閒置清掃，外掛追加宿主風格的 shadow-price 計量事件與一條攜帶 `surfaceOp {op:'replace', startSeq, endSeq}` 的 `user/message` 替換事件，`sourceEventSeqs` 覆蓋被遮蔽的每個表面節點——與宿主自身壓縮用的是同一機制——已提交的 fold 由此從源頭直達線上，凍結派發也不例外。當某對話近期派發都記錄 `none` 時，外掛把 view 當作僅供計量：水位改用服務商上報的計數（force 檔與自動交接照常運作），fold 循環暫停、不再空燒 summarizer 呼叫，裁剪橫幅以 `wire=raw`（folds not shipping; watermark reads the tally）標記該行；沒有 surface 機制的宿主（或開關關閉時）保持的正是這套舊行為。
+**宿主壓縮紀元。** fold 引用錨定在訊息 id 與內容雜湊上，因此宿主自身的壓縮一旦替換了重發歷史，整本帳就會同時老化：所有塊都無法定位，view 靜默回退為原始歷史（fail-open——決策日誌會記錄 `view-applied applied=0`），外掛在下一次請求時把增長基線重錨到壓縮後的視圖。宿主壓縮因此是兜底的裁剪層，外掛 fold 負責單一宿主紀元內的細粒度工作。 部分派發改用完全凍結的請求陣列或選項物件（目前的 agent loop 會深凍結裝配好的請求）；對這類派發，`injectView` 會在決策日誌裡報告結果：`nothing-to-apply`（沒有定位到 fold 塊——原始歷史本身就是 view）、`in-place`/`swapped`（fold view 已隨請求送出）或 `none`（fold 存在但凍結的派發帶不動它——線上送出原始歷史）。**Surface replace 是可用時的發送路徑**（`surfaceFold`，預設開啟）：在序列的 `agent/turn-stopping` 邊界外加一次閒置清掃，外掛追加宿主風格的 shadow-price 計量事件與一條攜帶 `surfaceOp {op:'replace', startSeq, endSeq}` 的 `user/message` 替換事件，`sourceEventSeqs` 覆蓋被遮蔽的每個表面節點——與宿主自身壓縮用的是同一機制——已提交的 fold 由此從源頭直達線上，凍結派發也不例外。當某對話近期派發都記錄 `none` 時，外掛把 view 當作僅供計量：水位改用服務商上報的計數（force 檔與自動交接照常運作）。fold 只有在 surface 管道也不可用時才暫停——依據的是持久的能力探測（有存活對話暴露 `append`/`surface.nodes`、且沒有未關閉的壓縮鎖），而非近期時間窗，因此重啟不再把引擎凍住。只有當該對話從未成功發出過任何 surface 替換時，裁剪橫幅才以 `wire=raw` 標記該行；已發出過區塊的對話在重啟之後保持安靜。沒有 surface 機制的宿主（或開關關閉時）保持的正是這套舊行為。
 
 **fold 如何保住快取命中。** 每次 fold 都要為前綴重付一次；目標是攤銷成本，不是滿分命中率。引擎守住快取契約：fold 只附加——frontier 只前進，凍結區永不再改；view 由（歷史, 折疊狀態）確定性重建，因此兩次 fold 之間序列化前綴位元組不變，服務商快取持續命中；fold 邊界絕不把 assistant 的 tool-call 與其 tool 結果拆開；最後 `trimProtectedTail` 則訊息豁免；一切皆 fail-open——內部出錯退化為透傳，絕不產生壞請求。
 
 **壓縮仲裁（1.11.16 起移除）。** 預設層的 `auto: false` 仲裁曾用來關停 DSH 的自動壓縮，讓裁剪引擎成為唯一語義裁剪器。1.11.16 起 bundle 不再做任何預設修改，DSH 的自動壓縮（步間壓力線、溢出重試、切換模型時的壓縮）恢復為出廠兜底，位於裁剪層更早、確定性的摺疊梯隊之後；裁剪層已內建對宿主壓縮 epoch 的防禦（壓縮後重錨基線，壓縮鎖開啟期間暫停摺疊）。手動 `/compact` 照常可用，force 級交接（借用的正是這條手動路徑）不受影響。
+
+**階梯（v1.11）：T1/T2/T3 分層摺疊。** 每次對原始區間的 fold 都產生一個 T1 區塊。當 T1 摘要本身累積到一定規模（≥3 個區塊、摘要質量 ≥8000 token），引擎會把它們蒸餾成「一個」T2 區塊；T2 再以同樣方式凝縮成 T3——已摺疊的底部不再隨每次 fold 增長，因此長達一個月的對話也不會持續向上漂移。被消化掉的區塊會停用（絕不刪除），所以覆蓋範圍仍可表達、帳本仍可檢查。蒸餾走同一個 side model，有獨立的 120 秒節奏，並以質量閘門保持稀少（每次蒸餾都會從其錨點起改寫線上內容——質量閘門就是刻意讓這項成本保持稀少）。
+
+**不向模型洩露。** 引擎絕不向對話模型透露水位、填充百分比、視窗大小或增長數字——判斷始終植根於任務（被告知「你已到 20%」的模型會錨定在「看起來還健康」上而拒絕摺疊）。模型「可以」按需查看的是 `ctx_trim_status`：帶真實大小的具體可壓縮區間。所有計量都存在於 `decisions.log` 與設定頁徽章——人類通道。advisory 模式的壓力提醒是刻意的例外：在 `advisory` 模式下由模型主導摺疊，因此引擎確實會透過明確的指令通道告知它壓力與摺疊線。
 
 **fork 繼承。** 被 fork 的對話（子代理 fork）按 copy-on-fork 繼承父對話的折疊狀態——但僅當父狀態存在且子對話歷史確實能解析到父 frontier；否則子對話從乾淨狀態起步。每個子對話只繼承一次，跨重啟冪等。
 
@@ -157,7 +161,7 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 
 ## 運作原理
 
-- Host 半（`index.js` + `host/`）注入位元組恆定的系統提示詞段（語言 / 泳道 / 水位協定 / 團隊），即時水位線改走尾部 runtime-context 快照通道（只附加、不改寫提示詞頭部，廠商 prompt cache 不受影響）、讀取預算與 enforce 雙閘、四個斜線指令（ctx 三件套 + `/vision`）。設定儲存後下一輪提示詞組裝即生效，無須重新啟動。
+- Host 半（`index.js` + `host/`）注入位元組恆定的系統提示詞段（語言 / 泳道 / 水位協定 / 團隊），即時水位線改走尾部 runtime-context 快照通道（只附加、不改寫提示詞頭部，廠商 prompt cache 不受影響）、讀取預算與 enforce 雙閘、四個斜線指令（ctx 三件套 + `/vision`）。設定儲存後下一輪提示詞組裝即生效，無須重新啟動。在 PTC 對話（程式化工具呼叫）中，PTC 守衛會作為最後一節渲染，重申每個被點名的工具都必須在 `run_code` 程式內呼叫（`await tools.name(args)`）；當規程或技能目錄直接點名工具時，`unknown tool` 拒絕因此變得罕見得多（提示詞層面的緩解，而非硬性保證）。
 - Client 半（`client.js`）渲染設定頁、對話標頭的 ⚡ 徽章與 ◇ 模型標識、交接進行中的動態提示；設定快照經 Host 路由家族讀寫。
 - 首頁側邊欄的「Switchman 調度中心」入口，點一下即以中央面板開啟同一設定頁；原設定入口保留。
 - `cordis.patch.yml` 自 1.11.16 起只保留 insert 行：bundle 不再修改任何出廠預設——自優先規程於執行期以靜態 system-prompt section（`switchman:doctrine`，order 10200，即原 persona suffix 所在槽位）注入到每個工作階段（自訂預設同樣生效），DSH 預設升級不可能再破壞工作階段建立。Agent Teams 工具本體來自出廠 bundle，開啟團隊模式時自動啟用。
@@ -166,7 +170,12 @@ bash <安裝目錄>/skills/db-query/scripts/setup.sh
 
 - 1.11.16 起 DSH 升級後無需再做任何同步：bundle 攜帶零預設覆蓋，出廠預設的變化不可能影響它（1.11.16 之前「每次預設變化都要重新同步複刻的外掛清單」的維護負擔隨之退役）。
 - 協定行（全部 `[SWITCHMAN:*]` 標籤：LANG、POOLS、POOLS-FEEDBACK、POOLS-DIFF、WATERMARK、TEAMS、CONSTRAINTS、SKILLS、TRIM、PTC、PTC-LEDGER、VISION、HANDOVER、HANDOVER-REFRESH）刻意保持英文且位元組穩定——不要在地化。
-- `npm pack --dry-run` 應保持稽核過的 72 個檔案 / ~550 kB 形態（解壓後 ~1.7 MB，`docs/` 不進包）。
+- `npm pack --dry-run` 應保持稽核過的形態（82 個檔案 / 打包後 ~620 kB，解壓後 ~1.95 MB，1.12.0 時點）。`docs/` 不進包（未列入 `package.json files`）；而全部 11 個 README 檔案（英文加上 10 份 `README.*` 譯本）一律由 npm 隨包發佈。
+- **零執行期依賴——硬性不變量。** 宿主側套件（`@deepseek-ai/schemastery`、cordis 等）只允許宣告為 `peerDependencies`，由執行中的 DSH 用它自己的副本滿足。一般 `dependencies` 會被實際安裝進 profile 工作區（`<profile>/node_modules/…`），從而對同處 profile 的其他外掛遮蔽宿主副本——1.7.0 把 schemastery 宣告為一般依賴時，正是這個機制讓 dshmarket 外掛市集崩潰（一個行程裡出現兩份 schemastery，市集產生的 schema 與宿主不再同類）。`scripts/validate.mjs` 會在 `dependencies` 再次出現時直接失敗；因此安裝、升級、解除安裝 dsh-switchman 都不會再影響 dshmarket 或任何其他社群套件在執行期解析到的模組。
+
+## 致謝
+
+分層摺疊設計（T1/T2/T3）的靈感來自 [billion-context](https://github.com/ranxianglei/billion-context)——感謝開源這個想法。
 
 ## 下載量
 
