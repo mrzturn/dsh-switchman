@@ -46,6 +46,8 @@ dsh-switchman 是一個 [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 
 ## 快速上手
 
+**前置要求**：DSH 0.3.0-rc.4 或更新版本（`engines.dsh` = `>=0.3.0-rc.4`，預先發布版本也計入）。在更舊的執行環境上，外掛管理器會把該範圍回報為未滿足的要求，並阻止安裝與啟用——那裡可安裝的最新版本是 1.11.17。
+
 1. **安裝**——任意對話裡讓 agent 執行，或在 Web 外掛管理頁：
 
    ```

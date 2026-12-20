@@ -46,6 +46,8 @@ Worth installing even with a single model — automatic trimming, watermark cont
 
 ## Quick start
 
+**Requirement**: DSH 0.3.0-rc.4 or newer (`engines.dsh` = `>=0.3.0-rc.4`; prereleases count). On an older runtime the plugin manager reports the range as an unmet requirement and blocks installation and activation — the newest release that installs there is 1.11.17.
+
 1. **Install** — have an agent run it in any session, or use the Web plugin management page:
 
    ```

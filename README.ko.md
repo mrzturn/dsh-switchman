@@ -46,6 +46,8 @@ dsh-switchman은 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 
 ## 빠른 시작
 
+**요구 사항**: DSH 0.3.0-rc.4 이상(`engines.dsh` = `>=0.3.0-rc.4`, 프리릴리스 포함). 더 오래된 런타임에서는 플러그인 관리자가 이 범위를 충족되지 않은 요구 사항으로 보고하고 설치와 활성화를 차단합니다 — 그런 환경에서 설치할 수 있는 최신 버전은 1.11.17입니다.
+
 1. **설치** — 아무 세션이나 agent에게 실행시키거나, Web 플러그인 관리 페이지에서:
 
    ```

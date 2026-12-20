@@ -46,6 +46,8 @@ dsh-switchman es un plugin para [DeepSeek Harness](https://github.com/deepseek-a
 
 ## Inicio rápido
 
+**Requisito**: DSH 0.3.0-rc.4 o superior (`engines.dsh` = `>=0.3.0-rc.4`; las versiones preliminares cuentan). En un runtime más antiguo, el gestor de plugins informa del rango como un requisito no cumplido y bloquea la instalación y la activación — la última versión que se instala allí es la 1.11.17.
+
 1. **Instalar** — pide a un agent que lo ejecute en cualquier sesión, o ve a la página web de gestión de plugins:
 
    ```
