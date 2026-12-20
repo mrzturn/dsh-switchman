@@ -5,12 +5,22 @@ All notable changes to dsh-switchman are documented here. / 本文件记录 dsh-
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
-## [1.12.0] — 2026-12-19
+## [1.12.0] — 2026-12-20
 
 ### Added
 
 - **Two bundled advisory skills extend the doctrine's prime directive to *before* work starts.** `sharp-review` — adversarial review of an idea, plan, design, or decision: premise framing, at most 5 real weaknesses (each with the concrete failure scenario, the evidence that would settle it, and the cheapest fix), overlooked costs, alternative paths, a pre-mortem, and a proceed / fix-one-thing / stop verdict; when the idea was shaped in the current session it delegates a fresh-context reviewer (review lane). Annotated `verification_required`, pool `review`. `advisory-modes` — five in-session templates with a fixed output structure (clarify-first, backplan, expert-lens, decision-table, mine-the-material), unannotated so it stays out of the `[SWITCHMAN:SKILLS]` table. Neither is default behavior: both load only when named. Standing cost is two catalog lines per turn.
 - **新增两个随包顾问技能，把规程的首要指令延伸到「动手之前」。** `sharp-review`——对想法、方案、设计或决策做对抗式评审：先框定前提，最多列 5 个真实弱点（各带具体失败场景、能判定它的证据、最便宜的补救），再看被忽略的、替代路径、事前验尸，以「继续 / 改一处再继续 / 停」收尾；被评内容是本会话形成的，则委派新鲜上下文的评审者（review 泳道）。标注 `verification_required`、泳道 `review`。`advisory-modes`——五个本会话完成、输出结构固定的模板（先澄清再回答、从目标倒推、行家视角、决策对比、挖干货），不带标注，不进 `[SWITCHMAN:SKILLS]` 表。两者都不是默认行为，只在点名后加载；每轮常驻成本只有技能目录的两行。
+
+### Changed
+
+- **Compatibility floor**: `engines.dsh` is now `>=0.3.0-rc.4` (was `>=0.2.2-rc.1`). 1.12.0 installs and activates only on DSH 0.3.0-rc.4 or newer, the version this release was verified on; on an older runtime the plugin manager reports the range as an unmet requirement and blocks installation and activation, so stay on 1.11.17 there. DSH evaluates the range with prereleases included: `0.3.0-rc.4`, `0.3.0`, and later prereleases such as `0.3.1-rc.1` all satisfy it.
+- **兼容下限**：`engines.dsh` 提升至 `>=0.3.0-rc.4`（原 `>=0.2.2-rc.1`）。1.12.0 只在 DSH 0.3.0-rc.4 及更高版本（即本版本验证所用的运行时）上安装和启用；在更旧的运行时上，插件管理器会把该范围报告为未满足的要求并阻止安装与启用，请继续使用 1.11.17。DSH 评估范围时包含预发布版：`0.3.0-rc.4`、`0.3.0` 以及 `0.3.1-rc.1` 之类的后续预发布版都满足要求。
+
+### Fixed
+
+- **README**: the ten translations now carry the same content as the English README (they had drifted: missing sections and sentences, an outdated host-compaction note), and two stale facts in the English text are corrected (the default UI language, the package size).
+- **README**：十份译文与英文版内容对齐（此前有漂移：缺整段、缺句子、宿主压缩说明过期），英文正文的两处过期事实（界面语言默认值、打包体积）已更正。
 
 ## [1.11.17] — 2026-12-18
 
