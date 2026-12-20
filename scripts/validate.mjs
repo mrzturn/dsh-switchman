@@ -263,6 +263,46 @@ for (const asset of [
 	assert.ok(existsSync(join(SKILLS_DIR, asset)), `skills/${asset} is missing`);
 }
 
+// Every skill asset on disk must ship: a SKILL.md that points at a reference
+// or script missing from the tarball fails only inside the installed plugin,
+// not here. Walk skills/ and require each file to be covered by a package.json
+// "files" entry — an exact file, or a directory entry covering its subtree —
+// so a new skill's assets are guarded the moment they land, with no list to
+// maintain. npm never packs dotfiles or node_modules (skills/db-query keeps a
+// local dependency install there): skip both, as npm-packlist does.
+const skillFileEntries = pkg.files.filter((entry) => entry.startsWith("skills/"));
+for (const entry of skillFileEntries) {
+	assert.doesNotMatch(
+		entry,
+		/[*?[\]!]/u,
+		`package.json files entry "${entry}" uses a glob — the ship check below only models plain file and directory entries`,
+	);
+}
+const isShipped = (relative) =>
+	skillFileEntries.some((entry) => relative === entry || relative.startsWith(`${entry.replace(/\/+$/u, "")}/`));
+const skillFiles = [];
+const collectSkillFiles = (dir, relative = "") => {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		// Dotfiles (.DS_Store) and a nested dependency install never reach the tarball.
+		if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+		const child = `${relative}${entry.name}`;
+		if (entry.isDirectory()) collectSkillFiles(join(dir, entry.name), `${child}/`);
+		else skillFiles.push(child);
+	}
+}
+collectSkillFiles(SKILLS_DIR);
+for (const relative of skillFiles) {
+	assert.ok(isShipped(`skills/${relative}`), `skills/${relative} exists on disk but no package.json files entry ships it`);
+}
+// And every reference a SKILL.md names must exist on disk: a stale pointer
+// ships a skill that cannot be followed.
+for (const skillName of skillDirs) {
+	const source = readFileSync(join(SKILLS_DIR, skillName, "SKILL.md"), "utf8");
+	for (const [, ref] of source.matchAll(/(?<![\w./-])(?:\.\/)?((?:references|scripts)\/[\w./-]+\.(?:md|sh|c?js|mjs))/gu)) {
+		assert.ok(existsSync(join(SKILLS_DIR, skillName, ref)), `${skillName}: SKILL.md points at "${ref}" but that file is missing`);
+	}
+}
+
 // Shipped scripts with a shebang must keep the exec bit: SKILL.md documents them
 // as `./scripts/<name>`, and npm pack keeps the on-disk mode (= git 100755) as-is.
 for (const skillName of skillDirs) {
@@ -327,6 +367,7 @@ console.log("OK: package.json keeps the client-half discovery surface (exports +
 console.log("OK: npm/market surface (icon, locale meta, files, peer-only schemastery, manifestVersion)");
 console.log("OK: bundle isolation (zero runtime dependencies — host packages are peers, no profile-root shadowing)");
 console.log(`OK: ${skillDirs.length} bundled skill(s) parse with intact assets: ${skillDirs.join(", ")}`);
+console.log(`OK: ${skillFiles.length} bundled skill file(s) under skills/ all ship via package.json files; every reference a SKILL.md names exists`);
 
 // ---- intent layer: OFF-resident adapter, window floor, state enrichment ----
 const intent = await import(new URL("../host/intent.js", import.meta.url));
