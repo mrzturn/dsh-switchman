@@ -320,19 +320,103 @@ function modelProviderMatches(config, model) {
 		seen.add(route.provider);
 		providers.push(route.provider);
 	}
+	// No exact id: the caller may have dropped a vendor namespace
+	// ("glm-5.4" for "zhipu/glm-5.4") — offer the providers that carry it.
+	if (providers.length === 0) {
+		for (const route of suffixRoutesOf(config, "", model)) {
+			if (seen.has(route.provider)) continue;
+			seen.add(route.provider);
+			providers.push(route.provider);
+		}
+	}
 	return providers;
 }
 
 /** Canonical pool spelling for a folded model-id hit (caller casing
  *  and annotation tail vary); the trimmed input when no pool route
- *  folds to it. */
+ *  folds to it — a namespace-stripped copy resolves to the full id. */
 function canonicalPoolModel(config, providers, model) {
 	const hit = allConfiguredRoutes(config).find(
 		(route) =>
 			providers.includes(route.provider) &&
 			normalizeModelKey("", route.model) === normalizeModelKey("", model),
 	);
-	return hit !== undefined ? hit.model : model;
+	if (hit !== undefined) return hit.model;
+	const suffixed = suffixRoutesOf(config, "", model).find((route) => providers.includes(route.provider));
+	return suffixed !== undefined ? suffixed.model : model;
+}
+
+/** Configured routes whose MODEL ID ends in "/<model>" (folded) under one
+ *  provider — any provider when it is "" — i.e. the routes an agent meant
+ *  when it stripped a model id's vendor namespace. In config order.
+ *
+ *  A lane cell renders as provider/model, but the model id may itself carry
+ *  a slash: "magpie/zhipu/glm-5.4" is provider "magpie", model
+ *  "zhipu/glm-5.4". Until 2026-12-21 the guidance called the model "never
+ *  prefixed", which read as "strip zhipu/": DSH matches provider and model
+ *  exactly, denied "magpie/glm-5.4" while blaming the SETTING ("not allowed
+ *  by the current subagent model selection setting"), and the caller fell
+ *  back to implicit dispatch, losing the lane. */
+function suffixRoutesOf(config, provider, model) {
+	const tail = `/${model.trim().toLowerCase()}`;
+	if (tail === "/" || model.includes("/")) return [];
+	const providerKey = provider.trim().toLowerCase();
+	return allConfiguredRoutes(config).filter(
+		(route) =>
+			(providerKey === "" || route.provider.toLowerCase() === providerKey) &&
+			route.model.trim().toLowerCase().endsWith(tail),
+	);
+}
+
+/** "provider "p", model "m"" for each route, joined for a deny reason. */
+function routeList(routes) {
+	return routes.map((route) => `provider "${route.provider}", model "${route.model}"`).join("; ");
+}
+
+/** The configured routes an agent meant by a mis-split lane cell (see
+ *  suffixRoutesOf), or undefined when none is meant. kind "stripped" —
+ *  the routes under the given provider whose model id ends in "/<model>"
+ *  (the vendor namespace was dropped); kind "vendor" — the routes whose
+ *  model id is exactly "<provider>/<model>" (the namespace was typed into
+ *  the provider field). routes holds one entry for a correctable mis-split
+ *  and several for an ambiguous shape, which the callers deny with every
+ *  candidate instead of passing silently. */
+function misSplitRouteOf(config, provider, model) {
+	const stripped = suffixRoutesOf(config, provider, model);
+	if (stripped.length > 0) return { kind: "stripped", routes: stripped };
+	if (model.includes("/")) return undefined;
+	const providerKey = provider.trim().toLowerCase();
+	const vendor = allConfiguredRoutes(config).filter(
+		(route) =>
+			route.provider.toLowerCase() !== providerKey && route.model.trim().toLowerCase() === `${providerKey}/${model.trim().toLowerCase()}`,
+	);
+	return vendor.length > 0 ? { kind: "vendor", routes: vendor } : undefined;
+}
+
+/** The configured route a (provider, model) pair names EXACTLY — the
+ *  match DSH itself applies — or undefined. Never the folded pool key:
+ *  normalizeModelKey drops the provider and keeps only the model's last
+ *  segment, so the fold reads "magpie" + "glm-5.4" as the configured
+ *  route "magpie" + "zhipu/glm-5.4". */
+function exactRouteOf(config, provider, model) {
+	const providerKey = provider.trim().toLowerCase();
+	const modelKey = model.trim().toLowerCase();
+	if (providerKey === "" || modelKey === "") return undefined;
+	return allConfiguredRoutes(config).find(
+		(route) => route.provider.toLowerCase() === providerKey && route.model.trim().toLowerCase() === modelKey,
+	);
+}
+
+/** The configured route a whole lane cell names once split at its FIRST
+ *  slash — provider is the first segment, the model id the entire remainder
+ *  (display annotations stripped) — or undefined. */
+function cellRouteOf(config, cell) {
+	const cut = cell.indexOf("/");
+	if (cut <= 0) return undefined;
+	const provider = cell.slice(0, cut).trim();
+	const model = stripTrailingAnnotations(cell.slice(cut + 1).trim());
+	if (provider === "" || model === "") return undefined;
+	return exactRouteOf(config, provider, model);
 }
 
 /** Corrective deny reason for one delegation call whose provider/model
@@ -354,18 +438,40 @@ function canonicalPoolModel(config, providers, model) {
  *    exactly one configured provider → the pair; several → the candidate
  *    list; none → pass through (DSH's own error already says what's wrong);
  *  - provider given, model naming a DIFFERENT provider's configured route:
- *    denied with that route's pair; anything else passes untouched. */
+ *    denied with that route's pair;
+ *  - a lane cell split at the wrong slash when the model id carries a vendor
+ *    namespace (2026-12-21, see suffixRoutesOf): the namespace stripped
+ *    ("glm-5.4" for "zhipu/glm-5.4"), typed as the provider ("zhipu" +
+ *    "glm-5.4"), or the whole cell left in the model field — each denied
+ *    with the configured pair it uniquely names. Anything else, and every
+ *    pair that already names a configured route, passes untouched. */
 function routeFixOf(args, config) {
 	const model = typeof args?.model === "string" ? args.model.trim() : "";
 	if (model === "") return null;
 	const providerGiven = typeof args?.provider === "string" && args.provider.trim() !== "";
 	const provider = providerGiven ? args.provider.trim() : "";
+	// A pair that already names a configured route is well-formed whatever
+	// its segments look like (a vendor namespace can coincide with another
+	// pool's provider id): never "correct" it.
+	if (providerGiven && exactRouteOf(config, provider, model) !== undefined) return null;
 
 	// Provider given, model still prefixed: the double-encoded route can
 	// never match the exact whitelist, so the correction is unconditional.
 	if (providerGiven && model.startsWith(`${provider}/`)) {
 		const fixed = model.slice(provider.length + 1).trim();
-		if (fixed === "" || fixed.includes("/")) return null;
+		if (fixed === "") return null;
+		if (fixed.includes("/")) {
+			// A slash left after the provider prefix is a vendor namespace
+			// (model "zhipu/glm-5.4" under provider "magpie") only when the
+			// pool table configures exactly that id; any other nested shape
+			// stays uncorrectable.
+			const namespaced = exactRouteOf(config, provider, fixed);
+			if (namespaced === undefined) return null;
+			return (
+				`[SWITCHMAN:POOLS] the model argument already carries the provider prefix — DSH joins provider + "/" + model itself, so this call resolves to the route "${provider}/${model}" and is rejected. ` +
+				`Re-dispatch with provider "${namespaced.provider}", model "${namespaced.model}", keeping every other argument unchanged.`
+			);
+		}
 		return (
 			`[SWITCHMAN:POOLS] the model argument already carries the provider prefix — DSH joins provider + "/" + model itself, so this call resolves to the route "${provider}/${model}" and is rejected. ` +
 			`Re-dispatch with provider "${provider}", model "${fixed}", keeping every other argument unchanged.`
@@ -377,14 +483,8 @@ function routeFixOf(args, config) {
 	// Provider given, model names another provider's configured route.
 	if (providerGiven && cut > 0) {
 		const prefix = model.slice(0, cut).trim();
-		const known =
-			prefix === ""
-				? undefined
-				: allConfiguredRoutes(config).find(
-					(route) =>
-						route.provider.toLowerCase() === prefix.toLowerCase() &&
-						normalizeModelKey("", route.model) === normalizeModelKey("", model.slice(cut + 1).trim()),
-				);
+		const inner = model.slice(cut + 1).trim();
+		const known = inner === "" ? undefined : exactRouteOf(config, prefix, inner);
 		// No configured route under that prefix: not a shape we can correct
 		// — pass through for DSH's own rejection, without tripping the
 		// fail-open catch.
@@ -395,15 +495,72 @@ function routeFixOf(args, config) {
 		);
 	}
 
-	if (providerGiven) return null;
+	if (providerGiven) {
+		// A lane cell split at the wrong slash (suffixRoutesOf): the vendor
+		// namespace stripped, or typed as the provider. Neither pair names a
+		// configured route, and DSH denies both while blaming the SETTING —
+		// the denial that used to push callers back to implicit dispatch.
+		const meant = misSplitRouteOf(config, provider, model);
+		if (meant === undefined) return null;
+		if (meant.routes.length > 1) {
+			return (
+				`[SWITCHMAN:POOLS] ` +
+				(meant.kind === "stripped"
+					? `the model id "${model}" drops the vendor namespace and names several configured routes under provider "${provider}"`
+					: `"${provider}/${model}" is a model id with its vendor namespace, not a provider/model pair, and names several configured routes`) +
+				` — DSH denies all of them in this shape. ` +
+				`Re-dispatch with exactly one of: ${routeList(meant.routes)}, keeping every other argument unchanged.`
+			);
+		}
+		const meantRoute = meant.routes[0];
+		return (
+			(meant.kind === "stripped"
+				? `[SWITCHMAN:POOLS] the model id "${model}" drops the vendor namespace of the configured route under provider "${provider}" — the model id is the ENTIRE remainder of a lane cell after its first slash, inner slashes included. `
+				: `[SWITCHMAN:POOLS] "${provider}/${model}" is a model id with its vendor namespace, not a provider/model pair — no configured route sits under provider "${provider}". `) +
+			`Re-dispatch with provider "${meantRoute.provider}", model "${meantRoute.model}", keeping every other argument unchanged.`
+		);
+	}
 
 	// Provider omitted, merged "provider/model" string: always rejected by
 	// DSH (both fields are required together), deny with the split fields.
 	if (cut > 0) {
+		// A namespaced model id ("zhipu/glm-5.4" under provider "magpie") is
+		// not a merged cell: when the whole id names a configured route, the
+		// last-slash split below would invent a phantom provider out of the
+		// vendor namespace.
+		const wholeId = stripTrailingAnnotations(model);
+		// Whole-id match, not the folded pool key: the fold keeps only the
+		// last segment, which would read "prov/prov/model" as the bare model too.
+		const owners = [
+			...new Set(
+				allConfiguredRoutes(config)
+					.filter((route) => route.model.trim().toLowerCase() === wholeId.trim().toLowerCase())
+					.map((route) => route.provider),
+			),
+		];
+		if (owners.length > 0) {
+			const shownWhole = canonicalPoolModel(config, owners, wholeId);
+			return owners.length === 1
+				? `[SWITCHMAN:POOLS] the provider field is missing — the model id "${wholeId}" is a namespaced id configured under exactly one provider (its first segment is a vendor namespace, not the provider). Re-dispatch with provider "${owners[0]}", model "${shownWhole}", keeping every other argument unchanged.`
+				: `[SWITCHMAN:POOLS] the provider field is missing and the model id "${wholeId}" is configured under several providers (${owners.join(", ")}). Re-dispatch with one of those providers as the provider field, model "${shownWhole}", keeping every other argument unchanged.`;
+		}
 		// A merged copy of the already-prefixed id ("prov/prov/model") —
 		// the repeated head segment is the giveaway; recommend the inner
 		// pair directly. Other mid-slash shapes stay uncorrectable.
 		const segments = model.split("/");
+		// A whole lane cell whose model id carries a vendor namespace
+		// ("magpie/zhipu/glm-5.4") splits at the FIRST slash — corrected only
+		// when the split names a configured route; other three-segment shapes
+		// fall through to the doubled-prefix rule below.
+		if (segments.length >= 3) {
+			const cell = cellRouteOf(config, model);
+			if (cell !== undefined) {
+				return (
+					`[SWITCHMAN:POOLS] the model argument merges provider and model into one string — subagent calls take SEPARATE provider and model fields, and DSH rejects every call that omits either. ` +
+					`Re-dispatch with provider "${cell.provider}", model "${cell.model}", keeping every other argument unchanged. This is the configured pool route ${cell.provider}/${cell.model}.`
+				);
+			}
+		}
 		const doubled =
 			segments.length === 3 &&
 			segments[0].trim().toLowerCase() === segments[1].trim().toLowerCase();
@@ -466,11 +623,38 @@ function routeFixOf(args, config) {
  *  that error costing 2-4 blind probes (empty, empty, provider-only,
  *  provider+model). One deny carrying the pool table's provider list
  *  turns that into a single corrected call. provider-given calls always
- *  pass. */
+ *  pass unless the model id is a mis-split of a configured route (see
+ *  suffixRoutesOf): DSH then answers "not allowed by the current subagent
+ *  model selection setting" for an AUTHORIZED route. */
 function enumerationFixOf(args, config) {
 	const provider = typeof args?.provider === "string" ? args.provider.trim() : "";
-	if (provider !== "") return null;
 	const model = typeof args?.model === "string" ? args.model.trim() : "";
+	if (provider !== "") {
+		if (model === "") return null;
+		// An exact route is never a mis-split: "magpie" + "glm-5.3-flash"
+		// stays a configured route of its own even when "magpie" +
+		// "zhipu/glm-5.3-flash" is configured as well.
+		if (exactRouteOf(config, provider, model) !== undefined) return null;
+		const meant = misSplitRouteOf(config, provider, model);
+		if (meant === undefined) return null;
+		if (meant.routes.length > 1) {
+			return (
+				`[SWITCHMAN:POOLS] list_subagent_models takes exact ids: ` +
+				(meant.kind === "stripped"
+					? `"${model}" drops the vendor namespace and names several configured routes under provider "${provider}". `
+					: `"${provider}/${model}" is a model id with its vendor namespace, not a provider/model pair, and names several configured routes. `) +
+				`Call it with exactly one of: ${routeList(meant.routes)} — a mis-split id is rejected as "not allowed by the current subagent model selection setting" even when the route is authorized.`
+			);
+		}
+		const meantRoute = meant.routes[0];
+		return (
+			`[SWITCHMAN:POOLS] list_subagent_models takes exact ids: ` +
+			(meant.kind === "stripped"
+				? `"${model}" drops the vendor namespace of the configured route under provider "${provider}". `
+				: `"${provider}/${model}" is a model id with its vendor namespace, not a provider/model pair. `) +
+			`Call it with provider "${meantRoute.provider}", model "${meantRoute.model}" for that route's details — a stripped id is rejected as "not allowed by the current subagent model selection setting" even when the route is authorized.`
+		);
+	}
 	if (model === "") {
 		const providers = [...new Set(allConfiguredRoutes(config).map((route) => route.provider))];
 		const list = providers.length > 0 ? ` Providers configured on this session's pools: ${providers.join(", ")}.` : "";
@@ -478,6 +662,16 @@ function enumerationFixOf(args, config) {
 			`[SWITCHMAN:POOLS] list_subagent_models requires a non-empty provider — a call without one is rejected, not a listing of everything. ` +
 			`Call it with {"provider":"<provider>"} to enumerate that provider's selectable models, then add "model" for one route's details.${list}`
 		);
+	}
+	// A whole lane cell ("magpie/zhipu/glm-5.4") left in the model field.
+	if (model.includes("/")) {
+		const cell = cellRouteOf(config, model);
+		if (cell !== undefined) {
+			return (
+				`[SWITCHMAN:POOLS] list_subagent_models requires a non-empty provider, and "${model}" is a whole lane cell — ` +
+				`call it with provider "${cell.provider}", model "${cell.model}" for that route's details (the model id is everything after the cell's first slash).`
+			);
+		}
 	}
 	const providers = modelProviderMatches(config, model);
 	if (providers.length === 0) return null;
@@ -547,7 +741,7 @@ function renderPoolsBlock(state) {
 		`effort: economy=medium mechanical=medium main=medium (high for complex tasks) hard=high vision=multimodal-capable model review=high; an unconfigured lane uses the system default model.`,
 		`Entries render as provider/model(TIER)@effort: (TIER) is the S/A/B/C capability grade and @effort a manually pinned reasoning effort — both are display-only annotations, NEVER parts of the model id.`,
 		`Decompose into SEPARATE tool fields: provider/model(TIER)@effort → {"provider":"<provider>","model":"<model>","reasoning_effort":"<effort>"} (a pin overrides the lane default; a route without @effort carries no per-route pin — fall back to the lane's default effort above).`,
-		`The table cell is ONE display string, never a field value: "model":"provider/model" (provider field omitted) is rejected, and model NEVER carries a "provider/" prefix — DSH joins provider + "/" + model itself, so a prefixed model double-encodes the provider and misses the whitelist.`,
+		`The table cell is ONE display string, never a field value: "model":"provider/model" (provider field omitted) is rejected. Split the cell at its FIRST slash and nothing else: provider is the first segment, model is the ENTIRE remainder passed verbatim — it may itself contain a slash (a vendor namespace: "magpie/zhipu/glm-5.4" is provider "magpie", model "zhipu/glm-5.4"). Never strip that inner segment and never repeat the provider inside model: DSH matches provider and model EXACTLY, and a mis-split id is rejected as "not allowed by the current subagent model selection setting" even when the route is authorized.`,
 		`Review delegations: anchor independence on the code AUTHOR's model, not the main session's (author = the agent that produced the diff: its explicit dispatch route, or the inherited session model when unspecified). Prefer a reviewer model different from the author's; also avoiding the session model is a bonus (its integration pass already covers that angle). If no pool entry differs from the author, same-model review is allowed — declare DOWNGRADED and state whether it is relative to the author or the session.`,
 		`Explicit lane dispatch is the DEFAULT for subagent/workflow: name provider+model+reasoning_effort decomposed from the lane row (validated against this session's DSH-authorized child models — DSH Settings: allow agents to choose subagent models — NOT against this table). Implicit dispatch (omitting all three fields) is a LAST-RESORT fallback, never a shortcut: use it only after an explicit attempt was denied or list_subagent_models confirmed no authorized route, and declare IMPLICIT-DOWNGRADED in your report when you do — the child then uses configured defaults or inherits the parent route, so the lane's model is lost.`,
 		`list_subagent_models verifies authorized routes before dispatching: {"provider":"<provider>"} lists that provider's models, {"provider":"<provider>","model":"<model>"} returns one route's details — {} and {"model"} alone are rejected (provider is required and non-empty).`,

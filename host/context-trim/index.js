@@ -38,7 +38,7 @@ import { computeFoldableRange, evaluateTrigger, EMERGENCY_COOLDOWN_MS } from "./
 import { COMPRESS_BUDGET_RATIO_DEFAULT, budgetNudgePercent, compressBudgetTargetTokens } from "./budget.js";
 import { LADDER_SYSTEM_PROMPT, mechanicalSummary, renderLadderMaterial, renderMaterial, summarizeWithModel } from "./summarizer.js";
 import { createStore } from "./state.js";
-import { createMetrics, extractUsage, promptTokensOf, wrapStreamForMetrics } from "./metrics.js";
+import { acceptsSample, createMetrics, extractUsage, livePromptTokensOf, promptSampleOf, promptTokensOf, wrapStreamForMetrics } from "./metrics.js";
 import { mergeUsageTurn, recordCostTurn } from "../cost-profile.js";
 import { forkLinkOf, loadForkLinks, recordForkLink, resolveInheritance, INHERIT_WINDOW_MS } from "./fork.js";
 import { createSurfaceFoldPass } from "./surface.js";
@@ -99,8 +99,9 @@ export function resolveStateDir(raw, warn = () => {}) {
 // max(view, wire)) so the watermark meters on the same boundary as the trim
 // pressure tiers; the wire-truth gate decides when neither registry may drive
 // it and the stored tally takes over.
-const trimViewBySession = new Map(); // sessionId -> { viewTokens, at, inject, lastNoneAt }
-const trimWireBySession = new Map(); // sessionId -> { promptTokens, at } — last sampled provider prompt of an accepted MAIN dispatch (side calls never write; a tiny inherited-id usage sample must not lower the watermark's wire floor)
+const trimViewBySession = new Map(); // sessionId -> { viewTokens, carriedViewTokens, at, inject, lastNoneAt }
+const trimWireBySession = new Map(); // sessionId -> { promptTokens, at, seq, viewTokens } — accepted main-dispatch sample
+let requestSeqCounter = 0; // Shared across plugin re-applications in this module.
 const trimProjectedBySession = new Map(); // sessionId -> { totalTokens, at } — last host-meter reading (tokenMeter.measure().totalTokens: provider-anchored projection of the NEXT prompt, the figure the DSH context panel displays). Observability only — recorded at the idle boundary where the agent object is reachable; the trim tiers never read it.
 const capturedModelBySession = new Map(); // sessionId -> { provider, model, at } — last stream-captured model route, read by the watermark layer to scale subagent tiers to the session's own model window
 /** Freshness TTL for the in-memory view/injection registry (watermark and
@@ -191,10 +192,50 @@ export function recentTrimPromptTokensOf(sessionId, maxAgeMs = TRIM_VIEW_MAX_AGE
 		let best = 0;
 		if (Number.isFinite(entry.viewTokens) && entry.viewTokens > 0) best = entry.viewTokens;
 		const wire = trimWireBySession.get(sessionId);
-		if (wire !== undefined && Date.now() - wire.at <= maxAgeMs && Number.isFinite(wire.promptTokens) && wire.promptTokens > best) best = wire.promptTokens;
+		const wireTokens = wire !== undefined && Date.now() - wire.at <= maxAgeMs ? wirePromptTokensOf(sessionId, wire) : null;
+		if (Number.isFinite(wireTokens) && wireTokens > best) best = wireTokens;
 		return best > 0 ? best : null;
 	} catch {
 		return null;
+	}
+}
+
+/** Estimate of the view carried by the latest accepted main dispatch — the
+ *  base every wire sample projects onto. Null once a fold committed after
+ *  that dispatch: the entry then describes pre-commit content, so a late
+ *  usage sample would read as the live wire of a history that already
+ *  shrank. The wire stays void (view-only) until the next accepted main
+ *  dispatch replaces the entry. */
+function currentViewTokensOf(sessionId) {
+	const entry = trimViewBySession.get(sessionId);
+	if (entry?.wireExpired) return null;
+	return Number.isFinite(entry?.carriedViewTokens) && entry.carriedViewTokens > 0 ? entry.carriedViewTokens : null;
+}
+
+/** True while a ledger mutation committed after the session's last dispatch
+ *  or a surface replace shipped under it (see currentViewTokensOf). */
+function wireVoided(sessionId) {
+	return trimViewBySession.get(sessionId)?.wireExpired === true;
+}
+
+/** Void the wire of a session's latest view entry (see currentViewTokensOf). */
+function expireViewWireOf(sessionId) {
+	const entry = trimViewBySession.get(sessionId);
+	if (entry !== undefined) entry.wireExpired = true;
+}
+
+/** Project an older wire sample onto the current outbound view. */
+function wirePromptTokensOf(sessionId, wire) {
+	return livePromptTokensOf({ mainSample: { inputTokens: wire.promptTokens, viewTokens: wire.viewTokens } }, currentViewTokensOf(sessionId));
+}
+
+/** Whether an accepted main dispatch has ever reported provider usage. This
+ * warm-signal flag is neither age-gated nor subject to the sticky view gate. */
+export function hasTrimWireTokensOf(sessionId) {
+	try {
+		return typeof sessionId === "string" && sessionId !== "" && trimWireBySession.has(sessionId);
+	} catch {
+		return false;
 	}
 }
 
@@ -204,17 +245,15 @@ export function recentTrimPromptTokensOf(sessionId, maxAgeMs = TRIM_VIEW_MAX_AGE
  * session id but must never reach this registry: their tiny prompts would
  * LOWER the watermark's wire floor below the main history's real prompt —
  * exactly the pollution the side-dispatch guard keeps out of the view
- * registry. Fail-open, bounded like the view registry. */
-function noteTrimWireTokens(sessionId, usage) {
+ * registry. The entry is stamped with its dispatch sequence and actual view.
+ * Fail-open, bounded like the view registry. */
+function noteTrimWireTokens(sessionId, usage, seq = null, viewTokens = null) {
 	try {
 		if (typeof sessionId !== "string" || sessionId === "") return;
-		const promptTokens = promptTokensOf({
-			lastInputTokens: usage.inputTokens,
-			cachedTokens: usage.cachedTokens,
-			cacheWriteTokens: usage.cacheWriteTokens,
-		});
-		if (promptTokens === null) return;
-		trimWireBySession.set(sessionId, { promptTokens, at: Date.now() });
+		const prompt = promptSampleOf(usage);
+		if (prompt === null) return;
+		if (!acceptsSample(trimWireBySession.get(sessionId)?.seq, seq)) return;
+		trimWireBySession.set(sessionId, { promptTokens: prompt.total, at: Date.now(), seq: Number.isFinite(seq) ? seq : null, viewTokens: Number.isFinite(viewTokens) ? viewTokens : null });
 		if (trimWireBySession.size > 200) trimWireBySession.delete(trimWireBySession.keys().next().value);
 	} catch {
 		/* observability must never throw */
@@ -261,7 +300,7 @@ export function trimPressureSnapshotOf(sessionId) {
 }
 
 /** Injection outcome of the last dispatch for one session ("in-place" |
- * "swapped" | "none"), or null when unknown or stale. Read by maybeFold:
+ * "swapped" | "none" | "nothing-to-apply"), or null when unknown or stale. Read by maybeFold:
  * when the wire cannot carry the view, folding cannot relieve anything and
  * only burns a summarizer call — the watermark's tally-driven auto-handover
  * is the correct relief path instead. */
@@ -479,12 +518,34 @@ export function applyContextTrim(ctx, config) {
 	// Per-process pipeline state (process-wide by design: ledgers persist on
 	// disk per session, metrics/captures live per session in memory).
 	const store = createStore({ stateDir: resolveStateDir(readString(config, "trimStateDir", null), warn) ?? undefined, warn });
+	// Every ledger mutation that changes what the NEXT request carries — a
+	// committed fold (pressure cycle, ladder, manual tool) or an adopted
+	// surface outcome — lands without a dispatch updating the view registry.
+	// Void the session's wire from the commit on: wrapping the store covers
+	// internal and external callers alike, and a rejected mutation keeps the
+	// wire live (the outbound view did not change). The identity check is
+	// for adoptLedger, which replaces the in-memory ledger before it
+	// persists and reports a failed write as false: the view changed
+	// regardless. commitFold mutates the cached ledger in place, so its
+	// result is the only change signal there.
+	for (const name of ["commitFold", "adoptLedger"]) {
+		const mutate = store[name].bind(store);
+		store[name] = (sessionId, ...rest) => {
+			const before = store.ledgerOf(sessionId);
+			const result = mutate(sessionId, ...rest);
+			if (result?.ok === true || result === true || store.ledgerOf(sessionId) !== before) expireViewWireOf(sessionId);
+			return result;
+		};
+	}
 
 	// Surface-replace pass (docs/surface-fold.md): ships committed fold blocks
 	// onto the session surface so folds reach the wire even for frozen
 	// dispatches. Registers its own agent/turn-stopping trigger; the idle
-	// sweep below runs after each fold cycle.
-	const surfacePass = createSurfaceFoldPass({ ctx, config, store, decisionLog, warn });
+	// sweep below runs after each fold cycle. A shipped replace changes what
+	// the next dispatch carries (frozen re-sends included), so it voids the
+	// wire exactly like a commit: a usage landing late for a request sent
+	// before the ship describes the pre-ship surface.
+	const surfacePass = createSurfaceFoldPass({ ctx, config, store, decisionLog, warn, onReplaced: expireViewWireOf });
 
 	// Durable capability probe (surface.js supported): the fold gate asks THIS,
 	// never a recency window. An in-memory "did we ship in the last 10 minutes"
@@ -513,6 +574,10 @@ export function applyContextTrim(ctx, config) {
 		} catch {
 			return null;
 		}
+	};
+	/** Comparable wire estimate; display tallies retain the last paid prompt. */
+	const liveWireTokensOf = (sessionId) => {
+		return livePromptTokensOf(metrics.of(sessionId), currentViewTokensOf(sessionId));
 	};
 
 	// Advisory nudge state: sessionId -> { at, critical, seq }. Bounded like the
@@ -611,7 +676,7 @@ export function applyContextTrim(ctx, config) {
 			decisionLog("advisory-nudge skip why=window-unknown");
 			return;
 		}
-		const wire = wireTokensOf(sessionId);
+		const wire = liveWireTokensOf(sessionId);
 		const mass = Math.max(Number.isFinite(wire) ? wire : 0, Number.isFinite(viewTokens) ? viewTokens : 0);
 		if (mass <= 0) {
 			debug(`nudge skip empty-mass session=${sessionId}`);
@@ -1075,6 +1140,8 @@ export function applyContextTrim(ctx, config) {
 			const windowTokens = resolvedWindow !== null ? effectiveWindowTokens(resolvedWindow, cap) : cap;
 			if (windowTokens === null || windowTokens <= 0) return { available: false };
 			const viewTokens = recentTrimViewTokensOf(sessionId, TRIM_VIEW_MAX_AGE_MS);
+			// Display semantics: the last PAID prompt, even when a fold has since
+			// committed — folding decisions read liveWireTokensOf instead.
 			const wire = wireTokensOf(sessionId);
 			const mass = Math.max(Number.isFinite(wire) ? wire : 0, Number.isFinite(viewTokens) ? viewTokens : 0);
 			const projectedEntry = trimProjectedBySession.get(sessionId);
@@ -1216,8 +1283,17 @@ export function applyContextTrim(ctx, config) {
 		// for the meter, but the fold must not reach the wire — inspection
 		// report P0-2: off previously still spliced the folded view into the
 		// dispatch.]
-		const injected = modeNow() !== "off" ? injectView(options, messages, view) : "nothing-to-apply";
+		const modeOff = modeNow() === "off";
+		const injected = !modeOff ? injectView(options, messages, view) : "nothing-to-apply";
 		const viewTokens = estimateTokensOf(view.messages);
+		// A failed splice can partially mutate an exotic array before it throws.
+		const intact = messages.length === rawSnapshot.length && Array.from(rawSnapshot.keys()).every((index) => messages[index] === rawSnapshot[index] && Object.hasOwn(messages, index) === Object.hasOwn(rawSnapshot, index));
+		// Measure-only mode never splices, so an intact array left the wire raw
+		// however much the build would have folded: the raw estimate is what the
+		// request carried, and its usage stays a comparable wire sample.
+		const rawIntact = intact && (injected === "none" || modeOff);
+		const fullyApplied = injected === "in-place" || injected === "swapped" || (injected === "nothing-to-apply" && view.applied === 0);
+		const carriedViewTokens = rawIntact ? estimateTokensOf(rawSnapshot) : fullyApplied ? viewTokens : null;
 		const blocksCount = Array.isArray(ledger.blocks) ? ledger.blocks.length : 0;
 		// Wire truth in the row: the most recent provider prompt size (from the
 		// previous response's usage) makes the view-vs-wire divergence visible
@@ -1232,7 +1308,6 @@ export function applyContextTrim(ctx, config) {
 		// Per-request application evidence: whether the ledger's blocks actually
 		// locate inside THIS re-send (the host may compact/replace history, in
 		// which case applied=0 explains a stuck-high view without any failure).
-		decisionLog(`session=${sessionId} view-applied applied=${view.applied} foldedMsgs=${view.foldedMessages} view=${Math.round(viewTokens)} blocks=${blocksCount} injected=${injected}${wireTokens === null ? "" : ` wire=${wireTokens}`}${projectedTokens === null ? "" : ` proj=${projectedTokens}`}${MODULE_BUILD_STAMP > 0 ? ` b=${MODULE_BUILD_STAMP}` : ""}`);
 		// Side-dispatch guard: auxiliary llm calls that inherit the session id
 		// (web-search summaries, title generation, fold-span material) present
 		// tiny arrays in which the ledger cannot locate. Accepting them as the
@@ -1270,6 +1345,8 @@ export function applyContextTrim(ctx, config) {
 		}
 		if (sideCandidate) decisionLog(`session=${sessionId} side-dispatch budget exhausted — accepting as main msgs=${messages.length}`);
 		sideDispatchSkipsBySession.delete(sessionId);
+		const carriedSeq = ++requestSeqCounter;
+		decisionLog(`session=${sessionId} view-applied applied=${view.applied} foldedMsgs=${view.foldedMessages} view=${Math.round(viewTokens)} blocks=${blocksCount} injected=${injected} seq=${carriedSeq} carried=${carriedViewTokens}${wireTokens === null ? "" : ` wire=${wireTokens}`}${projectedTokens === null ? "" : ` proj=${projectedTokens}`}${MODULE_BUILD_STAMP > 0 ? ` b=${MODULE_BUILD_STAMP}` : ""}`);
 		// Host-compaction epoch boundary: every block failed to LOCATE inside
 		// this re-send, so the ledger aged out as a whole. Re-anchor the growth
 		// baseline at the true post-epoch view once per epoch — carrying the
@@ -1300,13 +1377,13 @@ export function applyContextTrim(ctx, config) {
 		metrics.noteView(sessionId, viewTokens, model);
 		const priorEntry = trimViewBySession.get(sessionId);
 		const lastNoneAt = injected === "none" ? Date.now() : Number.isFinite(priorEntry?.lastNoneAt) ? priorEntry.lastNoneAt : 0;
-		trimViewBySession.set(sessionId, { viewTokens, at: Date.now(), inject: injected, lastNoneAt });
+		trimViewBySession.set(sessionId, { viewTokens, carriedViewTokens, at: Date.now(), inject: injected, lastNoneAt });
 		// keep the view registry bounded (200 sessions, same as captures)
 		if (trimViewBySession.size > 200) {
 			const oldest = trimViewBySession.keys().next().value;
 			if (oldest !== undefined) trimViewBySession.delete(oldest);
 		}
-		return { sessionId, viewTokens };
+		return { sessionId, viewTokens, carriedSeq, carriedViewTokens };
 	}
 
 	/** Resolve the side-model route: explicit trimSideModel route, else the
@@ -1515,8 +1592,14 @@ export function applyContextTrim(ctx, config) {
 			// max(view, wire). The view estimate misses the system/context
 			// sections, so a 136k wire once read as a 50k view and the tiers
 			// stayed silent. Unknown tally → exactly today's behavior.
-			const wireTokens = wireTokensOf(sessionId);
-			const pressureTokens = wireTokens !== null ? Math.max(capture.viewTokens, wireTokens) : capture.viewTokens;
+			const wireTokens = liveWireTokensOf(sessionId);
+		// A voided wire voids the view half too: the capture predates the
+		// commit, so its view is not the next outbound size. Every tier that
+		// reads the figure (pressure, emergency, budget, growth) stays blind
+		// for this pass (0); only the ladder tier reads the ledger alone and
+		// may still run. The next dispatch restores both figures.
+		const outboundView = currentViewTokensOf(sessionId) ?? (wireVoided(sessionId) ? 0 : capture.viewTokens);
+			const pressureTokens = wireTokens !== null ? Math.max(outboundView, wireTokens) : outboundView;
 			// Budget line (guide §4.6): min(pool target, current × ratio) as
 			// an extra trigger ceiling (trigger.js "budget" tier). Off, or
 			// any unusable input → null = no budget constraint — fail-open,
@@ -1856,19 +1939,27 @@ export function applyContextTrim(ctx, config) {
 	function streamListener(options, next) {
 		let viewTokens = null;
 		let mainDispatch = false;
+		let carriedSeq = null;
+		let carriedViewTokens = null;
 		try {
 			if (enabledNow()) {
+				// Sequence and actual view belong to this dispatch, not a ledger revision.
 				const applied = applyViewToOptions(options);
 				if (applied !== null) {
 					viewTokens = applied.viewTokens;
 					mainDispatch = applied.sideDispatch !== true;
+					carriedSeq = Number.isFinite(applied.carriedSeq) ? applied.carriedSeq : null;
+					carriedViewTokens = Number.isFinite(applied.carriedViewTokens) ? applied.carriedViewTokens : null;
 					if (mainDispatch) {
 						// Advisory pressure nudge (modeNow gates inside): the model's
 						// own fold is advisory mode's primary relief channel, plus the
 						// cooldown-gated critical relief fold below — speak at the fold
 						// line. Fail-open, never breaks the dispatch.
 						try {
-							deliverAdvisoryNudge(applied.sessionId, applied.viewTokens);
+							// Pressure of what this dispatch actually carries: an intact
+							// raw resend reads the raw estimate, not the hypothetical folded
+							// view; a partial splice has no carried figure and falls back.
+							deliverAdvisoryNudge(applied.sessionId, carriedViewTokens ?? applied.viewTokens);
 						} catch (error) {
 							decisionLog(`advisory-nudge-failed why=${error?.message ?? error}`);
 							errorLog("advisory-nudge", error);
@@ -1892,8 +1983,8 @@ export function applyContextTrim(ctx, config) {
 				const usage = extractUsage(chunk);
 				if (usage !== null) {
 					turnUsage = mergeUsageTurn(turnUsage, usage);
-					metrics.recordUsage(wrappedSession, usage);
-					if (mainDispatch) noteTrimWireTokens(wrappedSession, usage);
+					metrics.recordUsage(wrappedSession, usage, carriedSeq, { main: mainDispatch, viewTokens: carriedViewTokens });
+					if (mainDispatch) noteTrimWireTokens(wrappedSession, usage, carriedSeq, carriedViewTokens);
 					// Second proj sample point ([2026-11-15]-[proj sampling gaps]):
 					// the agent/status idle boundary alone left proj=null on most rows —
 					// long-running turns never go idle mid-flight, so the view-applied
@@ -2029,5 +2120,5 @@ export function applyContextTrim(ctx, config) {
 		warn(`[context-trim] ctx.inject(llm) failed: ${error?.message ?? error}`);
 	}
 
-	return { store, metrics, captures, inFlight, windowCache, advisoryNudgeBySession, maybeFold, maybeInherit, applyViewToOptions, surfacePass };
+	return { store, metrics, captures, inFlight, windowCache, advisoryNudgeBySession, maybeFold, maybeInherit, applyViewToOptions, liveWireTokensOf, watermarkWireTokensOf: (sessionId) => { const wire = trimWireBySession.get(sessionId); return wire === undefined ? null : wirePromptTokensOf(sessionId, wire); }, surfacePass };
 }

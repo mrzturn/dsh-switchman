@@ -11,7 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -1312,4 +1312,117 @@ test("stream path chains the surface sweep: an unshipped fold ships mid-run with
 	}
 	assert.equal(await poll(() => block.surfaceReplaced !== undefined), true, "the stream sweep ships the unshipped block mid-run");
 	assert.match(decisionsOf(stateDir), /via=stream/u, "the sweep ran on the stream path");
+});
+
+test("a frozen in-flight request's late usage reads view-only once the surface ship lands", async (t) => {
+	let listener = null;
+	const fiber = { on: (event, fn) => { if (event === "llm/stream") listener = fn; }, off: () => {}, effect: () => {} };
+	const { ctx, agentsById } = mockCtx({ llmFiber: fiber });
+	const llm = { resolveModelInfo: async () => ({ context: { contextWindow: 100_000 } }) };
+	ctx.get = () => llm;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-surface-void-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	// Only the emergency tier is live: a stale sample that reads as live
+	// pressure (99% of the window) folds on its own.
+	const handle = applyContextTrim(ctx, { ...config, trimPressurePercent: 101, trimEmergencyPercent: 95, trimGrowthTokens: 1_000_000_000, trimIncrementTokens: 1_000_000_000, trimStateDir: stateDir });
+	const sid = "surf-late";
+	const session = mockSession(sid);
+	for (let i = 0; i < 36; i++) {
+		const message = { id: `m${i}`, role: i % 2 ? "assistant" : "user", source: { kind: i % 2 ? "model" : "user" }, content: [{ type: "text", text: `${i} ` + "Q".repeat(10_000) }] };
+		session.append(i % 2 ? "assistant/message" : "user/message", i % 2 ? { message } : message, { surfaceOp: "append" });
+	}
+	agentsById.set(sid, { session });
+	const raw = session.deriveMessages();
+	const request = (messages) => ({ sessionId: sid, messages, provider: "p", model: "m" });
+	// A mutable dispatch primes the capture; the fold is committed by hand.
+	handle.applyViewToOptions(request(raw.slice()));
+	const fold = handle.store.commitFold(sid, { refRange: { firstId: refOf(raw[0]), lastId: refOf(raw[17]) }, count: 18, approxTokens: 55_000, summary: "Folded history.", kind: "summary", tier: 1 }, refPositions(raw));
+	assert.equal(fold.ok, true, "the fold commits");
+	// A frozen re-send of the pre-ship history is in flight (registered
+	// synchronously, consumed later) when the ship lands under it.
+	const late = async function* () { yield { type: "finish", usage: { input_tokens: 99_000 } }; };
+	const frozen = listener(Object.freeze({ ...request(Object.freeze(raw.slice())) }), late);
+	assert.equal(session.surface.contentGeneration, 0, "nothing shipped yet");
+	await handle.surfacePass.sweep(sid, "test");
+	assert.equal(fold.block.surfaceReplaced !== undefined, true, "the ship landed under the in-flight request");
+	for await (const chunk of frozen) void chunk;
+	// The late usage described the pre-ship history: it must not read as
+	// pressure on the shipped surface.
+	assert.equal(handle.liveWireTokensOf(sid), null, "the late pre-ship usage is not live wire");
+	assert.equal(await poll(() => handle.store.ledgerOf(sid).blocks.length > 1), false, "the stream-end check does not fold again");
+	await handle.maybeFold(sid, "test");
+	assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "no second fold on the stale sample");
+	// Control: the next dispatch carries the shipped surface and re-arms the
+	// wire, so a prompt really at 99% still folds.
+	for await (const chunk of listener(request(session.deriveMessages()), late)) void chunk;
+	assert.equal(handle.liveWireTokensOf(sid), 99_000, "the next dispatch re-arms the wire");
+	await handle.maybeFold(sid, "test");
+	assert.equal(await poll(() => handle.store.ledgerOf(sid).blocks.length > 1), true, "a live emergency still folds");
+});
+test("a rejected surface replacement keeps the wire live and the block pending", async (t) => {
+	let listener = null;
+	const fiber = { on: (event, fn) => { if (event === "llm/stream") listener = fn; }, off: () => {}, effect: () => {} };
+	const { ctx, agentsById } = mockCtx({ llmFiber: fiber });
+	const llm = { resolveModelInfo: async () => ({ context: { contextWindow: 100_000 } }) };
+	ctx.get = () => llm;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-surface-reject-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	// No tier can fold: this case is only about what the wire describes.
+	const handle = applyContextTrim(ctx, { ...config, trimPressurePercent: 101, trimEmergencyPercent: 101, trimGrowthTokens: 1_000_000_000, trimIncrementTokens: 1_000_000_000, trimStateDir: stateDir });
+	const sid = "surf-reject";
+	const session = mockSession(sid);
+	for (let i = 0; i < 36; i++) {
+		const message = { id: `m${i}`, role: i % 2 ? "assistant" : "user", source: { kind: i % 2 ? "model" : "user" }, content: [{ type: "text", text: `${i} ` + "Q".repeat(10_000) }] };
+		session.append(i % 2 ? "assistant/message" : "user/message", i % 2 ? { message } : message, { surfaceOp: "append" });
+	}
+	agentsById.set(sid, { session });
+	// The host always rejects the replacement append.
+	const append = session.append.bind(session);
+	session.append = (type, data, opts) => {
+		if (opts?.surfaceOp?.op === "replace") throw new Error("surface rejected");
+		return append(type, data, opts);
+		return append(type, data, opts);
+	};
+	const raw = session.deriveMessages();
+	const request = (messages) => ({ sessionId: sid, messages, provider: "p", model: "m" });
+	handle.applyViewToOptions(request(raw.slice()));
+	const fold = handle.store.commitFold(sid, { refRange: { firstId: refOf(raw[0]), lastId: refOf(raw[17]) }, count: 18, approxTokens: 55_000, summary: "Folded history.", kind: "summary", tier: 1 }, refPositions(raw));
+	assert.equal(fold.ok, true, "the fold commits");
+	const late = async function* () { yield { type: "finish", usage: { input_tokens: 99_000 } }; };
+	const frozen = listener(Object.freeze({ ...request(Object.freeze(raw.slice())) }), late);
+	await handle.surfacePass.sweep(sid, "test");
+	assert.equal(session.surface.contentGeneration, 0, "the host rejected the ship");
+	assert.equal(fold.block.surfaceReplaced, undefined, "the block stays pending");
+	for await (const chunk of frozen) void chunk;
+	// The surface is unchanged, so the late usage still describes the request
+	// that is in flight: it must stay live wire.
+	assert.equal(handle.liveWireTokensOf(sid), 99_000, "a rejected ship does not void the wire");
+	assert.equal(handle.watermarkWireTokensOf(sid), 99_000, "the watermark bridge keeps the wire");
+	// Existing behavior: the rejecting block is tombstoned until the surface
+	// content changes; the trim layer still injects it on its own dispatches.
+	assert.match(String(fold.block.surfaceSkip?.reason ?? ""), /^append-rejected:/, "the rejecting block is tombstoned");
+});
+
+test("a ledger adopted in memory voids the wire even when its persist fails", async (t) => {
+	let listener = null;
+	const fiber = { on: (event, fn) => { if (event === "llm/stream") listener = fn; }, off: () => {}, effect: () => {} };
+	const { ctx, agentsById } = mockCtx({ llmFiber: fiber });
+	const llm = { resolveModelInfo: async () => ({ context: { contextWindow: 100_000 } }) };
+	ctx.get = () => llm;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-surface-adopt-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	const handle = applyContextTrim(ctx, { ...config, trimPressurePercent: 101, trimEmergencyPercent: 95, trimGrowthTokens: 1_000_000_000, trimIncrementTokens: 1_000_000_000, trimStateDir: stateDir });
+	const sid = "surf-adopt";
+	const session = seededSession(sid);
+	agentsById.set(sid, { session });
+	for await (const chunk of listener({ sessionId: sid, messages: session.deriveMessages(), provider: "p", model: "m" }, async function* () { yield { type: "finish", usage: { input_tokens: 40_000 } }; })) void chunk;
+	assert.equal(handle.liveWireTokensOf(sid), 40_000, "the wire is live before the adoption");
+	// Every persist fails from here on: the state directory becomes a file.
+	rmSync(stateDir, { recursive: true, force: true });
+	writeFileSync(stateDir, "");
+	const foreign = { ...handle.store.ledgerOf(`${sid}-template`), sessionId: sid, inheritedFrom: "parent-session" };
+	assert.equal(handle.store.adoptLedger(sid, foreign), false, "the adoption reports the failed write");
+	assert.equal(handle.store.ledgerOf(sid), foreign, "the in-memory ledger was replaced all the same");
+	assert.equal(handle.liveWireTokensOf(sid), null, "the replaced ledger voids the wire");
+	assert.equal(handle.watermarkWireTokensOf(sid), null, "the watermark bridge reads view-only too");
 });

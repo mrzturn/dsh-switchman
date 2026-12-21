@@ -36,7 +36,14 @@
 const OUTPUT_TOKENS_PER_TURN = 600; // blended per-turn model output estimate
 const SUMMARY_OUTPUT_TOKENS = 1500; // handover document/summary output cost
 const COMPRESS_RATIO = 0.5; // post-handoff waterline ≈ current × ratio
-const MIN_GROWTH_SAMPLES = 2; // fewer samples → growth signal unavailable
+const MIN_GROWTH_SAMPLES = 2; // fewer samples → cadence and cost signals unavailable
+// The growth RATE needs one interval more than a signal (2026-12-21): two
+// samples span a single step, so any one-off step — a large file read, a
+// fold, a meter domain switch — WAS the growth rate, and turnsToThreshold
+// turned that single step into a tier. Three samples (two intervals) make it
+// an average. One extra step of lead-in is negligible next to the layer's
+// documented under-triggering. Cadence and cost keep MIN_GROWTH_SAMPLES.
+const MIN_GROWTH_RATE_SAMPLES = 3;
 export const CACHE_TTL_MS = 300_000; // provider cache window (~5 min); fixed fallback when no P90 basis
 // P2 ③ cache-window adaptive (guide §5): the vendor safety envelope the
 // adaptive window is clamped to. The guide names no numbers, so the bounds
@@ -72,7 +79,8 @@ export function maxTier(a, b) {
  *  Negative net growth (folds outpacing new material) floors at 0 for
  *  extrapolation — a shrinking session never projects earlier tiers.
  *  Returns { growthRate: number|null, samplesUsed: n }; growthRate is null
- *  with fewer than MIN_GROWTH_SAMPLES usable samples. */
+ *  with fewer than MIN_GROWTH_RATE_SAMPLES usable samples — one interval is
+ *  not a rate. */
 export function estimateGrowthRate(samples, lookback = 6) {
 	try {
 		if (!Array.isArray(samples)) return { growthRate: null, samplesUsed: 0 };
@@ -80,7 +88,7 @@ export function estimateGrowthRate(samples, lookback = 6) {
 			.filter((s) => s && Number.isFinite(s.t) && Number.isFinite(s.tokens))
 			.sort((a, b) => a.t - b.t)
 			.slice(-(Math.max(1, Math.floor(lookback)) + 1));
-		if (points.length < MIN_GROWTH_SAMPLES) return { growthRate: null, samplesUsed: points.length };
+		if (points.length < MIN_GROWTH_RATE_SAMPLES) return { growthRate: null, samplesUsed: points.length };
 		const first = points[0];
 		const last = points[points.length - 1];
 		const span = points.length - 1;

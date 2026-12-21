@@ -49,7 +49,15 @@ test("estimateGrowthRate: linear series, negative floor, unsorted input, too few
 	// Unordered input is sorted by t first.
 	const unsorted = estimateGrowthRate([{ t: 3, tokens: 30_000 }, { t: 1, tokens: 10_000 }, { t: 2, tokens: 20_000 }]);
 	assert.equal(unsorted.growthRate, 10_000);
-	// Below MIN_GROWTH_SAMPLES → null.
+	// One interval is not a rate (2026-12-21): two samples stay silent, so a
+	// single step (a large read, a fold, a meter domain switch — the cold-start
+	// shape: tiny heuristic reading, then the full opening mass) can never BE
+	// the growth rate; the same series with a third point yields the average.
+	const twoPoints = estimateGrowthRate(series([1_200, 50_000]), 6);
+	assert.equal(twoPoints.growthRate, null);
+	assert.equal(twoPoints.samplesUsed, 2);
+	assert.equal(estimateGrowthRate(series([50_000, 52_000, 54_000])).growthRate, 2_000);
+	// Below MIN_GROWTH_RATE_SAMPLES → null.
 	assert.equal(estimateGrowthRate([{ t: 1, tokens: 1 }]).growthRate, null);
 	assert.equal(estimateGrowthRate(null).growthRate, null);
 	// Lookback window keeps only the last lookback+1 points.

@@ -54,6 +54,29 @@ export function promptTokensOf(record) {
 	return total > 0 ? Math.round(total) : null;
 }
 
+/** A known dispatch sequence cannot be displaced by an unknown or older one. */
+export function acceptsSample(existingSeq, incomingSeq) {
+	return !Number.isFinite(existingSeq) || (Number.isFinite(incomingSeq) && incomingSeq >= existingSeq);
+}
+
+/** Extract a complete, nonzero prompt sample without mixing requests. */
+export function promptSampleOf(usage) {
+	if (!Number.isFinite(usage?.inputTokens)) return null;
+	const inputTokens = usage.inputTokens;
+	const cachedTokens = Number.isFinite(usage.cachedTokens) ? usage.cachedTokens : null;
+	const cacheWriteTokens = Number.isFinite(usage.cacheWriteTokens) ? usage.cacheWriteTokens : null;
+	const total = inputTokens + (cachedTokens ?? 0) + (cacheWriteTokens ?? 0);
+	return total > 0 ? { inputTokens, cachedTokens, cacheWriteTokens, total } : null;
+}
+
+/** Project a main sample onto the current actual outbound view. */
+export function livePromptTokensOf(record, viewNow = null) {
+	const sample = record?.mainSample;
+	if (!sample || !Number.isFinite(sample.inputTokens) || !Number.isFinite(sample.viewTokens) || !Number.isFinite(viewNow)) return null;
+	const total = sample.inputTokens + (Number.isFinite(sample.cachedTokens) ? sample.cachedTokens : 0) + (Number.isFinite(sample.cacheWriteTokens) ? sample.cacheWriteTokens : 0);
+	const projected = Math.max(0, total - sample.viewTokens) + viewNow;
+	return projected > 0 ? Math.round(projected) : null;
+}
 /** Per-session metrics store. */
 export function createMetrics() {
 	const sessions = new Map(); // sessionId -> record
@@ -69,6 +92,7 @@ export function createMetrics() {
 				viewTokens: null, // view estimate noted by the listener pre-request
 				lastModel: null, // { provider, model, effort } of the last stream
 				totalStreams: 0,
+				mainSample: null, // Decision-grade prompt sample from the latest accepted main dispatch
 			};
 		}
 		sessions.delete(sessionId); // drop first so re-insert refreshes recency order
@@ -90,13 +114,30 @@ export function createMetrics() {
 			record.totalStreams += 1;
 			return record;
 		},
-		/** Merge a usage sample (from extractUsage) into the record. */
-		recordUsage(sessionId, usage) {
+		/** Merge usage; seq identifies the accepted main dispatch. */
+		recordUsage(sessionId, usage, seq = null, { main = true, viewTokens = null } = {}) {
 			if (usage === null) return null;
 			const record = recordOf(sessionId);
-			if (usage.inputTokens !== null) record.lastInputTokens = usage.inputTokens;
-			if (usage.cachedTokens !== null) record.cachedTokens = usage.cachedTokens;
-			if (usage.cacheWriteTokens !== null) record.cacheWriteTokens = usage.cacheWriteTokens;
+			// A chunk without an input figure never touches the prompt buckets: the
+			// host reports the prompt side in one piece, so a cache-only chunk belongs
+			// to a stream this record cannot attribute, and merging it would bill one
+			// request's cache mass to another.
+			const prompt = promptSampleOf(usage);
+			if (prompt !== null) {
+				// Prompt-side figures describe ONE request, so they move as a unit: a
+				// sample without a cache bucket means that request read no cache (the
+				// host omits empty buckets). Carrying the previous request's buckets
+				// forward bills a post-fold cache miss the pre-fold cache mass and
+				// inflates the wire reading far past any prompt ever sent.
+				record.lastInputTokens = prompt.inputTokens;
+				record.cachedTokens = prompt.cachedTokens;
+				record.cacheWriteTokens = prompt.cacheWriteTokens;
+				if (main) {
+					const current = record.mainSample;
+					// A later-arriving response must not erase a newer dispatch's sample.
+					if (acceptsSample(current?.seq, seq)) record.mainSample = { inputTokens: prompt.inputTokens, cachedTokens: prompt.cachedTokens, cacheWriteTokens: prompt.cacheWriteTokens, seq: Number.isFinite(seq) ? seq : null, viewTokens: Number.isFinite(viewTokens) ? viewTokens : null };
+				}
+			}
 			if (usage.outputTokens !== null) record.outputTokens = usage.outputTokens;
 			return record;
 		},

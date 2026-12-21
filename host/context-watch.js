@@ -55,7 +55,7 @@ import { clearHandover, handoverOf, recordHandover } from "./handover-state.js";
 import { enumerateLiveSubagents, sessionRecordPath, sessionRecordsDir } from "./subagents.js";
 import { handoverFillInstruction, taskStateLines } from "./handoff-doc.js";
 import { costProfileSection } from "./cost-profile.js";
-import { recentTrimModelOf, recentTrimPromptTokensOf } from "./context-trim/index.js";
+import { hasTrimWireTokensOf, recentTrimModelOf, recentTrimPromptTokensOf } from "./context-trim/index.js";
 import { DEFAULT_AMORTIZATION, estimateCacheWindow, evaluateDynamicWatermark, maxTier } from "./watermark-estimate.js";
 /** Tools whose result text is accounted against the per-turn read budget. */
 const ACCOUNT_TOOLS = new Set(["read", "glob", "grep", "bash"]);
@@ -264,29 +264,68 @@ function combineTier(fixedLevel, verdict) {
 	return { level, reason: advanced ? verdict.reason ?? null : null };
 }
 
+/** Sticky domain gate for the growth series (see measureReading): true once
+ *  the session has produced a provider-anchored reading in this process. A
+ *  state without the set fails open to "warm" (the pre-fix behavior). */
+function sessionWarm(state, sessionId) {
+	const warm = state?.warmSessions;
+	return !(warm instanceof Set) || warm.has(sessionId);
+}
+
 /** Effective root-session tier for one fresh measurement: records a rolling
  *  sample first (only while the dynamic layer is active and unpaused), then
  *  takes max(fixed ladder, dynamic verdict). Every path fails open to the
  *  fixed tier. `sample=false` for read-only callers (tool gates, auto
- *  handover) — the runtime-context render is the canonical sampling point. */
-function rootTierOf(state, config, sessionId, used, th, sample = true) {
+ *  handover) — the runtime-context render is the canonical sampling point.
+ *  `warm=false` marks a cold reading (measureReading): it is never sampled;
+ *  the session's series starts at its first warm reading and, warmth being
+ *  sticky, a later under-reported usage sample cannot split it. */
+function rootTierOf(state, config, sessionId, used, th, sample = true, warm = true) {
 	const fixed = levelOf(used, th);
 	try {
 		if (used === null || readBool(config.wmDynamicEnabled, false) !== true || state.paused.has(sessionId)) return { level: fixed, reason: null };
 		if (sample) {
-			const capacity = readNumber(config.wmDynamicLookback, 6) + SAMPLE_CAPACITY_MARGIN;
-			state.samples.set(sessionId, recordSample(state.samples.get(sessionId), used, Date.now(), capacity));
+			if (warm === true && state.warmSessions instanceof Set) state.warmSessions.add(sessionId);
+			if (sessionWarm(state, sessionId)) {
+				const capacity = readNumber(config.wmDynamicLookback, 6) + SAMPLE_CAPACITY_MARGIN;
+				state.samples.set(sessionId, recordSample(state.samples.get(sessionId), used, Date.now(), capacity));
+			}
 		}
 		return combineTier(fixed, dynamicVerdictOf({ samples: state.samples.get(sessionId), used, th, dynamic: readDynamicConfig(config) }));
 	} catch {
 		return { level: fixed, reason: null };
 	}
 }
-/** Measure one agent's session now; null when the meter is missing/failing. */
-export function measureNow(ctx, agent) {
+/** One root measurement together with its domain. `used` is the token count
+ *  measureNow returns. `warm` tells whether that number is provider-anchored:
+ *  the trim wire registry holds a usage sample of an accepted MAIN dispatch
+ *  of this session, OR the host meter's baseline IS a provider usage sample.
+ *
+ *  Why the domain matters (2026-12-21, cold-start false hard/force): before
+ *  a session's first response the host meter has neither a request header
+ *  nor a usage anchor, so it prices the message surface heuristically — no
+ *  system prompt, no tool schemas — and reports a few thousand tokens for a
+ *  prompt that is really tens of thousands. The very next reading carries the
+ *  whole opening mass (the first response's usage, or the trim wire bridge).
+ *  One growth series spanning both domains turned that one-time jump into
+ *  "growth per turn": with two samples the jump was the rate,
+ *  turnsToThreshold fell inside the expected-turn horizon on the second step,
+ *  and every fresh session with a sizeable system prompt opened at hard or
+ *  force. Cold readings therefore never enter the growth series and never
+ *  set the soft baseline (rootTierOf / renderWatermarkContext); they still
+ *  feed the fixed ladder, which is inert at a few thousand tokens.
+ *
+ *  Fail-open: a meter that exposes no `baseline` (host API drift, or the
+ *  bare test doubles) reads as warm — the pre-fix behavior — because an
+ *  unknown domain must not silence the dynamic layer for a whole session. A
+ *  meter anchored below its own heuristic price reports kind "estimated" and
+ *  relies on the wire registry; without one it stays cold, which costs only
+ *  the dynamic layer (the fixed ladder and the absolute soft line hold). */
+function measureReading(ctx, agent) {
 	try {
 		const measurement = agent?.session ? ctx.tokenMeter?.measure?.(agent.session) : undefined;
 		const used = Number.isFinite(measurement?.totalTokens) ? measurement.totalTokens : null;
+		const meterWarm = measurement?.baseline === undefined ? true : measurement.baseline?.kind === "usage";
 		// Meter duality (design §8): prefer the trim layer's wire-domain meter —
 		// max(fresh outbound view, last sampled MAIN-dispatch prompt), the same
 		// number the trim pressure tiers evaluate — when present. Each pure
@@ -303,11 +342,23 @@ export function measureNow(ctx, agent) {
 		try {
 			const sessionId = agent?.session?.id ?? (typeof agent?.id === "string" ? agent.id : null);
 			const promptTokens = sessionId === null ? null : recentTrimPromptTokensOf(sessionId);
-			if (promptTokens !== null) return promptTokens;
+			if (promptTokens !== null) return { used: promptTokens, warm: meterWarm || hasTrimWireTokensOf(sessionId) };
 		} catch {
 			// fall through to the stored measure
 		}
-		return used;
+		return { used, warm: meterWarm };
+	} catch {
+		return { used: null, warm: true };
+	}
+}
+
+/** Measure one agent's session now: the token count of measureReading, null
+ *  when the meter is missing/failing. Level-only callers (tool gates, auto
+ *  handover, constraints) use this; the sampling render path needs the
+ *  domain as well and calls measureReading. */
+export function measureNow(ctx, agent) {
+	try {
+		return measureReading(ctx, agent).used;
 	} catch {
 		return null;
 	}
@@ -477,7 +528,7 @@ function renderWatermarkContext(ctx, config, state, agent) {
 		const sessionId = sessionIdOf(agent);
 		if (sessionId === null || agent.session === undefined) return "";
 		const th = readThresholds(config);
-		const used = measureNow(ctx, agent);
+		const { used, warm } = measureReading(ctx, agent);
 		if (used === null) return "";
 		if (!isRoot(ctx, agent)) {
 			// Subagent tiers: root baseline, optional static force override, then
@@ -497,19 +548,23 @@ function renderWatermarkContext(ctx, config, state, agent) {
 			return renderSubWatermark(levelOf(used, subTh));
 		}
 		// Soft-tier start-of-session baseline (see SOFT_HEADROOM_TOKENS): the
-		// first non-null root measurement of a session is its wire-domain
-		// starting mass. Recorded once per process and never lowered by a
+		// first PROVIDER-ANCHORED (warm) root reading of a session is its
+		// wire-domain starting mass. A cold pre-first-response reading
+		// (measureReading) under-counts by the whole opening mass; taken as the
+		// baseline it left the line at "tiny + headroom", i.e. the absolute
+		// soft line, so the headroom never reached the heavy sessions it was
+		// added for. Recorded once per process and never lowered by a
 		// fold/handover — a session that already showed the soft line keeps
 		// showing it (no flapping across folds), and a fresh session is still
 		// silent at its start.
-		const priorBaseline = state.softBaseline.get(sessionId);
-		if (priorBaseline === undefined) state.softBaseline.set(sessionId, used);
-		const softTh = { ...th, soft: softThresholdFor(th, priorBaseline ?? used) };
+		const priorBaseline = state.softBaseline.get(sessionId) ?? (warm === true ? used : undefined);
+		if (priorBaseline !== undefined && !state.softBaseline.has(sessionId)) state.softBaseline.set(sessionId, priorBaseline);
+		const softTh = { ...th, soft: softThresholdFor(th, priorBaseline) };
 		// rootTierOf feeds the dynamic layer (samples + verdict) as well as
 		// the fixed ladder; pass the raised soft line so the fixed tier alone
 		// decides soft, while hard/force — the only tiers the gates act on —
 		// keep their absolute thresholds.
-		const { level, reason } = rootTierOf(state, config, sessionId, used, softTh);
+		const { level, reason } = rootTierOf(state, config, sessionId, used, softTh, true, warm);
 		// P2 ③ observability: log the adaptive cache window when it changes.
 		// Host logger only — never model-injected (MODEL-VISIBILITY policy).
 		noteCacheWindow(ctx, config, state, sessionId);
@@ -589,6 +644,7 @@ function applyContextWatch(ctx, config) {
 		lastHandover: new Map(),
 		readUsed: new Map(),
 		samples: new Map(), // sessionId -> rolling [{ t, tokens }] growth samples (dynamic watermark)
+		warmSessions: new Set(), // sessionId -> has produced a provider-anchored reading (growth-series domain gate, measureReading)
 		softBaseline: new Map(), // sessionId -> first root wire measurement (soft-tier start baseline, SOFT_HEADROOM_TOKENS)
 		cacheWindow: new Map(), // sessionId -> last logged adaptive cache window (P2 ③ observability)
 		subWindow: new Map(), // "provider/model" -> { value: number|null, at } — resolved subagent model windows (see subagentWindowTokens)
@@ -1182,6 +1238,7 @@ function applyContextWatch(ctx, config) {
 			const id = typeof session?.id === "string" ? session.id : null;
 			if (id === null) return;
 			state.samples.delete(id);
+			state.warmSessions.delete(id);
 			state.readUsed.delete(id);
 			state.cacheWindow.delete(id); // P2 ③ adaptive-window log cache
 			state.lastHandover.delete(id);
@@ -1300,6 +1357,7 @@ export {
 	dynamicVerdictOf,
 	combineTier,
 	rootTierOf,
+	measureReading,
 	// Constraint-recognition layer (host/constraints.js): pure determinism
 	// helpers reused for the context_pressure hit — no behavior change here.
 	sessionIdOf,

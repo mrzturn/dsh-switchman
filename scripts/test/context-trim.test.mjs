@@ -12,8 +12,8 @@ import { refOf, buildView, injectView, ledgerIsStale, segmentBounds, rangeIsSegm
 import { createStore, emptyLedger, normalizeBlock } from "../../host/context-trim/state.js";
 import { computeFoldableRange, evaluateTrigger, FOLD_MIN_INTERVAL_MS, EMERGENCY_COOLDOWN_MS } from "../../host/context-trim/trigger.js";
 import { mechanicalSummary, renderMaterial, summarizeWithModel, SUMMARY_SYSTEM_PROMPT, MAX_MATERIAL_CHARS, TRUNCATED_SUMMARY_MARK } from "../../host/context-trim/summarizer.js";
-import { createMetrics, extractUsage, promptTokensOf, wrapStreamForMetrics } from "../../host/context-trim/metrics.js";
-import { applyContextTrim, effectiveWindowTokens, TRIM_PROTOCOL_TEXT, ADVISORY_NUDGE_PERCENT, ADVISORY_NUDGE_CRITICAL_PERCENT, ADVISORY_NUDGE_REPEAT_MS, advisoryNudgeText , trimPressureSnapshotOf } from "../../host/context-trim/index.js";
+import { acceptsSample, createMetrics, extractUsage, livePromptTokensOf, promptTokensOf, wrapStreamForMetrics } from "../../host/context-trim/metrics.js";
+import { applyContextTrim, effectiveWindowTokens, TRIM_PROTOCOL_TEXT, ADVISORY_NUDGE_PERCENT, ADVISORY_NUDGE_CRITICAL_PERCENT, ADVISORY_NUDGE_REPEAT_MS, advisoryNudgeText , trimPressureSnapshotOf, recentTrimPromptTokensOf, recentTrimViewTokensOf } from "../../host/context-trim/index.js";
 
 /** Build a deterministic message list (no ids — refs must hash stably). */
 function makeMessages(n, seed = 0) {
@@ -573,6 +573,68 @@ describe("metrics: stream wrapping and usage extraction", () => {
 		assert.equal(promptTokensOf(metrics.of("s2")), 5_000);
 		metrics.recordUsage("s3", { inputTokens: 1_200, outputTokens: 1 });
 		assert.equal(promptTokensOf(metrics.of("s3")), 1_200);
+	});
+
+	test("metrics: prompt-side buckets move as a unit, so a post-fold cache miss never inherits the pre-fold cache mass", () => {
+		const metrics = createMetrics();
+		// Production shape: every sample goes through extractUsage, which renders an
+		// omitted provider bucket as null (the host omits empty buckets).
+		const sample = (usage) => extractUsage({ type: "finish", usage });
+		// Pre-fold request: 1_605 uncached on top of an 89_216 cache read.
+		metrics.recordUsage("s1", sample({ input_tokens: 1_605, cache_read_input_tokens: 89_216, cache_creation_input_tokens: 300, output_tokens: 20 }), 0);
+		assert.equal(promptTokensOf(metrics.of("s1")), 91_121);
+		// Post-fold request reports no cache bucket at all.
+		metrics.recordUsage("s1", sample({ input_tokens: 45_238, output_tokens: 30 }), 1_000);
+		assert.equal(promptTokensOf(metrics.of("s1")), 45_238, "must be the real prompt, not 45_238 + 89_216");
+		assert.equal(metrics.of("s1").cacheWriteTokens, null, "cache-write bucket resets with its request");
+		// A cache-only chunk (no input figure) belongs to a stream the record cannot
+		// attribute: it never touches the prompt buckets.
+		metrics.recordUsage("s1", sample({ cache_read_input_tokens: 7_000 }), 1_000);
+		assert.equal(promptTokensOf(metrics.of("s1")), 45_238, "a cache-only chunk must not merge into another request's sample");
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 1_000), null);
+	});
+
+	test("metrics: samples always project onto the actual current view", () => {
+		const metrics = createMetrics();
+		metrics.recordUsage("s1", { inputTokens: 1_605, cachedTokens: 89_216 }, 0, { viewTokens: 44_000 });
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 44_000), 90_821);
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 20_000), 66_821);
+		assert.equal(livePromptTokensOf(metrics.of("s1")), null);
+		assert.equal(promptTokensOf(metrics.of("s1")), 90_821);
+		metrics.recordUsage("s2", { inputTokens: 500 }, 0);
+		assert.equal(livePromptTokensOf(metrics.of("s2"), 100), null);
+		metrics.recordUsage("s3", { inputTokens: 100 }, 0, { viewTokens: 500 });
+		assert.equal(livePromptTokensOf(metrics.of("s3"), 50), 50);
+		assert.equal(livePromptTokensOf(metrics.of("s3"), 0), null);
+		assert.equal(livePromptTokensOf(metrics.of("s1"), null), null);
+		assert.equal(livePromptTokensOf(metrics.of("ghost"), 100), null);
+	});
+
+	test("metrics: sample acceptance is monotonic for known sequences", () => {
+		for (const [existing, incoming, accepted] of [[null, null, true], [null, 0, true], [0, null, false], [2, 1, false], [2, 2, true], [2, 3, true]]) {
+			assert.equal(acceptsSample(existing, incoming), accepted);
+		}
+	});
+
+	test("metrics: only main dispatches feed the comparable wire, and older sequences never erase newer ones", () => {
+		const metrics = createMetrics();
+		const usage = (inputTokens, cachedTokens) => extractUsage({ usage: { input_tokens: inputTokens, cache_read_input_tokens: cachedTokens } });
+		metrics.recordUsage("s1", { inputTokens: 45_238 }, 1_000, { viewTokens: 100 });
+		// A pre-fold response landing AFTER the post-fold one (late stream).
+		metrics.recordUsage("s1", { inputTokens: 1_605, cachedTokens: 89_216 }, 0);
+		metrics.recordUsage("s1", { inputTokens: 77_777 }, null);
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 100), 45_238, "an older or unknown sequence must not erase the comparable reading");
+		assert.equal(promptTokensOf(metrics.of("s1")), 77_777, "the display tally still shows the last paid prompt");
+		// A cache-only chunk from another in-flight stream.
+		metrics.recordUsage("s1", usage(undefined, 89_216), 1_000);
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 100), 45_238, "must not become 45_238 + 89_216");
+		// Side dispatches (title generation, summaries) never speak for the main history.
+		metrics.recordUsage("s1", usage(2_000, undefined), 1_000, { main: false });
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 100), 45_238);
+		assert.equal(promptTokensOf(metrics.of("s1")), 2_000, "...but still update the last-paid tally");
+		// A newer sequence replaces the sample.
+		metrics.recordUsage("s1", usage(30_000, undefined), 1_500, { viewTokens: 100 });
+		assert.equal(livePromptTokensOf(metrics.of("s1"), 100), 30_000);
 	});
 
 	test("wrapped stream yields every chunk; sampler errors are swallowed", () => {
@@ -1790,11 +1852,10 @@ describe("assembly: advisory nudge (advisory-mode pressure speak)", () => {
 			await dispatch(listener, sid, 85_000);
 			await dispatch(listener, sid, 85_000); // relief folds here
 			await pollUntil(() => handle.store.ledgerOf(sid).blocks.length === 1);
-			await dispatch(listener, sid, 86_000); // still critical, but cooling
-			await new Promise((resolve) => setImmediate(() => setImmediate(resolve))); // cooldown logs the throttled skip row
+			await dispatch(listener, sid, 86_000); // the stale wire is rebased onto the post-fold outbound view
+			await dispatch(listener, sid, 86_000); // critical again on the post-fold wire, still cooling
+			await new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
 			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "no second fold inside the cooldown");
-			assert.equal(reliefRows(cfg).filter((line) => line.includes("outcome=folded:")).length, 1);
-			assert.equal(reliefRows(cfg).filter((line) => line.includes("skip why=cooldown")).length, 1, "the cooldown is audible");
 		} finally {
 			rmSync(cfg.trimStateDir, { recursive: true, force: true });
 		}
@@ -1874,6 +1935,326 @@ describe("assembly: advisory nudge (advisory-mode pressure speak)", () => {
 			rmSync(cfg.trimStateDir, { recursive: true, force: true });
 		}
 	});
+	test("critical relief: a late pre-fold response does not erase the post-fold reading", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimAdvisoryPercent: 50, trimAdvisoryCriticalPercent: 80, trimCriticalRelief: true };
+		const handle = applyContextTrim(ctx, cfg);
+		const listener = hooks["llm/stream"];
+		handle.windowCache.set("p/m", { windowTokens: 100_000, at: Date.now() });
+		const sid = "sess-relief-late";
+		let releaseOld;
+		const oldGate = new Promise((resolve) => { releaseOld = resolve; });
+		try {
+			await dispatch(listener, sid, 85_000);
+			const oldRequest = { sessionId: sid, messages: dispatchMessages(), provider: "p", model: "m" };
+			const oldStream = listener(oldRequest, async function* () { await oldGate; yield { type: "finish", usage: { input_tokens: 50_000 } }; });
+			const oldDone = (async () => { for await (const chunk of oldStream) void chunk; })();
+			assert.equal(await pollUntil(() => handle.store.ledgerOf(sid).blocks.length === 1), true);
+			await dispatch(listener, sid, 86_000);
+			releaseOld();
+			await oldDone;
+			assert.equal(handle.liveWireTokensOf(sid), 86_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 86_000);
+			assert.equal(recentTrimPromptTokensOf(sid), 86_000);
+			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1);
+		} finally {
+			releaseOld();
+			rmSync(cfg.trimStateDir, { recursive: true, force: true });
+		}
+	});
+
+	test("ladder fold rebases the carried view only after a new dispatch", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimProtectedTail: 2 };
+		const handle = applyContextTrim(ctx, cfg);
+		const listener = hooks["llm/stream"];
+		const sid = "sess-ladder-rebase";
+		const raw = dispatchMessages();
+		try {
+			const first = handle.store.commitFold(sid, blockFor(raw, 1, 8, "A long first tier summary " + "x".repeat(800)), refPositions(raw));
+			assert.equal(first.ok, true);
+			await dispatch(listener, sid, 90_821);
+			const carriedView = handle.metrics.of(sid).mainSample.viewTokens;
+			const second = handle.store.commitFold(sid, { tier: 2, consumes: [first.block.id], summary: "Short ladder summary." }, refPositions(raw));
+			assert.equal(second.ok, true);
+			// The commit changed what the next request carries while the entry
+			// still describes pre-commit content: the wire is void (view-only)
+			// until a new dispatch rebuilds the carried view.
+			assert.equal(handle.liveWireTokensOf(sid), null);
+			assert.equal(handle.watermarkWireTokensOf(sid), null);
+			assert.equal(recentTrimPromptTokensOf(sid), recentTrimViewTokensOf(sid));
+			const rebuild = listener({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" }, async function* () {});
+			const viewNow = recentTrimViewTokensOf(sid);
+			const expected = Math.max(0, 90_821 - carriedView) + viewNow;
+			assert.equal(handle.liveWireTokensOf(sid), expected);
+			assert.equal(handle.watermarkWireTokensOf(sid), expected);
+			assert.equal(recentTrimPromptTokensOf(sid), Math.max(viewNow, expected));
+			for await (const chunk of rebuild) void chunk;
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("a late pre-commit usage sample reads view-only until the next dispatch", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimMode: "auto", trimProtectedTail: 2 };
+		const handle = applyContextTrim(ctx, cfg);
+		const listener = hooks["llm/stream"];
+		const sid = "sess-commit-voids-wire";
+		handle.windowCache.set("p/m", { windowTokens: 100_000, at: Date.now() });
+		const raw = dispatchMessages();
+		let releaseOld = () => {};
+		try {
+			const rawRequest = () => Object.freeze({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" });
+			const probe = handle.applyViewToOptions(rawRequest());
+			assert.ok(probe.carriedViewTokens > 0);
+			const gate = new Promise((resolve) => { releaseOld = resolve; });
+			const oldStream = listener(rawRequest(), async function* () { await gate; yield { type: "finish", usage: { input_tokens: 99_000 } }; });
+			const oldDone = (async () => { for await (const chunk of oldStream) void chunk; })();
+			// The fold commits while the pre-commit request is still in flight:
+			// its late usage describes the raw history, not the folded one.
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 8), refPositions(raw)).ok, true);
+			releaseOld();
+			await oldDone;
+			assert.equal(handle.metrics.of(sid).mainSample.inputTokens, 99_000);
+			assert.equal(handle.liveWireTokensOf(sid), null);
+			assert.equal(handle.watermarkWireTokensOf(sid), null);
+			assert.equal(recentTrimPromptTokensOf(sid), recentTrimViewTokensOf(sid));
+			// Both real triggers read the same voided figure: that stale
+			// pre-commit total must not reach the emergency tier. The stream
+			// end runs the throttled fallback check; the idle hook runs the
+			// idle-boundary check.
+			const row = (via) => (readFileSync(join(cfg.trimStateDir, "decisions.log"), "utf8").match(new RegExp(`session=${sid} via=${via} action=[^\\n]*`)) || [])[0];
+			assert.equal(await pollUntil(() => row("stream")), true, "the stream-end check must evaluate");
+			assert.match(await row("stream"), /action=none/u, "the stream-end check must not fold on the stale total");
+			hooks["agent/status"]({ status: "idle", agent: { session: { id: sid } } });
+			assert.equal(await pollUntil(() => row("idle")), true, "the idle trigger must evaluate");
+			assert.match(await row("idle"), /action=none/u);
+			assert.doesNotMatch(await row("idle"), / wire=/u, "the voided wire is absent from the decision");
+			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "a voided wire must not fire an emergency fold");
+			// The next dispatch carries the folded view: the old sample projects
+			// onto it by the same-basis net difference until its own usage lands.
+			const rebuild = handle.applyViewToOptions(rawRequest());
+			assert.ok(rebuild.carriedViewTokens < probe.carriedViewTokens);
+			const expected = Math.max(0, 99_000 - probe.carriedViewTokens) + rebuild.carriedViewTokens;
+			assert.equal(handle.liveWireTokensOf(sid), expected);
+			assert.equal(handle.watermarkWireTokensOf(sid), expected);
+			await dispatch(listener, sid, 40_000);
+			assert.equal(handle.liveWireTokensOf(sid), 40_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 40_000);
+			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1);
+			// Control: with a LIVE wire of the same size the trigger is armed —
+			// the same idle hook folds at the emergency tier.
+			await dispatch(listener, sid, 99_000);
+			assert.equal(handle.liveWireTokensOf(sid), 99_000);
+			hooks["agent/status"]({ status: "idle", agent: { session: { id: sid } } });
+			assert.equal(await pollUntil(() => handle.store.ledgerOf(sid).blocks.length > 1, 1500), true, "a live wire at the emergency line folds");
+		} finally {
+			releaseOld();
+			rmSync(cfg.trimStateDir, { recursive: true, force: true });
+		}
+	});
+
+	test("the trigger stays pressure-blind while the wire is void, even on a raw view past the emergency line", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		// Raw tiers off: only the emergency tier can fold, so the pass below
+		// isolates the pressure figure.
+		const cfg = { ...nudgeConfig(), trimMode: "auto", trimProtectedTail: 2, trimGrowthTokens: 1_000_000_000, trimIncrementTokens: 1_000_000_000, trimPressurePercent: 101 };
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-void-pressure-blind";
+		handle.windowCache.set("p/m", { windowTokens: 100_000, at: Date.now() });
+		const raw = [{ role: "system", content: [{ type: "text", text: HEAD_TEXT }] }, ...makeMessages(130)];
+		// Distinct text per message: refs are content-derived, and the frontier
+		// of the committed block must resolve to exactly one position.
+		for (const [index, message] of raw.slice(1).entries()) message.content[0].text = "H".repeat(4_000) + ` #${index}`;
+		const request = () => ({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" });
+		const idleRow = () => (readFileSync(join(cfg.trimStateDir, "decisions.log"), "utf8").match(new RegExp(`session=${sid} via=idle action=[^\\n]*`)) || [])[0];
+		try {
+			const first = handle.applyViewToOptions(request());
+			assert.ok(first.viewTokens > 95_000, `the raw view alone is past the emergency line: ${first.viewTokens}`);
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 8), refPositions(raw)).ok, true);
+			// The commit was not an engine fold, so it armed no emergency
+			// cadence: only the wire void keeps the stale raw view from folding.
+			hooks["agent/status"]({ status: "idle", agent: { session: { id: sid } } });
+			assert.equal(await pollUntil(idleRow), true, "the idle trigger must evaluate");
+			assert.match(await idleRow(), /action=none/u, "a voided wire blinds the pressure tiers");
+			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "no fold on the pre-commit capture");
+			// Control: the next dispatch carries the folded view, which is still
+			// past the line — the re-armed trigger folds.
+			const second = handle.applyViewToOptions(request());
+			assert.ok(second.viewTokens > 95_000, `the folded view is still past the emergency line: ${second.viewTokens}`);
+			hooks["agent/status"]({ status: "idle", agent: { session: { id: sid } } });
+			assert.equal(await pollUntil(() => handle.store.ledgerOf(sid).blocks.length > 1, 1500), true, `a live view at the emergency line folds; decisions:\n${readFileSync(join(cfg.trimStateDir, "decisions.log"), "utf8")}`);
+		} finally {
+			rmSync(cfg.trimStateDir, { recursive: true, force: true });
+		}
+	});
+
+	test("the same ledger projects between views carrying different blocks", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimProtectedTail: 6 };
+		const handle = applyContextTrim(ctx, cfg);
+		const listener = hooks["llm/stream"];
+		const sid = "sess-same-ledger-views";
+		const raw = [{ role: "system", content: [{ type: "text", text: HEAD_TEXT }] }, ...makeMessages(24)];
+		try {
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 7), refPositions(raw)).ok, true);
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 9, 15), refPositions(raw)).ok, true);
+			const ledger = handle.store.ledgerOf(sid);
+			const short = raw.slice(0, 19);
+			assert.equal(buildView(short, ledger, { protectedTail: 6 }).applied, 1);
+			assert.equal(buildView(raw, ledger, { protectedTail: 6 }).applied, 2);
+			const first = listener({ sessionId: sid, messages: short.slice(), provider: "p", model: "m" }, async function* () { yield { usage: { input_tokens: 120_000 } }; });
+			for await (const chunk of first) void chunk;
+			const carried = handle.metrics.of(sid).mainSample.viewTokens;
+			const pending = listener({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" }, async function* () {});
+			const current = recentTrimViewTokensOf(sid);
+			const expected = Math.max(0, 120_000 - carried) + current;
+			assert.notEqual(expected, 120_000);
+			assert.equal(handle.liveWireTokensOf(sid), expected);
+			assert.equal(handle.watermarkWireTokensOf(sid), expected);
+			for await (const chunk of pending) void chunk;
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("frozen raw resends retain fresh samples and pressure uses the actual outbound view", async () => {
+		const { ctx, hooks, sessions } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimMode: "auto", trimProtectedTail: 2, trimIncrementTokens: 100_000 };
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-frozen-carried";
+		const raw = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: [{ type: "text", text: `message ${i} ` + "x".repeat(10_000) }] }));
+		sessions.set(sid, makeFakeSession(sid));
+		try {
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 14), refPositions(raw), Date.now() - FOLD_MIN_INTERVAL_MS - 1_000).ok, true);
+			const rawTokens = estimateTokensOf(raw);
+			const hypothetical = estimateTokensOf(buildView(raw, handle.store.ledgerOf(sid), { protectedTail: 2 }).messages);
+			assert.ok(hypothetical < rawTokens * 0.75);
+			handle.windowCache.set("p/m", { windowTokens: Math.round(rawTokens / 0.85), at: Date.now() });
+			const probe = handle.applyViewToOptions(Object.freeze({ sessionId: sid, messages: Object.freeze(raw.slice()), provider: "p", model: "m" }));
+			assert.equal(probe.carriedViewTokens, rawTokens);
+			assert.equal(handle.liveWireTokensOf(sid), null);
+			await handle.maybeFold(sid, "raw-pressure-test");
+			const row = readFileSync(join(cfg.trimStateDir, "decisions.log"), "utf8").split("\n").find((line) => line.includes("via=raw-pressure-test action="));
+			assert.match(row, /tier=pressure/u, "pressure must be evaluated using raw outbound size even without a wire sample");
+			const folded = hooks["llm/stream"]({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" }, async function* () { yield { usage: { input_tokens: 110_000 } }; });
+			for await (const chunk of folded) void chunk;
+			assert.ok(handle.metrics.of(sid).mainSample.viewTokens < rawTokens);
+			const foldedSeq = handle.metrics.of(sid).mainSample.seq;
+			for (const total of [120_000, 125_000, 130_000]) {
+				const request = Object.freeze({ sessionId: sid, messages: Object.freeze(raw.slice()), provider: "p", model: "m" });
+				const stream = hooks["llm/stream"](request, async function* () { yield { usage: { input_tokens: total } }; });
+				for await (const chunk of stream) void chunk;
+				assert.equal(handle.metrics.of(sid).mainSample.viewTokens, rawTokens);
+				assert.ok(handle.metrics.of(sid).mainSample.seq > foldedSeq);
+				assert.equal(handle.liveWireTokensOf(sid), total);
+				assert.equal(handle.watermarkWireTokensOf(sid), total);
+			}
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("zero prompt chunks cannot erase samples but a fully cached prompt can", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = nudgeConfig();
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-zero-prompt";
+		try {
+			await dispatch(hooks["llm/stream"], sid, 45_000);
+			const previous = { ...handle.metrics.of(sid).mainSample };
+			const zero = hooks["llm/stream"]({ sessionId: sid, messages: dispatchMessages(), provider: "p", model: "m" }, async function* () { yield { usage: { input_tokens: 0, output_tokens: 2 } }; });
+			for await (const chunk of zero) void chunk;
+			assert.deepEqual(handle.metrics.of(sid).mainSample, previous);
+			assert.equal(promptTokensOf(handle.metrics.of(sid)), 45_000);
+			assert.equal(handle.liveWireTokensOf(sid), 45_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 45_000);
+			const cached = hooks["llm/stream"]({ sessionId: sid, messages: dispatchMessages(), provider: "p", model: "m" }, async function* () { yield { usage: { input_tokens: 0, cache_read_input_tokens: 60_000 } }; });
+			for await (const chunk of cached) void chunk;
+			assert.ok(handle.metrics.of(sid).mainSample.seq > previous.seq);
+			assert.equal(handle.liveWireTokensOf(sid), 60_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 60_000);
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("reapply preserves dispatch sequence ordering for watermark samples", async () => {
+		const cfg = { ...nudgeConfig(), trimProtectedTail: 2 };
+		const firstCtx = nudgeCtx();
+		const first = applyContextTrim(firstCtx.ctx, cfg);
+		const sid = "sess-reapply-sequence";
+		const raw = dispatchMessages();
+		try {
+			assert.equal(first.store.commitFold(sid, blockFor(raw, 1, 5), refPositions(raw)).ok, true);
+			await dispatch(firstCtx.hooks["llm/stream"], sid, 90_000);
+			const sample = { ...first.metrics.of(sid).mainSample };
+			first.store.recordFoldBaseline(sid, sample.viewTokens, sample.viewTokens);
+			const nextCtx = nudgeCtx();
+			const next = applyContextTrim(nextCtx.ctx, cfg);
+			assert.equal(next.store.commitFold(sid, blockFor(raw, 6, 10), refPositions(raw)).ok, true);
+			await dispatch(nextCtx.hooks["llm/stream"], sid, 45_000);
+			assert.ok(next.metrics.of(sid).mainSample.seq > sample.seq);
+			assert.equal(next.liveWireTokensOf(sid), 45_000);
+			assert.equal(next.watermarkWireTokensOf(sid), 45_000);
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("a raw dispatch after the ledger ages out accepts fresh usage", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimProtectedTail: 2 };
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-ledger-reset";
+		const raw = dispatchMessages();
+		try {
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 8), refPositions(raw)).ok, true);
+			await dispatch(hooks["llm/stream"], sid, 90_000);
+			const seq = handle.metrics.of(sid).mainSample.seq;
+			const aged = makeMessages(20, 42);
+			assert.equal(buildView(aged, handle.store.ledgerOf(sid), { protectedTail: 2 }).applied, 0);
+			const stream = hooks["llm/stream"]({ sessionId: sid, messages: aged.slice(), provider: "p", model: "m" }, async function* () { yield { usage: { input_tokens: 40_000 } }; });
+			for await (const chunk of stream) void chunk;
+			assert.ok(handle.metrics.of(sid).mainSample.seq > seq);
+			assert.equal(handle.liveWireTokensOf(sid), 40_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 40_000);
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("measure-only mode carries the raw estimate while blocks would have folded", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimMode: "off", trimProtectedTail: 2 };
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-mode-off";
+		const raw = dispatchMessages();
+		try {
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 8), refPositions(raw)).ok, true);
+			const request = Object.freeze({ sessionId: sid, messages: raw.slice(), provider: "p", model: "m" });
+			const applied = handle.applyViewToOptions(request);
+			assert.deepEqual(request.messages, raw, "measure-only mode must leave the outbound array untouched");
+			await dispatch(hooks["llm/stream"], sid, 90_000);
+			assert.equal(handle.liveWireTokensOf(sid), 90_000);
+			assert.equal(handle.watermarkWireTokensOf(sid), 90_000);
+			assert.ok(applied.carriedSeq > 0);
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
+	test("partially mutated dispatches have no comparable wire estimate", async () => {
+		const { ctx, hooks } = nudgeCtx();
+		const cfg = { ...nudgeConfig(), trimProtectedTail: 2 };
+		const handle = applyContextTrim(ctx, cfg);
+		const sid = "sess-partial-view";
+		const raw = dispatchMessages();
+		try {
+			assert.equal(handle.store.commitFold(sid, blockFor(raw, 1, 8), refPositions(raw)).ok, true);
+			const partialRequest = () => {
+				let deleted = 0;
+				const messages = new Proxy(raw.slice(), { deleteProperty(target, key) { if (++deleted === 2) throw new Error("partial splice"); return Reflect.deleteProperty(target, key); } });
+				return Object.freeze({ sessionId: sid, messages, provider: "p", model: "m" });
+			};
+			const applied = handle.applyViewToOptions(partialRequest());
+			assert.equal(applied.carriedViewTokens, null);
+			const result = hooks["llm/stream"](partialRequest(), async function* () { yield { usage: { input_tokens: 99_000 } }; });
+			for await (const chunk of result) void chunk;
+			assert.equal(handle.metrics.of(sid).mainSample.inputTokens, 99_000);
+			assert.equal(handle.metrics.of(sid).mainSample.viewTokens, null);
+			assert.equal(handle.liveWireTokensOf(sid), null);
+			assert.equal(handle.watermarkWireTokensOf(sid), null);
+		} finally { rmSync(cfg.trimStateDir, { recursive: true, force: true }); }
+	});
+
 	test("an ignored escal episode folds mechanically after three ignored speaks", async () => {
 		const { ctx, hooks, sessions } = nudgeCtx();
 		const cfg = { ...nudgeConfig(), trimAdvisoryPercent: 50, trimAdvisoryCriticalPercent: 80, trimAdvisoryRepeatMs: 600_000, trimCriticalRelief: true };
@@ -1899,6 +2280,8 @@ describe("assembly: advisory nudge (advisory-mode pressure speak)", () => {
 			assert.equal(folded.length, 1);
 			assert.match(folded[0], /trigger=escal/u, "the relief row names the escal band as its trigger");
 			assert.match(liveNudgeTexts(session).join("\n"), /repeat #4/u, "the nudge still speaks (terse) alongside the relief");
+			await dispatch(listener, sid, 70_000); // the stale wire is rebased onto the post-fold outbound view
+			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "no second fold during the cooldown");
 			await dispatch(listener, sid, 70_000); // still escal, but cooling
 			await new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
 			assert.equal(handle.store.ledgerOf(sid).blocks.length, 1, "no second fold inside the cooldown");
@@ -2262,4 +2645,3 @@ describe("assembly: advisory nudge (advisory-mode pressure speak)", () => {
 		}
 	});
 });
-

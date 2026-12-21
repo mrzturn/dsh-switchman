@@ -475,6 +475,23 @@ export function createSurfaceFoldPass(deps = {}) {
 	const store = deps.store;
 	const decisionLog = typeof deps.decisionLog === "function" ? deps.decisionLog : () => {};
 	const warn = typeof deps.warn === "function" ? deps.warn : () => {};
+	const onReplaced = typeof deps.onReplaced === "function" ? deps.onReplaced : null;
+
+	/** Tell the owner that a session's surface changed under its last
+	 * dispatch (index.js voids that session's wire): the replacement append
+	 * is the moment the host history changes, so the next outbound no longer
+	 * matches what the in-flight request carried and its late usage must not
+	 * read as live pressure. Called only after a successful replacement
+	 * append, before the marker persists: a rejected one leaves the orphan
+	 * prune log-only and the block pending, the surface is unchanged and the
+	 * wire keeps describing the request in flight. */
+	const surfaceChanged = (sessionId) => {
+		try {
+			onReplaced?.(sessionId);
+		} catch {
+			/* the in-memory marker still guards this process */
+		}
+	};
 
 	/** Whole-pass gate: surfaceFold flag AND the trim master switch. */
 	const enabledNow = () => readBool(config, "surfaceFold", true) && readBool(config, "trimEnabled", true);
@@ -1023,6 +1040,7 @@ export function createSurfaceFoldPass(deps = {}) {
 						surfaceOp: { op: "replace", startSeq: ladderStartSeq, endSeq: ladderEndSeq },
 						sourceEventSeqs: spanSeqs,
 					});
+					surfaceChanged(sessionId);
 					block.surfaceReplaced = {
 						startSeq: ladderStartSeq,
 						endSeq: ladderEndSeq,
@@ -1243,6 +1261,7 @@ export function createSurfaceFoldPass(deps = {}) {
 					surfaceOp: { op: "replace", startSeq, endSeq },
 					sourceEventSeqs: seqs,
 				});
+				surfaceChanged(sessionId);
 				// Idempotence marker (durable, keyed by range + contentGeneration
 				// per the design): a second sweep filters the block out here. The
 				// exact shadowed seq set rides along so later re-location safety

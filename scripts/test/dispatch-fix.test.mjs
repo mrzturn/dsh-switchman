@@ -172,6 +172,122 @@ test("list_subagent_models without provider is denied with the provider list", (
 	assert.equal(call(preExecute, "list_subagent_models", { provider: "zai-coding-cn", model: "glm-5.3-flash" }), NEXT);
 });
 
+// ---- vendor-namespace model ids (2026-12-21) -------------------------------
+// "magpie/zhipu/glm-5.3-flashx" is ONE model id under provider "magpie": DSH
+// matches provider and model exactly, so every mis-split below was denied
+// with "not allowed by the current subagent model selection setting" — for
+// an authorized route — and the caller fell back to implicit dispatch.
+
+function namespacedConfig() {
+	return baseConfig({
+		poolEconomy: [
+			{ provider: "magpie", model: "zhipu/glm-5.3-flashx" },
+			{ provider: "magpie", model: "zhipu/glm-5.3-flash" },
+		],
+		poolReview: [{ provider: "magpie-responses", model: "copilot/gpt-6.2-sol" }],
+	});
+}
+
+test("vendor namespace stripped from the model id is denied with the exact id", () => {
+	const { preExecute, warns } = mount(namespacedConfig());
+	// The exact 2026-12-21 production failure (list_subagent_models, then the
+	// explicit review dispatch that followed it).
+	const listed = call(preExecute, "list_subagent_models", { provider: "magpie", model: "glm-5.3-flashx" });
+	assert.equal(listed.kind, "deny");
+	assert.match(listed.reason, /list_subagent_models takes exact ids: "glm-5\.3-flashx" drops the vendor namespace/);
+	assert.match(listed.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+	const result = call(preExecute, "subagent", { provider: "magpie", model: "glm-5.3-flashx", reasoning_effort: "high" });
+	assert.equal(result.kind, "deny");
+	assert.match(result.reason, /drops the vendor namespace of the configured route/);
+	assert.match(result.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+	// A near-miss id is not "corrected" onto a longer one.
+	assert.equal(call(preExecute, "subagent", { provider: "magpie", model: "glm-5.3-flas" }), NEXT);
+	assert.deepEqual(warns, []);
+});
+
+test("vendor namespace typed into the provider field is denied with the configured pair", () => {
+	const { preExecute } = mount(namespacedConfig());
+	const result = call(preExecute, "subagent", { provider: "zhipu", model: "glm-5.3-flashx" });
+	assert.equal(result.kind, "deny");
+	assert.match(result.reason, /"zhipu\/glm-5\.3-flashx" is a model id with its vendor namespace, not a provider\/model pair/);
+	assert.match(result.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+	assert.equal(call(preExecute, "list_subagent_models", { provider: "copilot", model: "gpt-6.2-sol" }).kind, "deny");
+});
+
+test("an exact route is never read as a stripped namespace id", () => {
+	const { preExecute } = mount(baseConfig({ poolEconomy: [{ provider: "magpie", model: "glm-5.3-flash" }, { provider: "magpie", model: "zhipu/glm-5.3-flash" }], poolReview: [{"provider":"magpie-responses","model":"copilot/gpt-6.2-sol"}] }));
+	// "magpie" + "glm-5.3-flash" is itself a configured route: the stripped
+	// reading (magpie/zhipu/glm-5.3-flash) must not win over it.
+	assert.equal(call(preExecute, "list_subagent_models", { provider: "magpie", model: "glm-5.3-flash" }), NEXT);
+	assert.equal(call(preExecute, "subagent", { provider: "magpie", model: "glm-5.3-flash" }), NEXT);
+});
+
+test("an ambiguous stripped id is denied with every candidate", () => {
+	const { preExecute } = mount(baseConfig({ poolEconomy: [{ provider: "magpie", model: "zhipu/glm-5.3-flashx" }, { provider: "magpie", model: "other/glm-5.3-flashx" }], poolReview: [{"provider":"magpie-responses","model":"copilot/gpt-6.2-sol"}] }));
+	const candidates = 'provider "magpie", model "zhipu/glm-5.3-flashx"; provider "magpie", model "other/glm-5.3-flashx"';
+	const result = call(preExecute, "subagent", { provider: "magpie", model: "glm-5.3-flashx" });
+	assert.equal(result.kind, "deny");
+	assert.match(result.reason, /names several configured routes under provider "magpie"/);
+	assert.ok(result.reason.includes(`Re-dispatch with exactly one of: ${candidates}`), result.reason);
+	const listed = call(preExecute, "list_subagent_models", { provider: "magpie", model: "glm-5.3-flashx" });
+	assert.equal(listed.kind, "deny");
+	assert.ok(listed.reason.includes(`Call it with exactly one of: ${candidates}`), listed.reason);
+});
+
+test("an ambiguous vendor-shaped id is denied with every candidate", () => {
+	const { preExecute } = mount(baseConfig({ poolEconomy: [{ provider: "magpie", model: "zhipu/glm-5.3-flashx" }], poolReview: [{ provider: "magpie-responses", model: "zhipu/glm-5.3-flashx" }, ...[{"provider":"magpie-responses","model":"copilot/gpt-6.2-sol"}]] }));
+	const candidates = 'provider "magpie", model "zhipu/glm-5.3-flashx"; provider "magpie-responses", model "zhipu/glm-5.3-flashx"';
+	const result = call(preExecute, "subagent", { provider: "zhipu", model: "glm-5.3-flashx" });
+	assert.equal(result.kind, "deny");
+	assert.match(result.reason, /is a model id with its vendor namespace, not a provider\/model pair, and names several configured routes/);
+	assert.ok(result.reason.includes(`Re-dispatch with exactly one of: ${candidates}`), result.reason);
+	const listed = call(preExecute, "list_subagent_models", { provider: "zhipu", model: "glm-5.3-flashx" });
+	assert.equal(listed.kind, "deny");
+	assert.ok(listed.reason.includes(`Call it with exactly one of: ${candidates}`), listed.reason);
+});
+
+test("a whole lane cell left in the model field splits at the first slash", () => {
+	const { preExecute } = mount(namespacedConfig());
+	const prefixed = call(preExecute, "subagent", { provider: "magpie", model: "magpie/zhipu/glm-5.3-flashx" });
+	assert.equal(prefixed.kind, "deny");
+	assert.match(prefixed.reason, /already carries the provider prefix/);
+	assert.match(prefixed.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+	const merged = call(preExecute, "subagent_fork", { model: "magpie/zhipu/glm-5.3-flashx" });
+	assert.equal(merged.kind, "deny");
+	assert.match(merged.reason, /merges provider and model into one string/);
+	assert.match(merged.reason, /configured pool route magpie\/zhipu\/glm-5\.3-flashx/);
+	const listed = call(preExecute, "list_subagent_models", { model: "magpie-responses/copilot/gpt-6.2-sol" });
+	assert.equal(listed.kind, "deny");
+	assert.match(listed.reason, /is a whole lane cell/);
+	assert.match(listed.reason, /provider "magpie-responses", model "copilot\/gpt-6\.2-sol"/);
+	// The provider-less bare last segment resolves through the namespace.
+	const bare = call(preExecute, "subagent", { model: "glm-5.3-flashx" });
+	assert.equal(bare.kind, "deny");
+	assert.match(bare.reason, /provider field is missing/);
+	assert.match(bare.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+});
+
+test("a namespaced model id without its provider names the real provider, not a phantom one", () => {
+	const { preExecute } = mount(namespacedConfig());
+	const result = call(preExecute, "subagent", { model: "zhipu/glm-5.3-flashx" });
+	assert.equal(result.kind, "deny");
+	assert.match(result.reason, /is a namespaced id configured under exactly one provider/);
+	assert.match(result.reason, /provider "magpie", model "zhipu\/glm-5\.3-flashx"/);
+	assert.doesNotMatch(result.reason, /provider "zhipu"/);
+});
+
+test("well-formed namespaced calls pass untouched", () => {
+	const { preExecute } = mount(namespacedConfig());
+	assert.equal(call(preExecute, "subagent", { provider: "magpie", model: "zhipu/glm-5.3-flashx" }), NEXT);
+	assert.equal(call(preExecute, "subagent_fork", { provider: "magpie-responses", model: "copilot/gpt-6.2-sol" }), NEXT);
+	assert.equal(call(preExecute, "list_subagent_models", { provider: "magpie", model: "zhipu/glm-5.3-flashx" }), NEXT);
+	assert.equal(call(preExecute, "list_subagent_models", { provider: "magpie" }), NEXT);
+	// Another provider's stripped id, and unknown nested shapes, stay
+	// between the caller and DSH's own answer.
+	assert.equal(call(preExecute, "subagent", { provider: "other", model: "glm-5.3-flashx" }), NEXT);
+	assert.equal(call(preExecute, "subagent", { model: "a/b/c" }), NEXT);
+});
+
 test("enforce gate still denies out-of-pool routes after the sanitation changes", () => {
 	const { preExecute } = mount(baseConfig({ dispatchEnforce: "enforce" }));
 	const result = call(preExecute, "subagent", { provider: "unknown-prov", model: "some-model" });
@@ -184,6 +300,10 @@ test("pools guidance renders the separate-fields example and the restored lines"
 	const text = poolsText();
 	assert.match(text, /Decompose into SEPARATE tool fields: provider\/model\(TIER\)@effort → \{"provider":"<provider>","model":"<model>","reasoning_effort":"<effort>"\}/);
 	assert.match(text, /The table cell is ONE display string, never a field value/);
+	// 2026-12-21: the split rule for model ids that carry a vendor namespace.
+	assert.match(text, /Split the cell at its FIRST slash and nothing else/);
+	assert.match(text, /"magpie\/zhipu\/glm-5\.4" is provider "magpie", model "zhipu\/glm-5\.4"/);
+	assert.doesNotMatch(text, /model NEVER carries a "provider\/" prefix/);
 	assert.match(text, /list_subagent_models verifies authorized routes before dispatching/);
 	// Lines that must survive the text reshuffle.
 	assert.match(text, /When delegating via subagent\/workflow, pick a model from the lane/);

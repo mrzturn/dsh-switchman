@@ -9,6 +9,7 @@ import {
 	combineTier,
 	dynamicVerdictOf,
 	levelOf,
+	measureReading,
 	noteCacheWindow,
 	recordSample,
 	rootTierOf,
@@ -118,11 +119,58 @@ test("growth signal lifts fixed ok/soft into hard/force with the dynamic reason"
 	const state2 = fakeState();
 	state2.samples.set("s2", [
 		{ t: 1000000, tokens: 40000 },
-		{ t: 1060000, tokens: 150000 },
+		{ t: 1060000, tokens: 140000 },
+		{ t: 1120000, tokens: 240000 },
 	]);
 	const forced = rootTierOf(state2, config, "s2", 50000, TH, false);
 	assert.equal(forced.level, "force");
 	assert.equal(forced.reason, "dynamic_growth");
+	// The same opening jump seen through two samples only is not a rate.
+	const state3 = fakeState();
+	state3.samples.set("s3", [
+		{ t: 1000000, tokens: 40000 },
+		{ t: 1060000, tokens: 150000 },
+	]);
+	assert.deepEqual(rootTierOf(state3, config, "s3", 50000, TH, false), { level: "ok", reason: null });
+});
+
+// ---- cold start (2026-12-21): pre-usage readings stay out of the series ----
+
+test("cold start: a pre-usage reading never joins the growth series nor sets the soft baseline", () => {
+	const config = fakeConfig({ wmDynamicTurnsExpected: 3 });
+	const state = fakeState();
+	state.warmSessions = new Set();
+	// Step 1 of a fresh session: the host meter prices the message surface
+	// heuristically (no system prompt, no tool schemas) — a few thousand
+	// tokens — and flags the reading cold.
+	assert.deepEqual(rootTierOf(state, config, "s", 1200, TH, true, false), { level: "ok", reason: null });
+	assert.equal(state.samples.size, 0, "the cold reading is not sampled");
+	// Step 2: the first provider-anchored reading carries the whole opening
+	// mass. Before the fix this very call returned hard (dynamic_growth): the
+	// one-time jump was the growth rate and hard was "within 3 turns".
+	assert.deepEqual(rootTierOf(state, config, "s", 50000, TH, true, true), { level: "ok", reason: null });
+	assert.deepEqual(state.samples.get("s").map((p) => p.tokens), [50000], "the series starts at the first warm reading");
+	// Steps 3 and 4: small real growth, three samples → a real rate.
+	assert.deepEqual(rootTierOf(state, config, "s", 52000, TH, true, true), { level: "ok", reason: null });
+	assert.deepEqual(rootTierOf(state, config, "s", 54000, TH, true, true), { level: "ok", reason: null });
+	// Warmth is sticky: a later reading the meter flags cold again (an
+	// under-reported usage sample) does not split the series.
+	assert.deepEqual(rootTierOf(state, config, "s", 56000, TH, true, false), { level: "ok", reason: null });
+	assert.deepEqual(state.samples.get("s").map((p) => p.tokens), [50000, 52000, 54000, 56000]);
+	// The growth signal itself is intact: 20k per step from a warm start still
+	// lifts fixed soft into hard with the dynamic reason.
+	const grown = fakeState();
+	grown.samples.set("g", [
+		{ t: 1000000, tokens: 50000 },
+		{ t: 1060000, tokens: 70000 },
+		{ t: 1120000, tokens: 90000 },
+	]);
+	assert.deepEqual(rootTierOf(grown, config, "g", 90000, TH, false), { level: "hard", reason: "dynamic_growth" });
+	// A hand-built state without the warm set (production states always carry
+	// one) fails open to the pre-fix sampling.
+	const bare = fakeState();
+	rootTierOf(bare, config, "b", 1200, TH, true, false);
+	assert.deepEqual(bare.samples.get("b").map((p) => p.tokens), [1200]);
 });
 
 test("fail-open: hostile state degrades to the fixed ladder", () => {
@@ -242,6 +290,104 @@ test("render path: the first measurement is the baseline, a fold never lowers it
 	assert.equal(tail.text({ agent: ROOT2 }), "", "a 10k start records a low baseline");
 	setUsed(80000);
 	assert.match(tail.text({ agent: ROOT2 }), /soft tier/u, "the absolute 80k line governs a low-baseline session");
+});
+
+test("cold start end to end: a fresh session stays silent through its opening jump; the soft baseline is the warm opening mass", () => {
+	const contexts = [];
+	const ROOT = { session: { id: "s-cold" } };
+	const ctx = {
+		logger: { warn: () => {}, info: () => {} },
+		agents: { roots: () => [ROOT], currentInitiator: () => ROOT },
+		systemPrompt: {
+			section: () => {},
+			context: (c) => contexts.push(c),
+		},
+		on: () => {},
+		tools: { register: () => {}, selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }) },
+		commands: { register: () => {} },
+		get: () => null,
+		inject: () => {},
+		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
+	};
+	applyContextWatch(ctx, {
+		wmDynamicEnabled: true,
+		wmDynamicTurnsExpected: 3,
+		wmAutoHandover: false,
+		wmSoftTokens: 80000,
+		wmHardTokens: 100000,
+		wmForceTokens: 200000,
+	});
+	const tail = contexts.find((c) => c.name === "switchman:watermark");
+	assert.ok(tail, "the watermark tail context is registered");
+	const reading = (n, kind) => ({ totalTokens: n, baseline: { kind, tokens: n } });
+	const line = () => tail.text({ agent: ROOT });
+	// Step 1, before the first response: heuristic surface pricing.
+	ctx.tokenMeter.measure = () => reading(1200, "estimated");
+	assert.equal(line(), "");
+	// Step 2: the first response's usage anchors the meter at the real opening
+	// mass. Before the fix this render said hard (dynamic_growth) — a 66k
+	// "step" with hard 34k away.
+	ctx.tokenMeter.measure = () => reading(66000, "usage");
+	assert.equal(line(), "", "the opening jump is not growth");
+	// Gentle real growth, one sample per step.
+	for (const n of [67000, 68000, 69000, 70000]) {
+		ctx.tokenMeter.measure = () => reading(n, "usage");
+		assert.equal(line(), "", `${n} is below the raised soft line`);
+	}
+	// The soft baseline is the warm opening mass (66k → line at 86k), not the
+	// cold 1.2k (which left the line at the absolute 80k): 84k is still
+	// silent where the old baseline already showed the soft directive.
+	ctx.tokenMeter.measure = () => reading(84000, "usage");
+	assert.equal(line(), "", "84k is below 66k + 20k (the cold baseline would have fired at 80k)");
+	// Past the headroom the fixed soft tier speaks, and only it: the averaged
+	// rate (~3.5k/step) keeps hard more than 3 turns away.
+	ctx.tokenMeter.measure = () => reading(87000, "usage");
+	assert.match(line(), /soft tier: narrow the reads now/u);
+	assert.doesNotMatch(line(), /hard tier/u);
+});
+
+test("cold readings still feed the fixed ladder", () => {
+	const contexts = [];
+	const A = { session: { id: "s-cold-fixed-a" } };
+	const B = { session: { id: "s-cold-fixed-b" } };
+	const ctx = {
+		logger: { warn: () => {}, info: () => {} },
+		agents: { roots: () => [A, B], currentInitiator: () => A },
+		systemPrompt: {
+			section: () => {},
+			context: (c) => contexts.push(c),
+		},
+		on: () => {},
+		tools: { register: () => {}, selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }) },
+		commands: { register: () => {} },
+		get: () => null,
+		inject: () => {},
+		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
+	};
+	applyContextWatch(ctx, {
+		wmDynamicEnabled: true,
+		wmDynamicTurnsExpected: 3,
+		wmAutoHandover: false,
+		wmSoftTokens: 80000,
+		wmHardTokens: 100000,
+		wmForceTokens: 200000,
+	});
+	const tail = contexts.find((c) => c.name === "switchman:watermark");
+	// The growth gate keeps cold readings out of the series only: a session
+	// restored after a DSH restart can open on a heuristic reading that is
+	// already past a fixed line, and must still hear the directive.
+	ctx.tokenMeter.measure = () => ({ totalTokens: 120000, baseline: { kind: "estimated", tokens: 120000 } });
+	assert.match(tail.text({ agent: A }), /hard tier/u);
+	// Cold and without a baseline: the absolute soft line.
+	ctx.tokenMeter.measure = () => ({ totalTokens: 85000, baseline: { kind: "estimated", tokens: 85000 } });
+	assert.match(tail.text({ agent: B }), /soft tier/u);
+});
+
+test("measureReading: a meter without a baseline field fails open as warm", () => {
+	// Production meters always report `baseline`; a stand-in without it must
+	// not read as permanently cold (that would silence the growth signal and
+	// the soft baseline for a whole session).
+	assert.deepEqual(measureReading({ tokenMeter: { measure: () => ({ totalTokens: 900 }) } }, { session: { id: "x-nobase" } }), { used: 900, warm: true });
 });
 
 // ---- P2 ③ adaptive cache window observability (host logger only) ----------
