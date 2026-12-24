@@ -532,7 +532,15 @@ window.__ModuleLoader__.load({
 				'syncWhitelist',
 			],
 		},
-		];
+		// The MCP tab owns no switchman field (an empty `fields` keeps the
+		// parity invariant): it edits DSH's mcp-manager servers through its
+		// own load/draft/save cycle and reports only its dirty flag.
+		{
+			id: 'mcp',
+			labelKey: 'tabMcp',
+			fields: [],
+		},
+	];
 		/** id -> tab spec, for the per-tab lookups in the page component. */
 		const TAB_BY_ID = Object.fromEntries(
 			TAB_GROUPS.map((tab) => [tab.id, tab]),
@@ -1161,6 +1169,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: '上下文裁剪',
 				tabGeneral: '通用',
 				saveConflictTabs: '设置已被其他来源修改，请先放弃所有页签的未保存更改',
+				tabMcp: 'MCP',
+				mcpDescription: '配置 DSH 内置 MCP 管理器的服务器。此页签单独保存，保存后立即生效、无需重启；其它页签的保存不会影响这些服务器。',
+				mcpLoading: '正在加载…',
+				mcpLoadFailed: '加载 MCP 配置失败',
+				mcpErrNetwork: '无法连接到主机，请确认 DSH 仍在运行。',
+				mcpRetry: '重试',
+				mcpUnavailable: 'MCP 管理器不可用',
+				mcpEmpty: '尚未配置 MCP 服务器。',
+				mcpName: '服务器名称',
+				mcpTransport: '传输方式',
+				mcpAdd: '新增',
+				mcpErrName: '名称须为 1–32 位字母、数字、下划线或连字符',
+				mcpErrExists: '该名称已存在',
+				mcpProbe: '检测',
+				mcpProbing: '检测中…',
+				mcpRestart: '重启',
+				mcpRestarted: '已重启',
+				mcpRemove: '删除',
+				mcpCommand: '命令',
+				mcpCommandHelp: '可执行文件（PATH 中的程序可直接写名称）；支持 ${credential:REF} 模板',
+				mcpArgs: '参数',
+				mcpArgsHelp: '以空白分隔，引号可分组',
+				mcpEnv: '环境变量',
+				mcpEnvHelp: '每行一条 KEY=VALUE；支持 ${credential:REF}',
+				mcpCwd: '工作目录',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'http:// 或 https:// 端点',
+				mcpHeaders: '请求头',
+				mcpHeadersHelp: '每行一条 KEY=VALUE',
+				mcpAdvanced: '进阶',
+				mcpStartupTimeout: '启动超时（毫秒）',
+				mcpToolCallTimeout: '工具调用超时（毫秒，留空使用默认值）',
+				mcpToolLoading: '工具加载',
+				mcpProbeFail: '检测失败',
+				mcpProbeOk: '检测通过：{count} 个工具，耗时 {ms} 毫秒',
+				mcpProbeTruncated: '（工具列表已截断）',
+				mcpErrCommand: '请填写命令',
+				mcpErrUrl: '请填写 URL',
+				mcpErrUrlInvalid: 'URL 须以 http:// 或 https:// 开头',
+				mcpErrTimeout: '超时须为正整数',
+				mcpErrArgs: '参数中有未闭合的引号',
+				mcpErrLines: '每行须为 KEY=VALUE 格式',
+				mcpStatusNotSaved: '未保存',
+				mcpStatusConnected: '已连接',
+				mcpStatusConnecting: '连接中',
+				mcpStatusReconnecting: '重连中',
+				mcpStatusCredentials: '等待凭据',
+				mcpStatusAuthorization: '等待授权',
+				mcpStatusFailed: '失败',
+				mcpStatusDisabled: '已停用',
+				mcpStatusClosed: '未连接',
+				mcpTools: '{count} 个工具',
+				mcpConflict: '配置已被其它页面修改，已载入最新版本，请核对后重新保存',
+				mcpSaved: '已保存',
+				mcpAddTitle: '添加 MCP 服务器',
+				mcpAddHelp: '新服务器先在这里填写并检测；保存后它会移入上方清单，之后在上方编辑。',
+				mcpInventoryTitle: '本 Profile 中的服务器',
+				mcpInventoryHelp: '此处列出本 Profile 声明的全部 MCP 服务器：管理器配置、服务器行与插件注册。此处的修改即时单独保存并生效；插件注册的服务器可在此检测与重启，但须在所属插件的配置处管理。',
+				mcpInventoryEmpty: '本 Profile 未声明任何 MCP 服务器。',
+				mcpRescan: '重新扫描',
+				mcpRescanning: '重新扫描中…',
+				mcpRescanOk: '重新扫描完成：{count} 台服务器',
+				mcpMarkOk: '正常',
+				mcpMarkAlert: '异常',
+				mcpSourceConfig: '配置',
+				mcpSourceRow: '服务器行',
+				mcpSourcePlugin: '插件',
+				mcpEdit: '编辑',
+				mcpCancel: '取消',
+				mcpConfirmDelete: '确认删除？',
+				mcpEntryConflict: '{name} 在列出后被修改，列表已显示当前条目，请核对后重试。',
+				mcpPluginHint: '由插件注册：请在所属插件的配置处管理该条目。',
+				mcpRowHint: '服务器行：用该行的 “disabled” 字段停用；可在此或 Profile 中编辑。',
 				tabDispatch: '派发',
 				tabIntent: '意图',
 				tabConstraints: '约束',
@@ -1505,6 +1586,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Context trim',
 				tabGeneral: 'General',
 				saveConflictTabs: 'Settings changed elsewhere — discard the unsaved changes in every tab first',
+				tabMcp: 'MCP',
+				mcpDescription: 'Configure the servers of the built-in DSH MCP manager. This tab saves on its own and takes effect immediately without a restart; saving the other tabs never touches these servers.',
+				mcpLoading: 'Loading…',
+				mcpLoadFailed: 'Failed to load the MCP configuration',
+				mcpErrNetwork: 'No connection to the host; check that DSH is still running.',
+				mcpRetry: 'Retry',
+				mcpUnavailable: 'The MCP manager is unavailable',
+				mcpEmpty: 'No MCP servers configured yet.',
+				mcpName: 'Server name',
+				mcpTransport: 'Transport',
+				mcpAdd: 'Add',
+				mcpErrName: 'The name must be 1-32 letters, digits, underscores or hyphens',
+				mcpErrExists: 'That name already exists',
+				mcpProbe: 'Test',
+				mcpProbing: 'Testing…',
+				mcpRestart: 'Restart',
+				mcpRestarted: 'restarted',
+				mcpRemove: 'Remove',
+				mcpCommand: 'Command',
+				mcpCommandHelp: 'The executable (a bare name is resolved on PATH); ${credential:REF} templates are expanded',
+				mcpArgs: 'Arguments',
+				mcpArgsHelp: 'Space separated; quotes group',
+				mcpEnv: 'Environment',
+				mcpEnvHelp: 'One KEY=VALUE per line; ${credential:REF} supported',
+				mcpCwd: 'Working directory',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'An http:// or https:// endpoint',
+				mcpHeaders: 'Headers',
+				mcpHeadersHelp: 'One KEY=VALUE per line',
+				mcpAdvanced: 'Advanced',
+				mcpStartupTimeout: 'Startup timeout (ms)',
+				mcpToolCallTimeout: 'Tool call timeout (ms, blank uses the default)',
+				mcpToolLoading: 'Tool loading',
+				mcpProbeFail: 'Test failed',
+				mcpProbeOk: 'Test passed: {count} tools in {ms} ms',
+				mcpProbeTruncated: '(tool list truncated)',
+				mcpErrCommand: 'Enter a command',
+				mcpErrUrl: 'Enter a URL',
+				mcpErrUrlInvalid: 'The URL must start with http:// or https://',
+				mcpErrTimeout: 'A timeout must be a positive integer',
+				mcpErrArgs: 'An argument has an unclosed quote',
+				mcpErrLines: 'Every line must be KEY=VALUE',
+				mcpStatusNotSaved: 'not saved',
+				mcpStatusConnected: 'connected',
+				mcpStatusConnecting: 'connecting',
+				mcpStatusReconnecting: 'reconnecting',
+				mcpStatusCredentials: 'waiting for credentials',
+				mcpStatusAuthorization: 'waiting for authorization',
+				mcpStatusFailed: 'failed',
+				mcpStatusDisabled: 'disabled',
+				mcpStatusClosed: 'closed',
+				mcpTools: '{count} tools',
+				mcpConflict: 'The configuration changed elsewhere; the latest version is loaded, review it and save again',
+				mcpSaved: 'Saved',
+				mcpAddTitle: 'Add an MCP server',
+				mcpAddHelp: 'Fill in and test a new server here; once saved it moves into the list above, where it is edited from then on.',
+				mcpInventoryTitle: 'Servers in this profile',
+				mcpInventoryHelp: 'Every MCP server this profile declares: the manager configuration, server rows, and plugin registrations. Each change here takes effect at once with its own save; a server registered by a plugin can be tested and restarted here but is managed where that plugin is configured.',
+				mcpInventoryEmpty: 'No MCP server is declared in this profile.',
+				mcpRescan: 'Rescan',
+				mcpRescanning: 'Rescanning…',
+				mcpRescanOk: 'Rescan complete: {count} servers',
+				mcpMarkOk: 'Healthy',
+				mcpMarkAlert: 'Needs attention',
+				mcpSourceConfig: 'configuration',
+				mcpSourceRow: 'server row',
+				mcpSourcePlugin: 'plugin',
+				mcpEdit: 'Edit',
+				mcpCancel: 'Cancel',
+				mcpConfirmDelete: 'Delete?',
+				mcpEntryConflict: '{name} changed since it was listed; the list shows the current entry — review it and repeat.',
+				mcpPluginHint: 'Registered by a plugin: manage the entry where that plugin is configured.',
+				mcpRowHint: 'A server row: switch it off with the row’s “disabled” field; edit it here or in the profile.',
 				tabDispatch: 'Dispatch',
 				tabIntent: 'Intent',
 				tabConstraints: 'Constraints',
@@ -1816,6 +1970,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: '上下文裁剪',
 				tabGeneral: '通用',
 				saveConflictTabs: '設定已被其他來源修改，請先放棄所有分頁的未儲存變更',
+				tabMcp: 'MCP',
+				mcpDescription: '設定 DSH 內建 MCP 管理器的伺服器。此頁籤單獨儲存，儲存後立即生效、無需重新啟動；其它頁籤的儲存不會影響這些伺服器。',
+				mcpLoading: '載入中…',
+				mcpLoadFailed: '載入 MCP 設定失敗',
+				mcpErrNetwork: '無法連線到主機，請確認 DSH 仍在執行。',
+				mcpRetry: '重試',
+				mcpUnavailable: 'MCP 管理器不可用',
+				mcpEmpty: '尚未設定 MCP 伺服器。',
+				mcpName: '伺服器名稱',
+				mcpTransport: '傳輸方式',
+				mcpAdd: '新增',
+				mcpErrName: '名稱須為 1–32 個字母、數字、底線或連字號',
+				mcpErrExists: '該名稱已存在',
+				mcpProbe: '檢測',
+				mcpProbing: '檢測中…',
+				mcpRestart: '重新啟動',
+				mcpRestarted: '已重新啟動',
+				mcpRemove: '移除',
+				mcpCommand: '指令',
+				mcpCommandHelp: '可執行檔（PATH 中的程式可直接寫名稱）；支援 ${credential:REF} 範本',
+				mcpArgs: '參數',
+				mcpArgsHelp: '以空白分隔，引號可分組',
+				mcpEnv: '環境變數',
+				mcpEnvHelp: '每行一條 KEY=VALUE；支援 ${credential:REF}',
+				mcpCwd: '工作目錄',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'http:// 或 https:// 端點',
+				mcpHeaders: '請求標頭',
+				mcpHeadersHelp: '每行一條 KEY=VALUE',
+				mcpAdvanced: '進階',
+				mcpStartupTimeout: '啟動逾時（毫秒）',
+				mcpToolCallTimeout: '工具呼叫逾時（毫秒，留空使用預設值）',
+				mcpToolLoading: '工具載入',
+				mcpProbeFail: '檢測失敗',
+				mcpProbeOk: '檢測通過：{count} 個工具，耗時 {ms} 毫秒',
+				mcpProbeTruncated: '（工具清單已截斷）',
+				mcpErrCommand: '請填寫指令',
+				mcpErrUrl: '請填寫 URL',
+				mcpErrUrlInvalid: 'URL 須以 http:// 或 https:// 開頭',
+				mcpErrTimeout: '逾時須為正整數',
+				mcpErrArgs: '參數中有未閉合的引號',
+				mcpErrLines: '每行須為 KEY=VALUE 格式',
+				mcpStatusNotSaved: '未儲存',
+				mcpStatusConnected: '已連線',
+				mcpStatusConnecting: '連線中',
+				mcpStatusReconnecting: '重新連線中',
+				mcpStatusCredentials: '等待憑證',
+				mcpStatusAuthorization: '等待授權',
+				mcpStatusFailed: '失敗',
+				mcpStatusDisabled: '已停用',
+				mcpStatusClosed: '未連線',
+				mcpTools: '{count} 個工具',
+				mcpConflict: '設定已被其它頁面修改，已載入最新版本，請核對後重新儲存',
+				mcpSaved: '已儲存',
+				mcpAddTitle: '新增 MCP 伺服器',
+				mcpAddHelp: '新伺服器先在這裡填寫並檢測；儲存後它會移入上方清單，之後在上方編輯。',
+				mcpInventoryTitle: '本 Profile 中的伺服器',
+				mcpInventoryHelp: '此處列出本 Profile 宣告的全部 MCP 伺服器：管理器設定、伺服器行與外掛註冊。此處的修改即時單獨儲存並生效；外掛註冊的伺服器可在此檢測與重新啟動，但須在所屬外掛的設定處管理。',
+				mcpInventoryEmpty: '本 Profile 未宣告任何 MCP 伺服器。',
+				mcpRescan: '重新掃描',
+				mcpRescanning: '重新掃描中…',
+				mcpRescanOk: '重新掃描完成：{count} 台伺服器',
+				mcpMarkOk: '正常',
+				mcpMarkAlert: '異常',
+				mcpSourceConfig: '設定',
+				mcpSourceRow: '伺服器行',
+				mcpSourcePlugin: '外掛',
+				mcpEdit: '編輯',
+				mcpCancel: '取消',
+				mcpConfirmDelete: '確認刪除？',
+				mcpEntryConflict: '{name} 在列出後被修改，清單已顯示目前條目，請核對後重試。',
+				mcpPluginHint: '由外掛註冊：請在所屬外掛的設定處管理該條目。',
+				mcpRowHint: '伺服器行：以該行的「disabled」欄位停用；可在此或 Profile 中編輯。',
 				tabDispatch: '派發',
 				tabIntent: '意圖',
 				tabConstraints: '約束',
@@ -2148,6 +2375,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'コンテキストトリム',
 				tabGeneral: '一般',
 				saveConflictTabs: '設定が他から変更されました。すべてのタブの未保存の変更を破棄してください',
+				tabMcp: 'MCP',
+				mcpDescription: 'DSH 内蔵の MCP マネージャーのサーバーを設定します。このタブは単独で保存でき、保存後は再起動なしですぐに反映されます。他のタブの保存はこれらのサーバーに影響しません。',
+				mcpLoading: '読み込み中…',
+				mcpLoadFailed: 'MCP 設定を読み込めませんでした',
+				mcpErrNetwork: 'ホストに接続できません。DSH が起動しているか確認してください。',
+				mcpRetry: '再試行',
+				mcpUnavailable: 'MCP マネージャーは利用できません',
+				mcpEmpty: 'MCP サーバーはまだ設定されていません。',
+				mcpName: 'サーバー名',
+				mcpTransport: 'トランスポート',
+				mcpAdd: '追加',
+				mcpErrName: '名前は 1〜32 文字の英数字、アンダースコア、ハイフンで指定してください',
+				mcpErrExists: 'その名前は既に存在します',
+				mcpProbe: 'テスト',
+				mcpProbing: 'テスト中…',
+				mcpRestart: '再起動',
+				mcpRestarted: '再起動しました',
+				mcpRemove: '削除',
+				mcpCommand: 'コマンド',
+				mcpCommandHelp: '実行ファイル（PATH 上の名前も可）。${credential:REF} テンプレート展開に対応',
+				mcpArgs: '引数',
+				mcpArgsHelp: '空白区切り。引用符でグループ化できます',
+				mcpEnv: '環境変数',
+				mcpEnvHelp: '1 行に 1 つの KEY=VALUE。${credential:REF} に対応',
+				mcpCwd: '作業ディレクトリ',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'http:// または https:// のエンドポイント',
+				mcpHeaders: 'ヘッダー',
+				mcpHeadersHelp: '1 行に 1 つの KEY=VALUE',
+				mcpAdvanced: '詳細',
+				mcpStartupTimeout: '起動タイムアウト（ミリ秒）',
+				mcpToolCallTimeout: 'ツール呼び出しタイムアウト（ミリ秒、空欄で既定値）',
+				mcpToolLoading: 'ツールの読み込み',
+				mcpProbeFail: 'テスト失敗',
+				mcpProbeOk: 'テスト成功: {count} 個のツール、{ms} ミリ秒',
+				mcpProbeTruncated: '（ツール一覧は切り詰められました）',
+				mcpErrCommand: 'コマンドを入力してください',
+				mcpErrUrl: 'URL を入力してください',
+				mcpErrUrlInvalid: 'URL は http:// または https:// で始まる必要があります',
+				mcpErrTimeout: 'タイムアウトは正の整数である必要があります',
+				mcpErrArgs: '閉じられていない引用符があります',
+				mcpErrLines: '各行は KEY=VALUE の形式である必要があります',
+				mcpStatusNotSaved: '未保存',
+				mcpStatusConnected: '接続済み',
+				mcpStatusConnecting: '接続中',
+				mcpStatusReconnecting: '再接続中',
+				mcpStatusCredentials: '資格情報待ち',
+				mcpStatusAuthorization: '承認待ち',
+				mcpStatusFailed: '失敗',
+				mcpStatusDisabled: '無効',
+				mcpStatusClosed: '未接続',
+				mcpTools: '{count} 個のツール',
+				mcpConflict: '設定が他の場所で変更されたため、最新版を読み込みました。確認して再度保存してください',
+				mcpSaved: '保存しました',
+				mcpAddTitle: 'MCP サーバーを追加',
+				mcpAddHelp: '新しいサーバーはここで入力してテストします。保存すると上の一覧に移り、以後は上で編集します。',
+				mcpInventoryTitle: 'この Profile のサーバー',
+				mcpInventoryHelp: 'この Profile が宣言するすべての MCP サーバー（マネージャーの設定、サーバー行、プラグイン登録）を表示します。ここでの変更は即時に個別保存されて反映されます。プラグインが登録したサーバーはここでテストと再起動ができますが、エントリの管理はそのプラグインの設定で行います。',
+				mcpInventoryEmpty: 'この Profile は MCP サーバーを宣言していません。',
+				mcpRescan: '再スキャン',
+				mcpRescanning: '再スキャン中…',
+				mcpRescanOk: '再スキャン完了：{count} 台のサーバー',
+				mcpMarkOk: '正常',
+				mcpMarkAlert: '要対応',
+				mcpSourceConfig: '設定',
+				mcpSourceRow: 'サーバー行',
+				mcpSourcePlugin: 'プラグイン',
+				mcpEdit: '編集',
+				mcpCancel: 'キャンセル',
+				mcpConfirmDelete: '削除しますか？',
+				mcpEntryConflict: '{name} は一覧表示後に変更されました。一覧は現在のエントリを示しています。確認してからやり直してください。',
+				mcpPluginHint: 'プラグインが登録しています。エントリはそのプラグインの設定で管理してください。',
+				mcpRowHint: 'サーバー行です。無効にするにはその行の “disabled” フィールドを使います。編集はここまたは Profile で行えます。',
 				tabDispatch: 'ディスパッチ',
 				tabIntent: 'インテント',
 				tabConstraints: '制約',
@@ -2475,6 +2775,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: '컨텍스트 트림',
 				tabGeneral: '일반',
 				saveConflictTabs: '설정이 다른 곳에서 변경되었습니다. 모든 탭의 저장 안 된 변경을 먼저 버리세요',
+				tabMcp: 'MCP',
+				mcpDescription: 'DSH 내장 MCP 관리자의 서버를 설정합니다. 이 탭은 단독으로 저장되며 저장 즉시 재시작 없이 적용됩니다. 다른 탭을 저장해도 이 서버들에는 영향이 없습니다.',
+				mcpLoading: '불러오는 중…',
+				mcpLoadFailed: 'MCP 설정을 불러오지 못했습니다',
+				mcpErrNetwork: '호스트에 연결할 수 없습니다. DSH가 계속 실행 중인지 확인하세요.',
+				mcpRetry: '다시 시도',
+				mcpUnavailable: 'MCP 관리자를 사용할 수 없습니다',
+				mcpEmpty: '아직 구성된 MCP 서버가 없습니다.',
+				mcpName: '서버 이름',
+				mcpTransport: '전송 방식',
+				mcpAdd: '추가',
+				mcpErrName: '이름은 1~32자의 영문, 숫자, 밑줄, 하이픈이어야 합니다',
+				mcpErrExists: '이미 존재하는 이름입니다',
+				mcpProbe: '테스트',
+				mcpProbing: '테스트 중…',
+				mcpRestart: '다시 시작',
+				mcpRestarted: '다시 시작됨',
+				mcpRemove: '제거',
+				mcpCommand: '명령',
+				mcpCommandHelp: '실행 파일(PATH의 이름 가능). ${credential:REF} 템플릿 지원',
+				mcpArgs: '인수',
+				mcpArgsHelp: '공백으로 구분, 따옴표로 묶기 가능',
+				mcpEnv: '환경 변수',
+				mcpEnvHelp: '한 줄에 KEY=VALUE 하나, ${credential:REF} 지원',
+				mcpCwd: '작업 디렉터리',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'http:// 또는 https:// 엔드포인트',
+				mcpHeaders: '헤더',
+				mcpHeadersHelp: '한 줄에 KEY=VALUE 하나',
+				mcpAdvanced: '고급',
+				mcpStartupTimeout: '시작 시간 제한(ms)',
+				mcpToolCallTimeout: '도구 호출 시간 제한(ms, 비워 두면 기본값)',
+				mcpToolLoading: '도구 불러오기',
+				mcpProbeFail: '테스트 실패',
+				mcpProbeOk: '테스트 통과: 도구 {count}개, {ms}밀리초',
+				mcpProbeTruncated: '(도구 목록 잘림)',
+				mcpErrCommand: '명령을 입력하세요',
+				mcpErrUrl: 'URL을 입력하세요',
+				mcpErrUrlInvalid: 'URL은 http:// 또는 https://로 시작해야 합니다',
+				mcpErrTimeout: '시간 제한은 양의 정수여야 합니다',
+				mcpErrArgs: '닫히지 않은 따옴표가 있습니다',
+				mcpErrLines: '각 줄은 KEY=VALUE 형식이어야 합니다',
+				mcpStatusNotSaved: '저장 안 됨',
+				mcpStatusConnected: '연결됨',
+				mcpStatusConnecting: '연결 중',
+				mcpStatusReconnecting: '재연결 중',
+				mcpStatusCredentials: '자격 증명 대기',
+				mcpStatusAuthorization: '인증 대기',
+				mcpStatusFailed: '실패',
+				mcpStatusDisabled: '비활성화됨',
+				mcpStatusClosed: '연결 안 됨',
+				mcpTools: '도구 {count}개',
+				mcpConflict: '설정이 다른 곳에서 변경되어 최신 버전을 불러왔습니다. 확인 후 다시 저장하세요',
+				mcpSaved: '저장됨',
+				mcpAddTitle: 'MCP 서버 추가',
+				mcpAddHelp: '새 서버는 여기서 입력하고 테스트합니다. 저장하면 위 목록으로 이동하며 이후에는 위에서 편집합니다.',
+				mcpInventoryTitle: '이 Profile 의 서버',
+				mcpInventoryHelp: '이 Profile 이 선언한 모든 MCP 서버(관리자 설정, 서버 행, 플러그인 등록)를 표시합니다. 여기서 수정하면 즉시 개별 저장되어 적용됩니다. 플러그인이 등록한 서버는 여기서 테스트와 재시작을 할 수 있지만 항목 관리는 해당 플러그인 설정에서 하십시오.',
+				mcpInventoryEmpty: '이 Profile 은 MCP 서버를 선언하지 않았습니다.',
+				mcpRescan: '다시 검색',
+				mcpRescanning: '다시 검색 중…',
+				mcpRescanOk: '다시 검색 완료: 서버 {count}개',
+				mcpMarkOk: '정상',
+				mcpMarkAlert: '주의 필요',
+				mcpSourceConfig: '설정',
+				mcpSourceRow: '서버 행',
+				mcpSourcePlugin: '플러그인',
+				mcpEdit: '편집',
+				mcpCancel: '취소',
+				mcpConfirmDelete: '삭제할까요?',
+				mcpEntryConflict: '{name}이(가) 목록 표시 후 변경되었습니다. 목록은 현재 항목을 보여 주므로 확인 후 다시 시도하십시오.',
+				mcpPluginHint: '플러그인이 등록한 서버입니다. 항목은 해당 플러그인 설정에서 관리하십시오.',
+				mcpRowHint: '서버 행입니다. 끄려면 해당 행의 “disabled” 필드를 사용하십시오. 여기 또는 Profile 에서 편집할 수 있습니다.',
 				tabDispatch: '디스패치',
 				tabIntent: '의도',
 				tabConstraints: '제약',
@@ -2794,6 +3167,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Kontext-Trim',
 				tabGeneral: 'Allgemein',
 				saveConflictTabs: 'Einstellungen wurden anders geändert – verwerfe zuerst die ungespeicherten Änderungen aller Tabs',
+				tabMcp: 'MCP',
+				mcpDescription: 'Server des eingebauten DSH-MCP-Managers konfigurieren. Dieser Tab wird eigenständig gespeichert und wirkt sofort ohne Neustart; das Speichern anderer Tabs berührt diese Server nie.',
+				mcpLoading: 'Wird geladen…',
+				mcpLoadFailed: 'Die MCP-Konfiguration konnte nicht geladen werden',
+				mcpErrNetwork: 'Keine Verbindung zum Host; prüfe, ob DSH noch läuft.',
+				mcpRetry: 'Erneut versuchen',
+				mcpUnavailable: 'Der MCP-Manager ist nicht verfügbar',
+				mcpEmpty: 'Noch keine MCP-Server konfiguriert.',
+				mcpName: 'Servername',
+				mcpTransport: 'Transport',
+				mcpAdd: 'Hinzufügen',
+				mcpErrName: 'Der Name muss aus 1–32 Buchstaben, Ziffern, Unterstrichen oder Bindestrichen bestehen',
+				mcpErrExists: 'Dieser Name existiert bereits',
+				mcpProbe: 'Testen',
+				mcpProbing: 'Wird getestet…',
+				mcpRestart: 'Neu starten',
+				mcpRestarted: 'neu gestartet',
+				mcpRemove: 'Entfernen',
+				mcpCommand: 'Befehl',
+				mcpCommandHelp: 'Das Programm (ein Name auf dem PATH genügt); ${credential:REF}-Vorlagen werden aufgelöst',
+				mcpArgs: 'Argumente',
+				mcpArgsHelp: 'Durch Leerzeichen getrennt; Anführungszeichen gruppieren',
+				mcpEnv: 'Umgebungsvariablen',
+				mcpEnvHelp: 'Ein KEY=VALUE pro Zeile; ${credential:REF} unterstützt',
+				mcpCwd: 'Arbeitsverzeichnis',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Ein http://- oder https://-Endpunkt',
+				mcpHeaders: 'Header',
+				mcpHeadersHelp: 'Ein KEY=VALUE pro Zeile',
+				mcpAdvanced: 'Erweitert',
+				mcpStartupTimeout: 'Start-Timeout (ms)',
+				mcpToolCallTimeout: 'Timeout für Tool-Aufrufe (ms, leer = Standardwert)',
+				mcpToolLoading: 'Tool-Laden',
+				mcpProbeFail: 'Test fehlgeschlagen',
+				mcpProbeOk: 'Test bestanden: {count} Tools in {ms} ms',
+				mcpProbeTruncated: '(Tool-Liste gekürzt)',
+				mcpErrCommand: 'Befehl eingeben',
+				mcpErrUrl: 'URL eingeben',
+				mcpErrUrlInvalid: 'Die URL muss mit http:// oder https:// beginnen',
+				mcpErrTimeout: 'Ein Timeout muss eine positive ganze Zahl sein',
+				mcpErrArgs: 'Ein Argument hat ein nicht geschlossenes Anführungszeichen',
+				mcpErrLines: 'Jede Zeile muss KEY=VALUE sein',
+				mcpStatusNotSaved: 'nicht gespeichert',
+				mcpStatusConnected: 'verbunden',
+				mcpStatusConnecting: 'verbindet',
+				mcpStatusReconnecting: 'verbindet erneut',
+				mcpStatusCredentials: 'wartet auf Zugangsdaten',
+				mcpStatusAuthorization: 'wartet auf Autorisierung',
+				mcpStatusFailed: 'fehlgeschlagen',
+				mcpStatusDisabled: 'deaktiviert',
+				mcpStatusClosed: 'nicht verbunden',
+				mcpTools: '{count} Tools',
+				mcpConflict: 'Die Konfiguration wurde anderswo geändert; die aktuelle Fassung ist geladen, prüfen und erneut speichern',
+				mcpSaved: 'Gespeichert',
+				mcpAddTitle: 'Einen MCP-Server hinzufügen',
+				mcpAddHelp: 'Einen neuen Server hier ausfüllen und testen; nach dem Speichern wandert er in die Liste oben und wird von da an dort bearbeitet.',
+				mcpInventoryTitle: 'Server in diesem Profil',
+				mcpInventoryHelp: 'Jeder MCP-Server, den dieses Profil deklariert: Manager-Konfiguration, Server-Zeilen und Plugin-Registrierungen. Jede Änderung hier wird sofort mit ihrem eigenen Speichern wirksam; ein von einem Plugin registrierter Server kann hier getestet und neu gestartet, aber nur in der Konfiguration dieses Plugins verwaltet werden.',
+				mcpInventoryEmpty: 'Dieses Profil deklariert keinen MCP-Server.',
+				mcpRescan: 'Neu einlesen',
+				mcpRescanning: 'Einlesen…',
+				mcpRescanOk: 'Einlesen abgeschlossen: {count} Server',
+				mcpMarkOk: 'In Ordnung',
+				mcpMarkAlert: 'Braucht Aufmerksamkeit',
+				mcpSourceConfig: 'Konfiguration',
+				mcpSourceRow: 'Server-Zeile',
+				mcpSourcePlugin: 'Plugin',
+				mcpEdit: 'Bearbeiten',
+				mcpCancel: 'Abbrechen',
+				mcpConfirmDelete: 'Löschen?',
+				mcpEntryConflict: '{name} wurde seit dem Einlesen geändert; die Liste zeigt den aktuellen Eintrag – prüfen und wiederholen.',
+				mcpPluginHint: 'Von einem Plugin registriert: den Eintrag in der Konfiguration dieses Plugins verwalten.',
+				mcpRowHint: 'Eine Server-Zeile: über das Feld „disabled“ der Zeile abschalten; hier oder im Profil bearbeiten.',
 				tabDispatch: 'Dispatch',
 				tabIntent: 'Intent',
 				tabConstraints: 'Constraints',
@@ -3116,6 +3562,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Recorte de contexto',
 				tabGeneral: 'General',
 				saveConflictTabs: 'La configuración cambió en otro lugar: descarta primero los cambios sin guardar de todas las pestañas',
+				tabMcp: 'MCP',
+				mcpDescription: 'Configura los servidores del gestor MCP integrado de DSH. Esta pestaña se guarda por su cuenta y se aplica de inmediato sin reiniciar; guardar otras pestañas nunca afecta a estos servidores.',
+				mcpLoading: 'Cargando…',
+				mcpLoadFailed: 'No se pudo cargar la configuración MCP',
+				mcpErrNetwork: 'Sin conexión con el host; comprueba que DSH sigue en ejecución.',
+				mcpRetry: 'Reintentar',
+				mcpUnavailable: 'El gestor MCP no está disponible',
+				mcpEmpty: 'Aún no hay servidores MCP configurados.',
+				mcpName: 'Nombre del servidor',
+				mcpTransport: 'Transporte',
+				mcpAdd: 'Añadir',
+				mcpErrName: 'El nombre debe tener 1–32 letras, dígitos, guiones bajos o guiones',
+				mcpErrExists: 'Ese nombre ya existe',
+				mcpProbe: 'Probar',
+				mcpProbing: 'Probando…',
+				mcpRestart: 'Reiniciar',
+				mcpRestarted: 'reiniciado',
+				mcpRemove: 'Quitar',
+				mcpCommand: 'Comando',
+				mcpCommandHelp: 'El ejecutable (vale un nombre del PATH); las plantillas ${credential:REF} se expanden',
+				mcpArgs: 'Argumentos',
+				mcpArgsHelp: 'Separados por espacios; las comillas agrupan',
+				mcpEnv: 'Variables de entorno',
+				mcpEnvHelp: 'Un KEY=VALUE por línea; admite ${credential:REF}',
+				mcpCwd: 'Directorio de trabajo',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Un punto de acceso http:// o https://',
+				mcpHeaders: 'Cabeceras',
+				mcpHeadersHelp: 'Un KEY=VALUE por línea',
+				mcpAdvanced: 'Avanzado',
+				mcpStartupTimeout: 'Tiempo de espera de inicio (ms)',
+				mcpToolCallTimeout: 'Tiempo de espera de llamadas a herramientas (ms, vacío = valor por defecto)',
+				mcpToolLoading: 'Carga de herramientas',
+				mcpProbeFail: 'La prueba falló',
+				mcpProbeOk: 'Prueba superada: {count} herramientas en {ms} ms',
+				mcpProbeTruncated: '(lista de herramientas truncada)',
+				mcpErrCommand: 'Introduce un comando',
+				mcpErrUrl: 'Introduce una URL',
+				mcpErrUrlInvalid: 'La URL debe empezar por http:// o https://',
+				mcpErrTimeout: 'El tiempo de espera debe ser un entero positivo',
+				mcpErrArgs: 'Un argumento tiene comillas sin cerrar',
+				mcpErrLines: 'Cada línea debe tener el formato KEY=VALUE',
+				mcpStatusNotSaved: 'sin guardar',
+				mcpStatusConnected: 'conectado',
+				mcpStatusConnecting: 'conectando',
+				mcpStatusReconnecting: 'reconectando',
+				mcpStatusCredentials: 'esperando credenciales',
+				mcpStatusAuthorization: 'esperando autorización',
+				mcpStatusFailed: 'fallido',
+				mcpStatusDisabled: 'desactivado',
+				mcpStatusClosed: 'sin conexión',
+				mcpTools: '{count} herramientas',
+				mcpConflict: 'La configuración cambió en otro lugar; se cargó la versión más reciente, revísala y vuelve a guardar',
+				mcpSaved: 'Guardado',
+				mcpAddTitle: 'Añadir un servidor MCP',
+				mcpAddHelp: 'Rellena y prueba aquí un servidor nuevo; al guardarlo pasa a la lista de arriba, donde se edita a partir de entonces.',
+				mcpInventoryTitle: 'Servidores de este perfil',
+				mcpInventoryHelp: 'Cada servidor MCP que declara este perfil: configuración del gestor, filas de servidor y registros de plugins. Cada cambio aquí surte efecto al instante con su propio guardado; un servidor registrado por un plugin puede probarse y reiniciarse aquí, pero se gestiona donde se configura ese plugin.',
+				mcpInventoryEmpty: 'Este perfil no declara ningún servidor MCP.',
+				mcpRescan: 'Volver a examinar',
+				mcpRescanning: 'Examinando de nuevo…',
+				mcpRescanOk: 'Volver a examinar completado: {count} servidores',
+				mcpMarkOk: 'En buen estado',
+				mcpMarkAlert: 'Requiere atención',
+				mcpSourceConfig: 'configuración',
+				mcpSourceRow: 'fila de servidor',
+				mcpSourcePlugin: 'plugin',
+				mcpEdit: 'Editar',
+				mcpCancel: 'Cancelar',
+				mcpConfirmDelete: '¿Eliminar?',
+				mcpEntryConflict: '{name} cambió tras mostrar la lista; la lista muestra la entrada actual: revísala y repite.',
+				mcpPluginHint: 'Registrado por un plugin: gestiona la entrada donde se configura ese plugin.',
+				mcpRowHint: 'Una fila de servidor: desactívala con el campo «disabled» de la fila; edítala aquí o en el perfil.',
 				tabDispatch: 'Despacho',
 				tabIntent: 'Intención',
 				tabConstraints: 'Restricciones',
@@ -3439,6 +3958,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Rognage du contexte',
 				tabGeneral: 'Général',
 				saveConflictTabs: 'Les paramètres ont été modifiés ailleurs — abandonnez d’abord les modifications non enregistrées de tous les onglets',
+				tabMcp: 'MCP',
+				mcpDescription: 'Configure les serveurs du gestionnaire MCP intégré de DSH. Cet onglet enregistre séparément et prend effet immédiatement, sans redémarrage ; enregistrer les autres onglets ne touche jamais ces serveurs.',
+				mcpLoading: 'Chargement…',
+				mcpLoadFailed: 'Impossible de charger la configuration MCP',
+				mcpErrNetwork: 'Aucune connexion à l’hôte ; vérifie que DSH est toujours en cours d’exécution.',
+				mcpRetry: 'Réessayer',
+				mcpUnavailable: 'Le gestionnaire MCP est indisponible',
+				mcpEmpty: 'Aucun serveur MCP configuré pour le moment.',
+				mcpName: 'Nom du serveur',
+				mcpTransport: 'Transport',
+				mcpAdd: 'Ajouter',
+				mcpErrName: 'Le nom doit contenir 1 à 32 lettres, chiffres, tirets bas ou tirets',
+				mcpErrExists: 'Ce nom existe déjà',
+				mcpProbe: 'Tester',
+				mcpProbing: 'Test en cours…',
+				mcpRestart: 'Redémarrer',
+				mcpRestarted: 'redémarré',
+				mcpRemove: 'Supprimer',
+				mcpCommand: 'Commande',
+				mcpCommandHelp: 'Le programme exécutable (un nom du PATH suffit) ; les gabarits ${credential:REF} sont développés',
+				mcpArgs: 'Arguments',
+				mcpArgsHelp: 'Séparés par des espaces ; les guillemets regroupent',
+				mcpEnv: 'Variables',
+				mcpEnvHelp: 'Un KEY=VALUE par ligne ; ${credential:REF} pris en charge',
+				mcpCwd: 'Répertoire de travail',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Un point de terminaison http:// ou https://',
+				mcpHeaders: 'En-têtes',
+				mcpHeadersHelp: 'Un KEY=VALUE par ligne',
+				mcpAdvanced: 'Avancé',
+				mcpStartupTimeout: 'Délai de démarrage (ms)',
+				mcpToolCallTimeout: 'Délai des appels aux outils (ms, vide = valeur par défaut)',
+				mcpToolLoading: 'Chargement des outils',
+				mcpProbeFail: 'Échec du test',
+				mcpProbeOk: 'Test réussi : {count} outils en {ms} ms',
+				mcpProbeTruncated: '(liste des outils tronquée)',
+				mcpErrCommand: 'Saisissez une commande',
+				mcpErrUrl: 'Saisissez une URL',
+				mcpErrUrlInvalid: 'L\'URL doit commencer par http:// ou https://',
+				mcpErrTimeout: 'Un délai doit être un entier positif',
+				mcpErrArgs: 'Un argument contient un guillemet non fermé',
+				mcpErrLines: 'Chaque ligne doit être au format KEY=VALUE',
+				mcpStatusNotSaved: 'non enregistré',
+				mcpStatusConnected: 'connecté',
+				mcpStatusConnecting: 'connexion',
+				mcpStatusReconnecting: 'reconnexion',
+				mcpStatusCredentials: 'en attente des identifiants',
+				mcpStatusAuthorization: 'en attente d\'autorisation',
+				mcpStatusFailed: 'échec',
+				mcpStatusDisabled: 'désactivé',
+				mcpStatusClosed: 'déconnecté',
+				mcpTools: '{count} outils',
+				mcpConflict: 'La configuration a été modifiée ailleurs ; la dernière version est chargée, vérifiez-la puis enregistrez de nouveau',
+				mcpSaved: 'Enregistré',
+				mcpAddTitle: 'Ajouter un serveur MCP',
+				mcpAddHelp: 'Saisissez et testez ici un serveur nouveau ; une fois enregistré, il passe dans la liste ci-dessus, où il se modifie ensuite.',
+				mcpInventoryTitle: 'Serveurs de ce profil',
+				mcpInventoryHelp: 'Chaque serveur MCP que ce profil déclare : configuration du gestionnaire, lignes de serveur et enregistrements de plugins. Chaque modification ici prend effet immédiatement avec son propre enregistrement ; un serveur enregistré par un plugin peut être testé et redémarré ici, mais se gère là où ce plugin est configuré.',
+				mcpInventoryEmpty: 'Ce profil ne déclare aucun serveur MCP.',
+				mcpRescan: 'Réexaminer',
+				mcpRescanning: 'Réexamen…',
+				mcpRescanOk: 'Réexamen terminé : {count} serveurs',
+				mcpMarkOk: 'En bon état',
+				mcpMarkAlert: 'À surveiller',
+				mcpSourceConfig: 'configuration',
+				mcpSourceRow: 'ligne de serveur',
+				mcpSourcePlugin: 'plugin',
+				mcpEdit: 'Modifier',
+				mcpCancel: 'Annuler',
+				mcpConfirmDelete: 'Supprimer ?',
+				mcpEntryConflict: '{name} a changé depuis l’affichage de la liste ; la liste montre l’entrée actuelle — vérifiez puis répétez.',
+				mcpPluginHint: 'Enregistré par un plugin : gérez l’entrée là où ce plugin est configuré.',
+				mcpRowHint: 'Une ligne de serveur : désactivez-la avec le champ « disabled » de la ligne ; modifiez-la ici ou dans le profil.',
 				tabDispatch: 'Dispatch',
 				tabIntent: 'Intention',
 				tabConstraints: 'Contraintes',
@@ -3762,6 +4354,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Riduzione del contesto',
 				tabGeneral: 'Generale',
 				saveConflictTabs: 'Le impostazioni sono state modificate altrove — scarta prima le modifiche non salvate di tutte le schede',
+				tabMcp: 'MCP',
+				mcpDescription: 'Configura i server del gestore MCP integrato di DSH. Questa scheda si salva da sola e ha effetto subito, senza riavvio; salvare le altre schede non tocca mai questi server.',
+				mcpLoading: 'Caricamento…',
+				mcpLoadFailed: 'Impossibile caricare la configurazione MCP',
+				mcpErrNetwork: 'Nessuna connessione all’host; verifica che DSH sia ancora in esecuzione.',
+				mcpRetry: 'Riprova',
+				mcpUnavailable: 'Il gestore MCP non è disponibile',
+				mcpEmpty: 'Nessun server MCP configurato.',
+				mcpName: 'Nome del server',
+				mcpTransport: 'Trasporto',
+				mcpAdd: 'Aggiungi',
+				mcpErrName: 'Il nome deve avere 1–32 lettere, cifre, trattini bassi o trattini',
+				mcpErrExists: 'Questo nome esiste già',
+				mcpProbe: 'Prova',
+				mcpProbing: 'Test in corso…',
+				mcpRestart: 'Riavvia',
+				mcpRestarted: 'riavviato',
+				mcpRemove: 'Rimuovi',
+				mcpCommand: 'Comando',
+				mcpCommandHelp: 'Il programma eseguibile (basta un nome nel PATH); i modelli ${credential:REF} vengono espansi',
+				mcpArgs: 'Argomenti',
+				mcpArgsHelp: 'Separati da spazi; le virgolette raggruppano',
+				mcpEnv: 'Variabili d\'ambiente',
+				mcpEnvHelp: 'Un KEY=VALUE per riga; ${credential:REF} supportato',
+				mcpCwd: 'Directory di lavoro',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Un endpoint http:// o https://',
+				mcpHeaders: 'Intestazioni',
+				mcpHeadersHelp: 'Un KEY=VALUE per riga',
+				mcpAdvanced: 'Avanzate',
+				mcpStartupTimeout: 'Timeout di avvio (ms)',
+				mcpToolCallTimeout: 'Timeout delle chiamate agli strumenti (ms, vuoto = predefinito)',
+				mcpToolLoading: 'Caricamento degli strumenti',
+				mcpProbeFail: 'Test non riuscito',
+				mcpProbeOk: 'Test riuscito: {count} strumenti in {ms} ms',
+				mcpProbeTruncated: '(elenco degli strumenti troncato)',
+				mcpErrCommand: 'Inserisci un comando',
+				mcpErrUrl: 'Inserisci un URL',
+				mcpErrUrlInvalid: 'L\'URL deve iniziare con http:// o https://',
+				mcpErrTimeout: 'Un timeout deve essere un intero positivo',
+				mcpErrArgs: 'Un argomento contiene virgolette non chiuse',
+				mcpErrLines: 'Ogni riga deve essere nel formato KEY=VALUE',
+				mcpStatusNotSaved: 'non salvato',
+				mcpStatusConnected: 'connesso',
+				mcpStatusConnecting: 'connessione',
+				mcpStatusReconnecting: 'riconnessione',
+				mcpStatusCredentials: 'in attesa di credenziali',
+				mcpStatusAuthorization: 'in attesa di autorizzazione',
+				mcpStatusFailed: 'errore',
+				mcpStatusDisabled: 'disattivato',
+				mcpStatusClosed: 'non connesso',
+				mcpTools: '{count} strumenti',
+				mcpConflict: 'La configurazione è cambiata altrove; è stata caricata la versione più recente, controllala e salva di nuovo',
+				mcpSaved: 'Salvato',
+				mcpAddTitle: 'Aggiungere un server MCP',
+				mcpAddHelp: 'Compila e prova qui un server nuovo; una volta salvato passa nell’elenco qui sopra, dove da allora si modifica.',
+				mcpInventoryTitle: 'Server di questo profilo',
+				mcpInventoryHelp: 'Ogni server MCP dichiarato da questo profilo: configurazione del gestore, righe server e registrazioni dei plugin. Ogni modifica qui ha effetto subito con il proprio salvataggio; un server registrato da un plugin può essere testato e riavviato qui, ma si gestisce dove quel plugin è configurato.',
+				mcpInventoryEmpty: 'Questo profilo non dichiara alcun server MCP.',
+				mcpRescan: 'Rileggi',
+				mcpRescanning: 'Lettura in corso…',
+				mcpRescanOk: 'Lettura completata: {count} server',
+				mcpMarkOk: 'In salute',
+				mcpMarkAlert: 'Richiede attenzione',
+				mcpSourceConfig: 'configurazione',
+				mcpSourceRow: 'riga server',
+				mcpSourcePlugin: 'plugin',
+				mcpEdit: 'Modifica',
+				mcpCancel: 'Annulla',
+				mcpConfirmDelete: 'Eliminare?',
+				mcpEntryConflict: '{name} è cambiato dopo la lettura dell’elenco; l’elenco mostra la voce attuale: controlla e ripeti.',
+				mcpPluginHint: 'Registrato da un plugin: gestisci la voce dove quel plugin è configurato.',
+				mcpRowHint: 'Una riga server: disattivala con il campo “disabled” della riga; modificala qui o nel profilo.',
 				tabDispatch: 'Dispatch',
 				tabIntent: 'Intent',
 				tabConstraints: 'Vincoli',
@@ -4085,6 +4750,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Corte de contexto',
 				tabGeneral: 'Geral',
 				saveConflictTabs: 'As configurações foram alteradas em outro lugar — descarte primeiro as alterações não salvas de todas as abas',
+				tabMcp: 'MCP',
+				mcpDescription: 'Configure os servidores do gerenciador MCP integrado do DSH. Esta aba é salva por conta própria e entra em vigor imediatamente, sem reiniciar; salvar as outras abas nunca afeta estes servidores.',
+				mcpLoading: 'Carregando…',
+				mcpLoadFailed: 'Falha ao carregar a configuração MCP',
+				mcpErrNetwork: 'Sem conexão com o host; verifique se o DSH ainda está em execução.',
+				mcpRetry: 'Tentar novamente',
+				mcpUnavailable: 'O gerenciador MCP está indisponível',
+				mcpEmpty: 'Nenhum servidor MCP configurado ainda.',
+				mcpName: 'Nome do servidor',
+				mcpTransport: 'Transporte',
+				mcpAdd: 'Adicionar',
+				mcpErrName: 'O nome deve ter 1–32 letras, dígitos, sublinhados ou hífens',
+				mcpErrExists: 'Esse nome já existe',
+				mcpProbe: 'Testar',
+				mcpProbing: 'Testando…',
+				mcpRestart: 'Reiniciar',
+				mcpRestarted: 'reiniciado',
+				mcpRemove: 'Remover',
+				mcpCommand: 'Comando',
+				mcpCommandHelp: 'O executável (um nome no PATH basta); modelos ${credential:REF} são expandidos',
+				mcpArgs: 'Argumentos',
+				mcpArgsHelp: 'Separados por espaços; aspas agrupam',
+				mcpEnv: 'Variáveis de ambiente',
+				mcpEnvHelp: 'Um KEY=VALUE por linha; ${credential:REF} suportado',
+				mcpCwd: 'Diretório de trabalho',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Um ponto de extremidade http:// ou https://',
+				mcpHeaders: 'Cabeçalhos',
+				mcpHeadersHelp: 'Um KEY=VALUE por linha',
+				mcpAdvanced: 'Avançado',
+				mcpStartupTimeout: 'Tempo limite de inicialização (ms)',
+				mcpToolCallTimeout: 'Tempo limite das chamadas de ferramenta (ms, vazio = padrão)',
+				mcpToolLoading: 'Carregamento de ferramentas',
+				mcpProbeFail: 'Falha no teste',
+				mcpProbeOk: 'Teste aprovado: {count} ferramentas em {ms} ms',
+				mcpProbeTruncated: '(lista de ferramentas truncada)',
+				mcpErrCommand: 'Informe um comando',
+				mcpErrUrl: 'Informe uma URL',
+				mcpErrUrlInvalid: 'A URL deve começar com http:// ou https://',
+				mcpErrTimeout: 'Um tempo limite deve ser um inteiro positivo',
+				mcpErrArgs: 'Um argumento tem aspas não fechadas',
+				mcpErrLines: 'Cada linha deve estar no formato KEY=VALUE',
+				mcpStatusNotSaved: 'não salvo',
+				mcpStatusConnected: 'conectado',
+				mcpStatusConnecting: 'conectando',
+				mcpStatusReconnecting: 'reconectando',
+				mcpStatusCredentials: 'aguardando credenciais',
+				mcpStatusAuthorization: 'aguardando autorização',
+				mcpStatusFailed: 'falhou',
+				mcpStatusDisabled: 'desativado',
+				mcpStatusClosed: 'desconectado',
+				mcpTools: '{count} ferramentas',
+				mcpConflict: 'A configuração mudou em outro lugar; a versão mais recente foi carregada, revise e salve novamente',
+				mcpSaved: 'Salvo',
+				mcpAddTitle: 'Adicionar um servidor MCP',
+				mcpAddHelp: 'Preencha e teste aqui um servidor novo; ao salvar, ele passa para a lista acima, onde passa a ser editado.',
+				mcpInventoryTitle: 'Servidores deste perfil',
+				mcpInventoryHelp: 'Cada servidor MCP que este perfil declara: configuração do gerenciador, linhas de servidor e registros de plugins. Cada alteração aqui entra em vigor imediatamente com seu próprio salvamento; um servidor registrado por um plugin pode ser testado e reiniciado aqui, mas é gerenciado onde esse plugin é configurado.',
+				mcpInventoryEmpty: 'Este perfil não declara nenhum servidor MCP.',
+				mcpRescan: 'Examinar novamente',
+				mcpRescanning: 'Examinando novamente…',
+				mcpRescanOk: 'Exame concluído: {count} servidores',
+				mcpMarkOk: 'Em bom estado',
+				mcpMarkAlert: 'Requer atenção',
+				mcpSourceConfig: 'configuração',
+				mcpSourceRow: 'linha de servidor',
+				mcpSourcePlugin: 'plugin',
+				mcpEdit: 'Editar',
+				mcpCancel: 'Cancelar',
+				mcpConfirmDelete: 'Excluir?',
+				mcpEntryConflict: '{name} mudou desde a listagem; a lista mostra a entrada atual — revise e repita.',
+				mcpPluginHint: 'Registrado por um plugin: gerencie a entrada onde esse plugin é configurado.',
+				mcpRowHint: 'Uma linha de servidor: desative-a com o campo “disabled” da linha; edite-a aqui ou no perfil.',
 				tabDispatch: 'Despacho',
 				tabIntent: 'Intenção',
 				tabConstraints: 'Restrições',
@@ -4408,6 +5146,79 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Обрезка контекста',
 				tabGeneral: 'Общие',
 				saveConflictTabs: 'Настройки изменены в другом месте — сначала отмените несохранённые изменения во всех вкладках',
+				tabMcp: 'MCP',
+				mcpDescription: 'Настройка серверов встроенного MCP-менеджера DSH. Вкладка сохраняется отдельно и применяется сразу, без перезапуска; сохранение других вкладок никак не затрагивает эти серверы.',
+				mcpLoading: 'Загрузка…',
+				mcpLoadFailed: 'Не удалось загрузить конфигурацию MCP',
+				mcpErrNetwork: 'Нет соединения с хостом; проверьте, что DSH ещё работает.',
+				mcpRetry: 'Повторить',
+				mcpUnavailable: 'MCP-менеджер недоступен',
+				mcpEmpty: 'Серверы MCP ещё не настроены.',
+				mcpName: 'Имя сервера',
+				mcpTransport: 'Транспорт',
+				mcpAdd: 'Добавить',
+				mcpErrName: 'Имя должно содержать 1–32 буквы, цифры, подчёркивания или дефисы',
+				mcpErrExists: 'Такое имя уже существует',
+				mcpProbe: 'Проверить',
+				mcpProbing: 'Проверка…',
+				mcpRestart: 'Перезапустить',
+				mcpRestarted: 'перезапущен',
+				mcpRemove: 'Удалить',
+				mcpCommand: 'Команда',
+				mcpCommandHelp: 'Исполняемый файл (достаточно имени из PATH); шаблоны ${credential:REF} раскрываются',
+				mcpArgs: 'Аргументы',
+				mcpArgsHelp: 'Через пробел; кавычки группируют',
+				mcpEnv: 'Переменные среды',
+				mcpEnvHelp: 'По одному KEY=VALUE на строку; поддерживается ${credential:REF}',
+				mcpCwd: 'Рабочий каталог',
+				mcpUrl: 'URL',
+				mcpUrlHelp: 'Конечная точка http:// или https://',
+				mcpHeaders: 'Заголовки',
+				mcpHeadersHelp: 'По одному KEY=VALUE на строку',
+				mcpAdvanced: 'Дополнительно',
+				mcpStartupTimeout: 'Тайм-аут запуска (мс)',
+				mcpToolCallTimeout: 'Тайм-аут вызова инструментов (мс, пусто = по умолчанию)',
+				mcpToolLoading: 'Загрузка инструментов',
+				mcpProbeFail: 'Проверка не пройдена',
+				mcpProbeOk: 'Проверка пройдена: инструментов — {count}, время — {ms} мс',
+				mcpProbeTruncated: '(список инструментов обрезан)',
+				mcpErrCommand: 'Введите команду',
+				mcpErrUrl: 'Введите URL',
+				mcpErrUrlInvalid: 'URL должен начинаться с http:// или https://',
+				mcpErrTimeout: 'Тайм-аут должен быть положительным целым числом',
+				mcpErrArgs: 'В аргументе есть незакрытая кавычка',
+				mcpErrLines: 'Каждая строка должна иметь вид KEY=VALUE',
+				mcpStatusNotSaved: 'не сохранён',
+				mcpStatusConnected: 'подключён',
+				mcpStatusConnecting: 'подключение',
+				mcpStatusReconnecting: 'переподключение',
+				mcpStatusCredentials: 'ожидание учётных данных',
+				mcpStatusAuthorization: 'ожидание авторизации',
+				mcpStatusFailed: 'сбой',
+				mcpStatusDisabled: 'отключён',
+				mcpStatusClosed: 'не подключён',
+				mcpTools: 'инструментов: {count}',
+				mcpConflict: 'Конфигурация изменена в другом месте; загружена последняя версия — проверьте и сохраните снова',
+				mcpSaved: 'Сохранено',
+				mcpAddTitle: 'Добавить MCP-сервер',
+				mcpAddHelp: 'Новый сервер заполняется и проверяется здесь; после сохранения он переходит в список выше, где и редактируется далее.',
+				mcpInventoryTitle: 'Серверы этого профиля',
+				mcpInventoryHelp: 'Все MCP-серверы, которые объявляет этот профиль: конфигурация менеджера, строки серверов и регистрации плагинов. Каждое изменение здесь применяется сразу со своим собственным сохранением; сервер, зарегистрированный плагином, можно здесь проверить и перезапустить, но настраивается он там, где настроен этот плагин.',
+				mcpInventoryEmpty: 'Этот профиль не объявляет ни одного MCP-сервера.',
+				mcpRescan: 'Перечитать',
+				mcpRescanning: 'Перечитывание…',
+				mcpRescanOk: 'Перечитывание завершено: серверов — {count}',
+				mcpMarkOk: 'В норме',
+				mcpMarkAlert: 'Требует внимания',
+				mcpSourceConfig: 'конфигурация',
+				mcpSourceRow: 'строка сервера',
+				mcpSourcePlugin: 'плагин',
+				mcpEdit: 'Изменить',
+				mcpCancel: 'Отмена',
+				mcpConfirmDelete: 'Удалить?',
+				mcpEntryConflict: '{name} изменён после вывода списка; список показывает текущую запись — проверьте и повторите.',
+				mcpPluginHint: 'Зарегистрирован плагином: управляйте записью в настройках этого плагина.',
+				mcpRowHint: 'Строка сервера: отключается полем «disabled» этой строки; редактируется здесь или в профиле.',
 				tabDispatch: 'Диспетчеризация',
 				tabIntent: 'Намерение',
 				tabConstraints: 'Ограничения',
@@ -6016,6 +6827,993 @@ window.__ModuleLoader__.load({
 			},
 		};
 
+		// ---- MCP sheet --------------------------------------------------------
+		// The MCP tab edits DSH's own mcp-manager `servers` map (not this plugin's
+		// config), so it runs its own load/draft/save cycle here and the page-level
+		// save bar steps aside while it is shown. A draft entry is probed BEFORE it
+		// is saved; the wire shapes and validation live in host/mcp.js.
+
+		/** Server-name rule mirrored from host/mcp.js (also the tool namespace). */
+		const MCP_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+		const MCP_TRANSPORTS = ['stdio', 'streamable-http'];
+		/** Manager schema default, shown for a new or default-less entry. */
+		const MCP_DEFAULT_STARTUP_TIMEOUT_MS = 30000;
+		/** Live connection state -> i18n label key. */
+		const MCP_STATUS_KEYS = {
+			connected: 'mcpStatusConnected',
+			connecting: 'mcpStatusConnecting',
+			reconnecting: 'mcpStatusReconnecting',
+			'waiting-credentials': 'mcpStatusCredentials',
+			'waiting-authorization': 'mcpStatusAuthorization',
+			failed: 'mcpStatusFailed',
+			disabled: 'mcpStatusDisabled',
+			closed: 'mcpStatusClosed',
+		};
+		/** States that read as trouble (error colour in the status badge). */
+		const MCP_STATUS_ALERT = ['failed', 'reconnecting', 'waiting-credentials', 'waiting-authorization'];
+
+		/** Sorted-key JSON: key order (and an `undefined` left by a transport
+		 * switch) never makes two server maps differ. */
+		function mcpStable(value) {
+			if (Array.isArray(value)) return `[${value.map(mcpStable).join(',')}]`;
+			if (value !== null && typeof value === 'object')
+				return `{${Object.keys(value)
+					.filter((key) => value[key] !== undefined)
+					.sort()
+					.map((key) => `${JSON.stringify(key)}:${mcpStable(value[key])}`)
+					.join(',')}}`;
+			return JSON.stringify(value) ?? 'null';
+		}
+
+		/** "KEY=VALUE" lines -> record. Blank lines and #-comments are skipped; a
+		 * line without "=" makes the whole text invalid (null). */
+		function parseMcpLines(text) {
+			const out = {};
+			for (const raw of String(text ?? '').split('\n')) {
+				const line = raw.trim();
+				if (line === '' || line.startsWith('#')) continue;
+				const eq = line.indexOf('=');
+				if (eq <= 0) return null;
+				// Both sides of the = are trimmed: a stray space is never a value.
+				out[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+			}
+			return out;
+		}
+
+		/** record -> "KEY=VALUE" lines, keys sorted. */
+		const formatMcpLines = (record) =>
+			Object.keys(record ?? {})
+				.sort()
+				.map((key) => `${key}=${record[key]}`)
+				.join('\n');
+
+		/** One command line -> argv: quotes group, a backslash escapes the next
+		 * character; null on an unterminated quote. */
+		function splitMcpArgs(text) {
+			const out = [];
+			let current = '';
+			let started = false;
+			let quote = '';
+			const src = String(text ?? '');
+			for (let index = 0; index < src.length; index++) {
+				const char = src[index];
+				if (quote !== '') {
+					if (char === quote) quote = '';
+					else if (char === '\\' && quote === '"' && index + 1 < src.length) current += src[++index];
+					else current += char;
+					continue;
+				}
+				if (char === '"' || char === "'") {
+					quote = char;
+					started = true;
+				} else if (char === '\\' && index + 1 < src.length) {
+					current += src[++index];
+					started = true;
+				} else if (/\s/.test(char)) {
+					if (started) {
+						out.push(current);
+						current = '';
+						started = false;
+					}
+				} else {
+					current += char;
+					started = true;
+				}
+			}
+			if (quote !== '') return null;
+			if (started) out.push(current);
+			return out;
+		}
+
+		/** argv -> one command line: an argument is quoted when it holds whitespace,
+		 * quotes, or nothing at all. */
+		function formatMcpArgs(args) {
+			return (args ?? [])
+				.map((arg) => {
+					const value = String(arg);
+					return /^[\w@%+=:,./-]+$/.test(value) ? value : `"${value.replace(/(["\\])/g, '\\$1')}"`;
+				})
+				.join(' ');
+		}
+
+		/** Copy without one key. */
+		const withoutKey = (object, key) => {
+			const next = { ...object };
+			delete next[key];
+			return next;
+		};
+
+		/** Error text of a failed API reply; a lost connection (status 0)
+		 * reads as a sentence, not as a status code. */
+		const mcpFailText = (reply, t) =>
+			reply.status === 0
+				? t('mcpErrNetwork')
+				: reply.value !== null && typeof reply.value === 'object' && typeof reply.value.error === 'string'
+					? reply.value.error
+					: `HTTP ${reply.status}`;
+
+		/** Own-key test: names such as `constructor` are legal server names. */
+		const mcpHas = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
+
+		/** Rebase a draft onto a newer base map. An entry the user did not touch
+		 * (equal to the old base) follows the new map, so another writer's
+		 * change to it survives; an edited or added entry keeps the draft's
+		 * version, and an entry the user removed stays removed. */
+		function mcpRebase(draft, oldBase, newBase) {
+			const out = {};
+			for (const [name, entry] of Object.entries(newBase)) {
+				// Removed by the user (in the old base, absent from the draft):
+				// stays removed even though the current map still has it.
+				if (!mcpHas(draft, name) && mcpHas(oldBase, name)) continue;
+				const mine = draft[name];
+				out[name] = mine !== undefined && mcpStable(mine) !== mcpStable(oldBase[name]) ? mine : entry;
+			}
+			for (const [name, entry] of Object.entries(draft)) {
+				if (!mcpHas(out, name) && !mcpHas(newBase, name) && mcpStable(entry) !== mcpStable(oldBase[name])) out[name] = entry;
+			}
+			return out;
+		}
+
+		/** Client-side check of one entry: an i18n key for the first problem, or
+		 * ''. The Host validates again on save and on probe. */
+		function mcpEntryIssue(entry) {
+			if (entry.transport === 'stdio') {
+				if (String(entry.command ?? '').trim() === '') return 'mcpErrCommand';
+			} else {
+				const url = String(entry.url ?? '').trim();
+				if (url === '') return 'mcpErrUrl';
+				if (!/^https?:\/\/\S+$/i.test(url)) return 'mcpErrUrlInvalid';
+			}
+			const timeout = Number(entry.startupTimeoutMs);
+			if (!Number.isInteger(timeout) || timeout < 1) return 'mcpErrTimeout';
+			const call = entry.toolCallTimeoutMs;
+			if (call !== undefined && call !== null && (!Number.isInteger(Number(call)) || Number(call) < 1))
+				return 'mcpErrTimeout';
+			return '';
+		}
+
+		/** First problem of one entry as an i18n key, or '': raw-text fields
+		 * that do not parse count before the parsed entry is checked. */
+		function mcpFormIssue(entry, raw = {}) {
+			if (raw.args !== undefined && splitMcpArgs(raw.args) === null) return 'mcpErrArgs';
+			if ((raw.env !== undefined && parseMcpLines(raw.env) === null) || (raw.headers !== undefined && parseMcpLines(raw.headers) === null))
+				return 'mcpErrLines';
+			for (const field of ['startupTimeoutMs', 'toolCallTimeoutMs']) {
+				if (raw[field] === undefined) continue;
+				if (String(raw[field]).trim() === '' && field === 'toolCallTimeoutMs') continue;
+				if (entry[field] === null) return 'mcpErrTimeout';
+			}
+			return mcpEntryIssue(entry);
+		}
+
+		/** A new entry of one transport with the manager defaults; a later save
+		 * normalizes it on the Host. */
+		const mcpBlankEntry = (transport) => {
+			const entry = { transport, enabled: true, toolLoading: 'eager', startupTimeoutMs: MCP_DEFAULT_STARTUP_TIMEOUT_MS };
+			Object.assign(entry, transport === 'stdio' ? { command: '', args: [], env: {}, cwd: '' } : { url: '', headers: {} });
+			return entry;
+		};
+
+		/** Live state of one server as a badge: an i18n label plus a detail
+		 * (tool count or last error). An unsaved entry reads "not saved". */
+		function mcpStatusBadge(status, { saved, t }) {
+			const isObject = status !== null && typeof status === 'object';
+			const state = isObject ? String(status.state ?? '') : String(status ?? '');
+			const key = MCP_STATUS_KEYS[state];
+			const label = !saved
+				? t('mcpStatusNotSaved')
+				: key !== undefined
+					? t(key)
+					: state === ''
+						? t('mcpStatusClosed')
+						: state;
+			const detail = isObject ? String(status.toolCount !== undefined ? t('mcpTools', { count: status.toolCount }) : (status.lastError ?? status.reason ?? '')) : '';
+			return h('span', { style: MCP_STATUS_ALERT.includes(state) ? MCP_STYLE.badgeAlert : MCP_STYLE.badge, 'data-mcp-state': state },
+				label,
+				detail === '' ? '' : ` — ${detail}`,
+			);
+		}
+
+		/** The health mark of one server: 'ok' (a passed probe, or the live
+		 * state "connected"), 'alert' (a failed probe, or a live state that
+		 * reads as trouble), or null while nothing is known or the state is
+		 * neutral (connecting, switched off, closed). A finished probe wins
+		 * over the live state until the entry changes. */
+		function mcpHealthMark(status, probe) {
+			if (probe !== undefined && probe !== null) {
+				if (probe.state === 'failed') return 'alert';
+				if (probe.state === 'done') return probe.result?.ok === true ? 'ok' : 'alert';
+			}
+			const state = status !== null && typeof status === 'object' ? String(status.state ?? '') : String(status ?? '');
+			if (state === 'connected') return 'ok';
+			return MCP_STATUS_ALERT.includes(state) ? 'alert' : null;
+		}
+
+		/** The mark itself: a green check or a red exclamation after the
+		 * server name, named for assistive technology. */
+		function mcpHealthGlyph(mark, t) {
+			if (mark === null) return null;
+			const ok = mark === 'ok';
+			const label = t(ok ? 'mcpMarkOk' : 'mcpMarkAlert');
+			return h('span', { role: 'img', 'aria-label': label, title: label, style: ok ? MCP_STYLE.markOk : MCP_STYLE.markAlert }, ok ? '✓' : '!');
+		}
+
+		/** The last probe of one server (pending, failed, or its result), or
+		 * null when it was never probed. */
+		function mcpProbeLine(probe, t) {
+			if (probe === undefined) return null;
+			const ms = Math.round(Number(probe.result?.durationMs) || 0);
+			if (probe.state === 'pending') return h('p', { role: 'status', style: STYLE.progress }, t('mcpProbing'));
+			if (probe.state === 'failed') return h('p', { role: 'alert', style: STYLE.invalid }, `${t('mcpProbeFail')}: ${probe.error}`);
+			const result = probe.result ?? {};
+			if (result.ok === true) {
+				const tools = Array.isArray(result.toolNames) ? result.toolNames : [];
+				return h('p', { role: 'status', style: STYLE.currentValue },
+					`${t('mcpProbeOk', { count: tools.length, ms })}${result.truncated === true ? ` ${t('mcpProbeTruncated')}` : ''}${tools.length > 0 ? ` — ${tools.join(', ')}` : ''}`,
+				);
+			}
+			return h('p', { role: 'alert', style: STYLE.invalid },
+				`${t('mcpProbeFail')} (${String(result.stage ?? '?')}, ${ms} ms): ${String(result.message ?? '')}`,
+			);
+		}
+
+		/** The MCP tab's own styles: card head, badges, monospace editors. */
+		const MCP_STYLE = {
+			head: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
+			name: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600, fontSize: '13px' },
+			badge: { fontSize: '12px', lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' },
+			badgeAlert: { fontSize: '12px', lineHeight: 1.5, color: 'var(--dsw-alias-state-error-primary)' },
+			markOk: { color: 'var(--dsw-alias-state-success-primary)', fontWeight: 700, fontSize: '14px', lineHeight: 1 },
+			markAlert: { color: 'var(--dsw-alias-state-error-primary)', fontWeight: 700, fontSize: '14px', lineHeight: 1 },
+			rescanOk: { color: 'var(--dsw-alias-state-success-primary)', margin: 0, fontSize: '12px', lineHeight: 1.5 },
+			rescanError: { color: 'var(--dsw-alias-state-error-primary)', margin: 0, fontSize: '12px', lineHeight: 1.5 },
+			label: { display: 'inline-flex', alignItems: 'center', gap: '6px' },
+			fill: { flex: 1 },
+			wide: { ...STYLE.control, width: '100%' },
+			textarea: {
+				...STYLE.control,
+				width: '100%',
+				minHeight: '72px',
+				resize: 'vertical',
+				fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+				fontSize: '12px',
+			},
+			addRow: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '16px' },
+			inventory: { marginBottom: '24px' },
+			form: { display: 'grid', gap: '12px', marginTop: '12px' },
+			error: { color: 'var(--dsw-alias-state-error-primary)', margin: '4px 0 0', fontSize: '12px', lineHeight: 1.5 },
+			secondary: { ...STYLE.buttonBase, ...STYLE.buttonSecondary },
+			icon: { ...STYLE.buttonBase, ...STYLE.iconButton },
+			primary: { ...STYLE.buttonBase, ...STYLE.buttonPrimary },
+		};
+
+		/** A sheet button: disabled buttons take the disabled look. */
+		const mcpButton = (style, disabled, onClick, label) =>
+			h('button', { type: 'button', onClick, disabled, style: { ...style, ...(disabled ? STYLE.buttonDisabled : null) } }, label);
+		/** The sheet's field controls, shared by the cards and the inventory form. */
+		const mcpFieldRow = (domId, label, help, control) => h(SettingsRow, { id: domId, label, help, control, lines: [] });
+		const mcpInput = (domId, value, onChange) =>
+			h('input', { id: domId, value, onChange: (event) => onChange(event.target.value), style: MCP_STYLE.wide });
+		const mcpArea = (domId, value, onChange) =>
+			h('textarea', { id: domId, value, onChange: (event) => onChange(event.target.value), style: MCP_STYLE.textarea, spellCheck: false });
+
+		/** The MCP tab: configures, tests, and restarts the MCP servers of DSH's
+		 * own mcp-manager. It loads the first time it is shown, polls live status
+		 * while shown, probes the DRAFT entry (so unsaved edits can be tested),
+		 * and saves through its own fenced route. */
+		function McpPanel({ id, labelledBy, active, t, onDirtyChange }) {
+			const [base, setBase] = React.useState(null);
+			// `draft` stays null until the first edit, then holds the whole map.
+			const [draft, setDraft] = React.useState(null);
+			// Raw text of the multi-line and numeric fields, keyed by server, so a
+			// half-typed line survives rerenders (its parsed form lives in `draft`).
+			const [text, setText] = React.useState({});
+			// The manager's inventory rows (host/mcp.js): every declared server
+			// with its source and live status. Seeded from the load's status
+			// list, then kept current by the poll.
+			const [inventory, setInventory] = React.useState([]);
+			// False until the first inventory reply lands (the seeded rows
+			// carry no source, so the block must not call the profile empty).
+			const [listed, setListed] = React.useState(false);
+			const [probes, setProbes] = React.useState({});
+			const [notice, setNotice] = React.useState(null);
+			const [saving, setSaving] = React.useState(false);
+			const [loadState, setLoadState] = React.useState('idle');
+			const [loadError, setLoadError] = React.useState('');
+			const [available, setAvailable] = React.useState(false);
+			const [reason, setReason] = React.useState('');
+			const [newName, setNewName] = React.useState('');
+			const [newTransport, setNewTransport] = React.useState('stdio');
+			const [addError, setAddError] = React.useState('');
+			// Bumped after a save or restart so the status poll runs at once.
+			const [tick, setTick] = React.useState(0);
+			const alive = React.useRef(true);
+			// The save request is single-flighted through a ref, and the draft
+			// it sent is compared by identity afterwards, so edits typed while
+			// it was in flight are kept instead of discarded.
+			const savingRef = React.useRef(false);
+			const draftRef = React.useRef(null);
+			const textRef = React.useRef({});
+			const probeSeq = React.useRef({});
+			draftRef.current = draft;
+			textRef.current = text;
+
+			const servers = base?.servers ?? {};
+			const current = draft ?? servers;
+			const dirty = draft !== null && mcpStable(draft) !== mcpStable(servers);
+
+			React.useEffect(() => {
+				alive.current = true;
+				return () => {
+					alive.current = false;
+				};
+			}, []);
+			React.useEffect(() => {
+				onDirtyChange(dirty);
+			}, [dirty, onDirtyChange]);
+
+			// Load once, the first time the tab is shown (a request already in
+			// flight is left to finish when the tab is hidden again meanwhile).
+			React.useEffect(() => {
+				if (!active || loadState !== 'idle') return;
+				setLoadState('loading');
+				api.get('mcp').then((reply) => {
+					if (!alive.current) return;
+					if (!reply.ok) {
+						setLoadError(mcpFailText(reply, t));
+						setLoadState('failed');
+						return;
+					}
+					const value = reply.value ?? {};
+					setAvailable(value.available === true);
+					setReason(typeof value.reason === 'string' ? value.reason : '');
+					setBase({ servers: value.servers ?? {}, views: value.views ?? [] });
+					setInventory((value.views ?? []).map((view) => ({ name: view?.name, status: view?.status })));
+					setLoadState('ready');
+				}, () => {
+					if (alive.current) setLoadState('failed');
+				});
+			}, [active, loadState]);
+
+			// Live status while shown: poll at once, then every 5 seconds.
+			React.useEffect(() => {
+				if (!active || loadState !== 'ready' || !available) return;
+				const controller = new AbortController();
+				let stopped = false;
+				const run = async () => {
+					while (!stopped) {
+						const reply = await api.get('mcp-inventory', controller.signal);
+						if (stopped) return;
+						if (reply.ok && reply.value?.available === true && Array.isArray(reply.value.servers)) acceptInventory(reply.value.servers);
+						await new Promise((resolve) => setTimeout(resolve, 5000));
+					}
+				};
+				run();
+				return () => {
+					stopped = true;
+					controller.abort();
+				};
+			}, [active, loadState, available, tick]);
+
+			/** The poll and every inventory write land their rows here. */
+			function acceptInventory(list) {
+				setInventory(list);
+				setListed(true);
+			}
+			/** After an inventory write: the status poll runs at once, and a
+			 * clean sheet follows the new map (a dirty draft keeps its base and
+			 * rebases on its own save, where the Host's fence answers 409). */
+			function sheetFollows() {
+				setTick((value) => value + 1);
+				if (draftRef.current !== null) return;
+				api.get('mcp').then((reply) => {
+					if (!alive.current || !reply.ok || draftRef.current !== null) return;
+					const value = reply.value ?? {};
+					setBase({ servers: value.servers ?? {}, views: value.views ?? [] });
+				});
+			}
+
+			function patch(name, changes) {
+				setDraft((previous) => {
+					const map = previous ?? base?.servers ?? {};
+					// A late handler for a card that is gone edits nothing.
+					if (!mcpHas(map, name)) return map;
+					return { ...map, [name]: { ...map[name], ...changes } };
+				});
+				// A probe result describes the previous content; drop it.
+				setProbes((previous) => (mcpHas(previous, name) ? withoutKey(previous, name) : previous));
+			}
+			function editText(name, field, value) {
+				setText((previous) => ({ ...previous, [name]: { ...(previous[name] ?? {}), [field]: value } }));
+			}
+			/** A timeout field: a positive integer, else null (blank clears an
+			 * optional one). The raw text stays on screen; null blocks the save. */
+			function editTimeout(name, field, value, optional) {
+				editText(name, field, value);
+				const trimmed = value.trim();
+				const number = Number(trimmed);
+				const valid = trimmed !== '' && Number.isInteger(number) && number >= 1;
+				patch(name, { [field]: valid ? number : optional && trimmed === '' ? undefined : null });
+			}
+			/** Switching transport replaces the transport fields (the other kind's
+			 * fields are dropped with `undefined`, which JSON omits). */
+			function switchTransport(name, transport) {
+				setText((previous) => ({ ...previous, [name]: {} }));
+				patch(
+					name,
+					transport === 'stdio'
+						? { transport, command: '', args: [], env: {}, cwd: '', url: undefined, headers: undefined }
+						: { transport, url: '', headers: {}, command: undefined, args: undefined, env: undefined, cwd: undefined },
+				);
+			}
+			function remove(name) {
+				setDraft((previous) => withoutKey(previous ?? base?.servers ?? {}, name));
+				setText((previous) => withoutKey(previous, name));
+				setProbes((previous) => withoutKey(previous, name));
+			}
+			function add() {
+				const name = newName.trim();
+				if (!MCP_NAME_PATTERN.test(name)) {
+					setAddError(t('mcpErrName'));
+					return;
+				}
+				if (mcpHas(current, name)) {
+					setAddError(t('mcpErrExists'));
+					return;
+				}
+				const entry = mcpBlankEntry(newTransport);
+				setDraft((previous) => ({ ...(previous ?? base?.servers ?? {}), [name]: entry }));
+				setNewName('');
+				setAddError('');
+			}
+			function discard() {
+				setDraft(null);
+				setText({});
+				setProbes({});
+				setNotice(null);
+			}
+			/** First problem of one draft entry as an i18n key, or ''. */
+			function issueOf(name) {
+				return mcpFormIssue(current[name], text[name]);
+			}
+
+			async function save() {
+				if (savingRef.current || !dirty) return;
+				const broken = Object.keys(current).find((name) => issueOf(name) !== '');
+				if (broken !== undefined) {
+					setNotice({ kind: 'error', text: `${broken}: ${t(issueOf(broken))}` });
+					return;
+				}
+				const sent = current;
+				const sentText = text;
+				savingRef.current = true;
+				setSaving(true);
+				let reply;
+				try {
+					reply = await api.post('mcp', { expected: servers, servers: sent });
+				} catch {
+					reply = { ok: false, status: 0 };
+				}
+				savingRef.current = false;
+				if (!alive.current) return;
+				setSaving(false);
+				if (!reply.ok) {
+					// 409 carries the current map: rebase onto it. Untouched
+					// entries follow the current map, so the next save carries
+					// only the user's own edits and never reverts the other
+					// writer's. A draft left without any edit is dropped.
+					if (reply.status === 409 && reply.value?.servers) {
+						const live = reply.value.servers;
+						// Edits typed while the request was in flight ride along.
+						const rebased = mcpRebase(draftRef.current ?? sent, servers, live);
+						const same = mcpStable(rebased) === mcpStable(live);
+						setBase({ servers: live, views: base?.views ?? [] });
+						setDraft(same ? null : rebased);
+						setText(same && textRef.current === sentText ? {} : textRef.current);
+						setNotice({ kind: 'conflict', text: t('mcpConflict') });
+						setTick((value) => value + 1);
+					} else setNotice({ kind: 'error', text: mcpFailText(reply, t) });
+					return;
+				}
+				const value = reply.value ?? {};
+				setBase({ servers: value.servers ?? current, views: value.views ?? [] });
+				setProbes({});
+				setNotice({ kind: 'ok', text: t('mcpSaved') });
+				setTick((value) => value + 1);
+				if (draftRef.current === sent && textRef.current === sentText) {
+					setDraft(null);
+					setText({});
+				}
+			}
+
+			/** Probe what is on screen — the draft entry, or the saved one when the
+			 * entry is untouched — without mounting it. */
+			async function probeServer(name) {
+				// Only the newest probe of a server may report: an edit drops
+				// the previous result and re-enables Test, so an older request
+				// can still be in flight when a newer one starts.
+				const seq = (probeSeq.current[name] = (probeSeq.current[name] ?? 0) + 1);
+				setProbes((previous) => ({ ...previous, [name]: { state: 'pending' } }));
+				const reply = await api.post('mcp-probe', { name, entry: current[name] });
+				if (!alive.current || probeSeq.current[name] !== seq) return;
+				// A late answer for a server removed or edited meanwhile is dropped.
+				setProbes((previous) =>
+					previous[name]?.state !== 'pending'
+						? previous
+						: {
+								...previous,
+								[name]: reply.ok
+									? { state: 'done', result: reply.value?.result ?? {} }
+									: { state: 'failed', error: mcpFailText(reply, t) },
+							},
+				);
+			}
+			/** Rebuild a saved server's live instance from its stored entry. */
+			async function restartServer(name) {
+				const reply = await api.post('mcp-restart', { name });
+				if (!alive.current) return;
+				const message = reply.ok ? `${name}: ${t('mcpRestarted')}` : `${name}: ${mcpFailText(reply, t)}`;
+				setNotice({ kind: reply.ok ? 'ok' : 'error', text: message });
+				if (reply.ok) setTick((value) => value + 1);
+			}
+
+			// ---- render helpers ----
+			const shown = (name, field, fallback) => text[name]?.[field] ?? fallback;
+			const fieldRow = mcpFieldRow;
+			const input = mcpInput;
+			const area = mcpArea;
+			/** A draft card's badge: the live state of the saved entry, or
+			 * "not saved" for a name the stored map lacks. */
+			const badge = (name, saved) => mcpStatusBadge(inventory.find((item) => item?.name === name)?.status ?? null, { saved, t });
+			const probeLine = (name) => mcpProbeLine(probes[name], t);
+
+			/** One server card: enabled switch, name, transport, live status,
+			 * actions, then its fields. */
+			function card(name) {
+				const entry = current[name];
+				const issue = issueOf(name);
+				const saved = mcpHas(servers, name);
+				const stdio = entry.transport !== 'streamable-http';
+				const domId = `${id}-${name}`;
+				const pending = probes[name]?.state === 'pending';
+				return h('div', { key: `card:${name}`, style: STYLE.poolCard, 'data-dsh-switchman-mcp': name },
+					h('div', { style: MCP_STYLE.head },
+						h('input', { id: `${domId}-enabled`, type: 'checkbox', checked: entry.enabled !== false, onChange: (event) => patch(name, { enabled: event.target.checked }), style: STYLE.checkbox }),
+						h('label', { htmlFor: `${domId}-enabled`, style: MCP_STYLE.name }, name),
+						mcpHealthGlyph(mcpHealthMark(null, probes[name]), t),
+						h('span', { style: MCP_STYLE.badge }, entry.transport),
+						badge(name, saved),
+						h('span', { style: MCP_STYLE.fill }),
+						mcpButton(MCP_STYLE.icon, pending, () => probeServer(name), pending ? t('mcpProbing') : t('mcpProbe')),
+						saved && entry.enabled !== false ? mcpButton(MCP_STYLE.icon, false, () => restartServer(name), t('mcpRestart')) : null,
+						mcpButton(MCP_STYLE.icon, false, () => remove(name), t('mcpRemove')),
+					),
+					fieldRow(`${domId}-transport`, t('mcpTransport'), undefined,
+						h('select', { id: `${domId}-transport`, value: entry.transport, onChange: (event) => switchTransport(name, event.target.value), style: STYLE.control },
+							...MCP_TRANSPORTS.map((value) => h('option', { key: value, value }, value)))),
+					stdio
+						? h('div', null,
+								fieldRow(`${domId}-command`, t('mcpCommand'), t('mcpCommandHelp'),
+									input(`${domId}-command`, entry.command ?? '', (value) => patch(name, { command: value }))),
+								fieldRow(`${domId}-args`, t('mcpArgs'), t('mcpArgsHelp'),
+									input(`${domId}-args`, shown(name, 'args', formatMcpArgs(entry.args)), (value) => {
+										editText(name, 'args', value);
+										const args = splitMcpArgs(value);
+										if (args !== null) patch(name, { args });
+									})),
+								fieldRow(`${domId}-env`, t('mcpEnv'), t('mcpEnvHelp'),
+									area(`${domId}-env`, shown(name, 'env', formatMcpLines(entry.env)), (value) => {
+										editText(name, 'env', value);
+										const env = parseMcpLines(value);
+										if (env !== null) patch(name, { env });
+									})),
+								fieldRow(`${domId}-cwd`, t('mcpCwd'), undefined,
+									input(`${domId}-cwd`, entry.cwd ?? '', (value) => patch(name, { cwd: value }))),
+								)
+						: h('div', null,
+								fieldRow(`${domId}-url`, t('mcpUrl'), t('mcpUrlHelp'),
+									input(`${domId}-url`, entry.url ?? '', (value) => patch(name, { url: value }))),
+								fieldRow(`${domId}-headers`, t('mcpHeaders'), t('mcpHeadersHelp'),
+									area(`${domId}-headers`, shown(name, 'headers', formatMcpLines(entry.headers)), (value) => {
+										editText(name, 'headers', value);
+										const headers = parseMcpLines(value);
+										if (headers !== null) patch(name, { headers });
+									})),
+							),
+					h('p', { style: STYLE.subheading }, t('mcpAdvanced')),
+					fieldRow(`${domId}-startup`, t('mcpStartupTimeout'), undefined,
+						input(`${domId}-startup`, shown(name, 'startupTimeoutMs', String(entry.startupTimeoutMs ?? MCP_DEFAULT_STARTUP_TIMEOUT_MS)),
+							(value) => editTimeout(name, 'startupTimeoutMs', value, false))),
+					fieldRow(`${domId}-call`, t('mcpToolCallTimeout'), undefined,
+						input(`${domId}-call`, shown(name, 'toolCallTimeoutMs', entry.toolCallTimeoutMs == null ? '' : String(entry.toolCallTimeoutMs)),
+							(value) => editTimeout(name, 'toolCallTimeoutMs', value, true))),
+					fieldRow(`${domId}-loading`, t('mcpToolLoading'), undefined,
+						h('select', { id: `${domId}-loading`, value: entry.toolLoading ?? 'eager', onChange: (event) => patch(name, { toolLoading: event.target.value }), style: STYLE.control },
+							h('option', { value: 'eager' }, 'eager'),
+							h('option', { value: 'on-demand' }, 'on-demand'))),
+					probeLine(name),
+					issue === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, t(issue)),
+				);
+			}
+
+			const brokenCount = Object.keys(current).filter((name) => issueOf(name) !== '').length;
+			// A success notice yields to unsaved edits made after it; an error
+			// or conflict notice stays until dismissed or saved over.
+			const statusText = saving
+				? t('saving')
+				: notice !== null && notice.kind !== 'ok'
+					? notice.text
+					: dirty
+						? t('tabUnsaved')
+						: (notice?.text ?? t('savedUpToDate'));
+			return h('div', { role: 'tabpanel', id, 'aria-labelledby': labelledBy, style: active ? STYLE.panel : STYLE.panelHidden, 'data-dsh-switchman': 'mcp' },
+				h('p', { style: STYLE.description }, t('mcpDescription')),
+				loadState === 'idle' || loadState === 'loading'
+					? h('p', { role: 'status', style: STYLE.progress }, t('mcpLoading'))
+					: loadState === 'failed'
+						? h('p', { role: 'alert', style: STYLE.messageError },
+								`${t('mcpLoadFailed')}: ${loadError} `,
+								mcpButton(MCP_STYLE.secondary, false, () => setLoadState('idle'), t('mcpRetry')))
+						: !available
+							? h('p', { role: 'status', style: STYLE.messageError }, `${t('mcpUnavailable')}${reason === '' ? '' : ` (${reason})`}`)
+							: [
+								h(McpInventory, { key: 'inventory', id: `${id}-inventory`, items: inventory, listed, t, onItems: acceptInventory, onWrite: sheetFollows }),
+								// The sheet adds only. A saved entry lives in the
+								// inventory block above (edited, tested, removed
+								// there); a new card shows here until its save
+								// lands, then moves up with the next poll.
+								...Object.keys(current).filter((name) => !mcpHas(servers, name)).map(card),
+								h('h3', { key: 'add-title', style: STYLE.subheading }, t('mcpAddTitle')),
+								h('p', { key: 'add-help', style: STYLE.description }, t('mcpAddHelp')),
+								h('div', { key: 'add', style: MCP_STYLE.addRow },
+									h('input', { value: newName, onChange: (event) => { setNewName(event.target.value); setAddError(''); }, placeholder: t('mcpName'), 'aria-label': t('mcpName'), style: STYLE.control }),
+									h('select', { value: newTransport, onChange: (event) => setNewTransport(event.target.value), 'aria-label': t('mcpTransport'), style: STYLE.control },
+										...MCP_TRANSPORTS.map((value) => h('option', { key: value, value }, value))),
+									mcpButton(MCP_STYLE.secondary, false, add, t('mcpAdd')),
+									addError === '' ? null : h('span', { role: 'alert', style: MCP_STYLE.error }, addError),
+								),
+									h('div', { key: 'save', style: STYLE.saveBar },
+										h('p', { role: 'status', style: notice !== null && notice.kind !== 'ok' ? STYLE.messageError : STYLE.message }, statusText),
+										h('div', { style: STYLE.actions },
+											dirty || notice !== null ? mcpButton(MCP_STYLE.secondary, saving, discard, t('discard')) : null,
+											mcpButton(MCP_STYLE.primary, saving || !dirty || brokenCount > 0, save, saving ? t('saving') : t('save')),
+										),
+									),
+								],
+			);
+		}
+
+		/** One inline entry editor with the sheet card's fields bound to local
+		 * state. Submit hands the parsed entry to `onSubmit`, which answers
+		 * whether it was stored; the form stays open otherwise. */
+		function McpEntryForm({ id, title, initial, t, busy, onSubmit, onCancel }) {
+			// Blank defaults under the initial entry, so a malformed stored
+			// entry opened here reads as valid once its bad fields are fixed.
+			const [entry, setEntry] = React.useState(() => ({ ...mcpBlankEntry(initial.transport), ...initial }));
+			const [text, setText] = React.useState({});
+			const patch = (changes) => setEntry((previous) => ({ ...previous, ...changes }));
+			const editText = (field, value) => setText((previous) => ({ ...previous, [field]: value }));
+			/** Same rule as the sheet: the raw text stays on screen; a positive
+			 * integer parses, a blank optional field clears, else null blocks. */
+			const editTimeout = (field, value, optional) => {
+				editText(field, value);
+				const trimmed = value.trim();
+				const number = Number(trimmed);
+				const valid = trimmed !== '' && Number.isInteger(number) && number >= 1;
+				patch({ [field]: valid ? number : optional && trimmed === '' ? undefined : null });
+			};
+			/** Switching transport replaces the transport fields (the other
+			 * kind's fields are dropped with `undefined`, which JSON omits). */
+			function switchTransport(transport) {
+				setText({});
+				patch(
+					transport === 'stdio'
+						? { transport, command: '', args: [], env: {}, cwd: '', url: undefined, headers: undefined }
+						: { transport, url: '', headers: {}, command: undefined, args: undefined, env: undefined, cwd: undefined },
+				);
+			}
+			const shown = (field, fallback) => text[field] ?? fallback;
+			const issue = mcpFormIssue(entry, text);
+			const stdio = entry.transport !== 'streamable-http';
+			async function submit(event) {
+				event.preventDefault();
+				if (!busy && issue === '') await onSubmit(entry);
+			}
+			const block = busy || issue !== '';
+			return h('form', { id, onSubmit: submit, 'aria-label': title, style: MCP_STYLE.form },
+				mcpFieldRow(`${id}-transport`, t('mcpTransport'), undefined,
+					h('select', { id: `${id}-transport`, value: entry.transport, onChange: (event) => switchTransport(event.target.value), style: STYLE.control },
+						...MCP_TRANSPORTS.map((value) => h('option', { key: value, value }, value)))),
+				stdio
+					? h('div', null,
+							mcpFieldRow(`${id}-command`, t('mcpCommand'), t('mcpCommandHelp'),
+								mcpInput(`${id}-command`, entry.command ?? '', (value) => patch({ command: value }))),
+							mcpFieldRow(`${id}-args`, t('mcpArgs'), t('mcpArgsHelp'),
+								mcpInput(`${id}-args`, shown('args', formatMcpArgs(entry.args)), (value) => {
+									editText('args', value);
+									const args = splitMcpArgs(value);
+									if (args !== null) patch({ args });
+								})),
+							mcpFieldRow(`${id}-env`, t('mcpEnv'), t('mcpEnvHelp'),
+								mcpArea(`${id}-env`, shown('env', formatMcpLines(entry.env)), (value) => {
+									editText('env', value);
+									const env = parseMcpLines(value);
+									if (env !== null) patch({ env });
+								})),
+							mcpFieldRow(`${id}-cwd`, t('mcpCwd'), undefined,
+								mcpInput(`${id}-cwd`, entry.cwd ?? '', (value) => patch({ cwd: value }))),
+						)
+					: h('div', null,
+							mcpFieldRow(`${id}-url`, t('mcpUrl'), t('mcpUrlHelp'),
+								mcpInput(`${id}-url`, entry.url ?? '', (value) => patch({ url: value }))),
+							mcpFieldRow(`${id}-headers`, t('mcpHeaders'), t('mcpHeadersHelp'),
+								mcpArea(`${id}-headers`, shown('headers', formatMcpLines(entry.headers)), (value) => {
+									editText('headers', value);
+									const headers = parseMcpLines(value);
+									if (headers !== null) patch({ headers });
+								})),
+						),
+				h('p', { style: STYLE.subheading }, t('mcpAdvanced')),
+				mcpFieldRow(`${id}-startup`, t('mcpStartupTimeout'), undefined,
+					mcpInput(`${id}-startup`, shown('startupTimeoutMs', String(entry.startupTimeoutMs ?? MCP_DEFAULT_STARTUP_TIMEOUT_MS)),
+						(value) => editTimeout('startupTimeoutMs', value, false))),
+				mcpFieldRow(`${id}-call`, t('mcpToolCallTimeout'), undefined,
+					mcpInput(`${id}-call`, shown('toolCallTimeoutMs', entry.toolCallTimeoutMs == null ? '' : String(entry.toolCallTimeoutMs)),
+						(value) => editTimeout('toolCallTimeoutMs', value, true))),
+				mcpFieldRow(`${id}-loading`, t('mcpToolLoading'), undefined,
+					h('select', { id: `${id}-loading`, value: entry.toolLoading ?? 'eager', onChange: (event) => patch({ toolLoading: event.target.value }), style: STYLE.control },
+						h('option', { value: 'eager' }, 'eager'),
+						h('option', { value: 'on-demand' }, 'on-demand'))),
+				h('div', { style: STYLE.actions },
+					mcpButton(MCP_STYLE.secondary, busy, onCancel, t('mcpCancel')),
+					mcpButton(MCP_STYLE.primary, block, submit, t('save')),
+					// Enter in a field submits through this hidden button.
+					h('button', { type: 'submit', hidden: true }, t('save')),
+				),
+				issue === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, t(issue)),
+			);
+		}
+
+		/** The inventory block at the top of the MCP tab: every server this
+		 * profile declares — the manager configuration, server rows, and plugin
+		 * registrations — with its live status. Each change here saves at once
+		 * behind a per-entry fence (host/mcp.js): a 409 reopens the form on
+		 * the entry that won and the user repeats the change. A plugin's server
+		 * is read-only; a row's switch lives in the row itself. New servers
+		 * are added in the sheet below, so there is no add row here. */
+		function McpInventory({ id, items, listed, t, onItems, onWrite }) {
+			const [probes, setProbes] = React.useState({});
+			// Names with a write in flight; their buttons wait.
+			const [busy, setBusy] = React.useState({});
+			const [notice, setNotice] = React.useState(null);
+			// The last rescan: idle, pending (the button spins), done (the
+			// row count read), or failed (why).
+			const [scan, setScan] = React.useState({ state: 'idle' });
+			// The open form: { name, expected, initial, added }, expected null
+			// for an add.
+			const [form, setForm] = React.useState(null);
+			// A delete asks for a second click on the same row.
+			const [confirming, setConfirming] = React.useState(null);
+			const alive = React.useRef(true);
+			const probeSeq = React.useRef({});
+			const scanSeq = React.useRef(0);
+			React.useEffect(() => {
+				alive.current = true;
+				return () => {
+					alive.current = false;
+				};
+			}, []);
+
+			/** Probe a saved server through the manager, by name. Only the
+			 * newest probe of a row may report. */
+			async function probe(name) {
+				const seq = (probeSeq.current[name] = (probeSeq.current[name] ?? 0) + 1);
+				setProbes((previous) => ({ ...previous, [name]: { state: 'pending' } }));
+				const reply = await api.post('mcp-probe', { name });
+				if (!alive.current || probeSeq.current[name] !== seq) return;
+				setProbes((previous) =>
+					previous[name]?.state !== 'pending'
+						? previous
+						: {
+								...previous,
+								[name]: reply.ok
+									? { state: 'done', result: reply.value?.result ?? {} }
+									: { state: 'failed', error: mcpFailText(reply, t) },
+							},
+				);
+			}
+			/** Rebuild a saved server's live instance from its stored entry. */
+			async function restart(name) {
+				const reply = await api.post('mcp-restart', { name });
+				if (!alive.current) return;
+				setNotice({ kind: reply.ok ? 'ok' : 'error', text: `${name}: ${reply.ok ? t('mcpRestarted') : mcpFailText(reply, t)}` });
+				// The probe is stale once the instance is rebuilt: the mark
+				// follows the live state again.
+				if (reply.ok) {
+					setProbes((previous) => withoutKey(previous, name));
+					onWrite();
+				}
+			}
+			/** One immediate write. The route answers with the fresh inventory;
+			 * a 409 (the entry changed since the list was read) rereads the
+			 * list so the user reviews and repeats. Returns the reply. */
+			async function write(name, route, body) {
+				setBusy((previous) => ({ ...previous, [name]: true }));
+				let reply;
+				try {
+					reply = await api.post(route, body);
+				} catch {
+					reply = { ok: false, status: 0 };
+				}
+				if (!alive.current) return { ok: false, status: 0 };
+				setBusy((previous) => withoutKey(previous, name));
+				if (reply.ok && Array.isArray(reply.value?.servers)) onItems(reply.value.servers);
+				// The stored entry (or its switch) changed: a probe of the
+				// old one no longer speaks for the row.
+				if (reply.ok) setProbes((previous) => withoutKey(previous, name));
+				const text = reply.ok ? t('mcpSaved') : reply.status === 409 ? t('mcpEntryConflict', { name }) : mcpFailText(reply, t);
+				setNotice({ kind: reply.ok ? 'ok' : 'error', text: `${name}: ${text}` });
+				if (reply.ok || reply.status === 409) onWrite();
+				return reply;
+			}
+			function toggle(item) {
+				write(item.name, 'mcp-toggle', { name: item.name, expected: item.entry, enabled: item.enabled === false });
+			}
+			function remove(item) {
+				if (confirming !== item.name) {
+					setConfirming(item.name);
+					return;
+				}
+				setConfirming(null);
+				write(item.name, 'mcp-delete', { name: item.name, expected: item.entry });
+			}
+			function edit(item) {
+				if (form !== null) return;
+				setConfirming(null);
+				setForm({ name: item.name, expected: item.entry, initial: item.entry, added: false, revision: 0 });
+			}
+			/** Store the form's entry; the form closes only once it landed. A
+			 * 409 carries the entry that won: the form reopens on it (the
+			 * fence and the fields follow), so the user repeats the change on
+			 * the current entry; a 409 without one (the entry is gone) closes
+			 * the form. */
+			async function submit(entry) {
+				if (form === null) return false;
+				const reply = await write(form.name, 'mcp-update', { name: form.name, expected: form.expected, entry });
+				// Only the form this submit belongs to may change: another
+				// one may have been opened meanwhile.
+				const mine = (next) => setForm((previous) => (previous?.name === form.name ? next : previous));
+				if (reply.ok) {
+					mine(null);
+					return true;
+				}
+				if (reply.status !== 409) return false;
+				if (reply.value?.entry) mine((previous) => ({ ...previous, expected: reply.value.entry, initial: reply.value.entry, revision: previous.revision + 1 }));
+				else mine(null);
+				return false;
+			}
+			/** Reread the inventory now; the button spins until the reply
+			 * lands and says beside it how the scan went. Only the newest
+			 * scan may report. */
+			async function rescan() {
+				const seq = (scanSeq.current += 1);
+				setScan({ state: 'pending' });
+				let reply;
+				try {
+					reply = await api.get('mcp-inventory');
+				} catch {
+					reply = { ok: false, status: 0 };
+				}
+				if (!alive.current || scanSeq.current !== seq) return;
+				if (reply.ok && Array.isArray(reply.value?.servers)) {
+					onItems(reply.value.servers);
+					setScan({ state: 'done', count: reply.value.servers.length });
+				} else setScan({ state: 'failed', text: mcpFailText(reply, t) });
+			}
+
+			const list = items.filter((item) => item !== null && typeof item === 'object' && typeof item.source === 'string');
+			// The open form, unless its row vanished (deleted elsewhere): then
+			// nothing renders for it and the other actions are free again.
+			const open = form !== null && list.some((item) => item.name === form.name) ? form : null;
+			const formOpen = open !== null;
+			/** One server row: switch (configuration only), name, source,
+			 * transport, live status, actions, then the probe line and, when
+			 * open, the entry form. */
+			function row(item) {
+				const name = item.name;
+				const entry = item.entry ?? {};
+				const plugin = item.source === 'plugin';
+				const working = busy[name] === true;
+				const pending = probes[name]?.state === 'pending';
+				const domId = `${id}-${name}`;
+				return h('div', { key: `row:${name}`, style: STYLE.poolCard, 'data-dsh-switchman-mcp-inventory': name },
+					h('div', { style: MCP_STYLE.head },
+						h('input', {
+							id: `${domId}-enabled`,
+							type: 'checkbox',
+							checked: item.enabled !== false,
+							disabled: item.source !== 'config' || working,
+							onChange: () => toggle(item),
+							style: STYLE.checkbox,
+						}),
+						h('label', { htmlFor: `${domId}-enabled`, style: MCP_STYLE.name }, name),
+						mcpHealthGlyph(mcpHealthMark(item.status, probes[name]), t),
+						h('span', { style: MCP_STYLE.badge },
+							t(item.source === 'config' ? 'mcpSourceConfig' : item.source === 'row' ? 'mcpSourceRow' : 'mcpSourcePlugin')),
+						typeof entry.transport === 'string' ? h('span', { style: MCP_STYLE.badge }, entry.transport) : null,
+						mcpStatusBadge(item.status, { saved: true, t }),
+						h('span', { style: MCP_STYLE.fill }),
+						mcpButton(MCP_STYLE.icon, pending, () => probe(name), pending ? t('mcpProbing') : t('mcpProbe')),
+						item.enabled !== false ? mcpButton(MCP_STYLE.icon, false, () => restart(name), t('mcpRestart')) : null,
+						mcpButton(MCP_STYLE.icon, plugin || working || formOpen, () => edit(item), t('mcpEdit')),
+						mcpButton(MCP_STYLE.icon, plugin || working || item.removable !== true, () => remove(item),
+							confirming === name ? t('mcpConfirmDelete') : t('mcpRemove')),
+					),
+					item.source === 'plugin'
+						? h('p', { style: STYLE.rowHelp }, t('mcpPluginHint'))
+						: item.source === 'row'
+							? h('p', { style: STYLE.rowHelp }, t('mcpRowHint'))
+							: null,
+					mcpProbeLine(probes[name], t),
+					open !== null && open.name === name
+						? h(McpEntryForm, {
+								key: `form:${open.revision}`,
+								id: `${domId}-form`,
+								title: name,
+								initial: open.initial,
+								t,
+								busy: working,
+								onSubmit: submit,
+								onCancel: () => setForm(null),
+							})
+						: null,
+				);
+			}
+
+			const openName = open?.name;
+			return h('section', { id, 'aria-labelledby': `${id}-title`, style: MCP_STYLE.inventory, 'data-dsh-switchman': 'mcp-inventory' },
+				h('div', { style: MCP_STYLE.head },
+					h('h3', { id: `${id}-title`, style: STYLE.subheading }, t('mcpInventoryTitle')),
+					h('span', { style: MCP_STYLE.fill }),
+					scan.state === 'done'
+						? h('span', { key: 'scan', role: 'status', style: MCP_STYLE.rescanOk }, t('mcpRescanOk', { count: scan.count }))
+						: scan.state === 'failed'
+							? h('span', { key: 'scan', role: 'alert', style: MCP_STYLE.rescanError }, scan.text)
+							: null,
+					mcpButton(MCP_STYLE.secondary, false, rescan,
+						h('span', { style: MCP_STYLE.label }, scan.state === 'pending' ? h(HandoverSpinner) : null, scan.state === 'pending' ? t('mcpRescanning') : t('mcpRescan'))),
+				),
+				h('p', { style: STYLE.description }, t('mcpInventoryHelp')),
+				notice === null
+					? null
+					: h('p', { key: 'notice', role: notice.kind === 'ok' ? 'status' : 'alert', style: notice.kind === 'ok' ? STYLE.message : STYLE.messageError },
+							notice.text,
+						),
+				listed && list.length === 0 && openName === undefined ? h('p', { key: 'empty', style: STYLE.progress }, t('mcpInventoryEmpty')) : null,
+				...list.map(row),
+			);
+		}
+
 		/** One settings row: label + help on the left, control + status lines
 		 * (current value, suggestion, validation) on the right. */
 		function SettingsRow({ id, label, help, control, lines, hidden }) {
@@ -6517,6 +8315,8 @@ window.__ModuleLoader__.load({
 		/** Active settings tab: in-memory only, never persisted (the
 		 * Host stores settings, not view state). */
 		const [activeTab, setActiveTab] = React.useState(TAB_GROUPS[0].id);
+		// Dirty flag of the MCP tab, which owns its own draft (see McpPanel).
+		const [mcpDirty, setMcpDirty] = React.useState(false);
 		/** Last whitelist sync status from the Host config answer: null when
 		 *  both teams switches are off (the Host omits the field), otherwise
 		 *  { ok, count, at, error? }. */
@@ -6689,7 +8489,7 @@ window.__ModuleLoader__.load({
 			const tabDirty = Object.fromEntries(
 				TAB_GROUPS.map(({ id, fields }) => [
 					id,
-					canonical(current, fields) !== canonical(values, fields),
+					id === 'mcp' ? mcpDirty : canonical(current, fields) !== canonical(values, fields),
 				]),
 			);
 			const activeTabDirty = tabDirty[activeTab];
@@ -9148,9 +10948,21 @@ window.__ModuleLoader__.load({
 						: null,
 				),
 			),
-				h(
-					'div',
-					{ style: STYLE.saveBar },
+			h(McpPanel, {
+				key: 'mcp',
+				id: `${headingId}-panel-mcp`,
+				labelledBy: `${headingId}-tab-mcp`,
+				active: activeTab === 'mcp',
+				t,
+				onDirtyChange: setMcpDirty,
+			}),
+			h(
+				'div',
+				{
+					// The MCP tab saves through its own bar, so while it is
+					// shown the page-level bar steps aside.
+					style: activeTab === 'mcp' ? STYLE.panelHidden : STYLE.saveBar,
+				},
 					h(
 						'p',
 						{
@@ -9165,7 +10977,7 @@ window.__ModuleLoader__.load({
 							? t('saveConflictTabs')
 						: saving
 							? t('saving')
-						: TAB_GROUPS.some(({ id }) => tabDirty[id])
+						: TAB_GROUPS.some(({ id }) => id !== 'mcp' && tabDirty[id])
 							? t('tabUnsaved')
 						: !form.writable
 							? t('formReadOnly')

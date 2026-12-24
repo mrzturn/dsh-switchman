@@ -60,6 +60,7 @@ import { pumpTeamsOrchestration, scheduleTeamsOrchestration, SWITCHMAN_SETTINGS_
 import { reportedUiLocale, setReportedUiLocale } from "./ui-locale.js";
 import { visionStateOf } from "./vision.js";
 import { trimPressureSnapshotOf } from "./context-trim/index.js";
+import { McpSheetError, deleteMcpServer, inventoryViewOf, probeMcpServer, readMcpSheet, restartMcpServer, saveMcpSheet, toggleMcpServer, updateMcpServer } from "./mcp.js";
 
 /** Route paths (client.js mirrors these literals). */
 const ROUTES = {
@@ -75,6 +76,16 @@ const ROUTES = {
 	intentEvents: "/api/dsh-switchman/intent-events",
 	uiLocale: "/api/dsh-switchman/ui-locale",
 	trimPressure: "/api/dsh-switchman/trim-pressure",
+	/** MCP sheet: DSH mcp-manager `servers` map (own save channel, fenced). */
+	mcp: "/api/dsh-switchman/mcp",
+	mcpStatus: "/api/dsh-switchman/mcp-status",
+	mcpProbe: "/api/dsh-switchman/mcp-probe",
+	mcpRestart: "/api/dsh-switchman/mcp-restart",
+	/** MCP inventory (the block above the sheet): every server the profile declares, and its single-entry writes. */
+	mcpInventory: "/api/dsh-switchman/mcp-inventory",
+	mcpUpdate: "/api/dsh-switchman/mcp-update",
+	mcpDelete: "/api/dsh-switchman/mcp-delete",
+	mcpToggle: "/api/dsh-switchman/mcp-toggle",
 };
 
 /** Settings namespace this plugin's writes target: the LOADER ENTRY id from
@@ -1016,7 +1027,164 @@ export function makeRoutes(ctx, config) {
 				writeJson(res, 200, { ok: true, locale: reportedUiLocale() });
 			},
 		},
+		// MCP sheet (see host/mcp.js). GET is answered with
+		// `available: false` instead of 503 when the profile has no
+		// mcp-manager, so the tab can render an explanation.
+		{
+			kind: "exact",
+			path: ROUTES.mcp,
+			handler: async (req, res) => {
+				if (!isAllowed(ctx, req)) {
+					writeJson(res, 403, { error: "forbidden: loopback-only" });
+					return;
+				}
+				if (req.method === "GET") {
+					const sheet = readMcpSheet(ctx);
+					writeJson(res, 200, sheet.available ? { available: true, servers: sheet.servers, views: sheet.views } : { available: false, reason: sheet.reason });
+					return;
+				}
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await saveMcpSheet(ctx, body));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpStatus,
+			handler: async (req, res) => {
+				if (!guard(req, res, "GET")) return;
+				const sheet = readMcpSheet(ctx);
+				writeJson(res, 200, sheet.available ? { available: true, views: sheet.views } : { available: false, reason: sheet.reason });
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpProbe,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				// A probe holds the connection for up to its timeout; when the
+				// page goes away, abort instead of leaving it to time out.
+				const controller = new AbortController();
+				res.on("close", () => {
+					if (!res.writableEnded) controller.abort();
+				});
+				try {
+					writeJson(res, 200, { result: await probeMcpServer(ctx, body, controller.signal) });
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpRestart,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await restartMcpServer(ctx, body));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		// MCP inventory (see host/mcp.js). GET answers `available: false`
+		// like the sheet route; each write answers with the fresh inventory.
+		{
+			kind: "exact",
+			path: ROUTES.mcpInventory,
+			handler: async (req, res) => {
+				if (!guard(req, res, "GET")) return;
+				writeJson(res, 200, inventoryViewOf(ctx));
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpUpdate,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await updateMcpServer(ctx, body));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpDelete,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await deleteMcpServer(ctx, body));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		{
+			kind: "exact",
+			path: ROUTES.mcpToggle,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await toggleMcpServer(ctx, body));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
 	];
+}
+
+/**
+ * Read a JSON body for the MCP sheet routes; answers the error itself and
+ * returns `undefined` when the request cannot be processed.
+ * @param {import("node:http").IncomingMessage} req - the request.
+ * @param {import("node:http").ServerResponse} res - the response.
+ * @returns {Promise<object | undefined>} the parsed body, or undefined.
+ */
+async function readSheetBody(req, res) {
+	if (!isJsonContentType(req)) {
+		writeJson(res, 415, { error: "unsupported media type: content-type must be application/json" });
+		return undefined;
+	}
+	try {
+		return await readJsonBody(req);
+	} catch (error) {
+		writeJson(res, 400, { error: error?.message ?? String(error) });
+		return undefined;
+	}
+}
+
+/**
+ * Answer a failed MCP sheet operation: McpSheetError carries its own status
+ * and optional payload; anything else is an unexpected host failure (500).
+ * @param {import("@deepseek-ai/cordis").Context} ctx - host plugin context.
+ * @param {import("node:http").ServerResponse} res - the response.
+ * @param {unknown} error - the thrown value.
+ */
+function writeSheetError(ctx, res, error) {
+	if (error instanceof McpSheetError) {
+		writeJson(res, error.status, { error: error.message, ...error.extra });
+		return;
+	}
+	ctx.logger.warn(`dsh-switchman: mcp sheet request failed: ${error?.message ?? error}`);
+	writeJson(res, 500, { error: error?.message ?? String(error) });
 }
 
 /**
