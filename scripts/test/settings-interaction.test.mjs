@@ -101,8 +101,18 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 			available: true,
 			servers: [{ name: 'demo', source: 'config', enabled: true, removable: true, entry: mcpServers.demo, status: mcpViews[0].status }],
 		},
+		skills: { available: true, items: [] },
 	};
 	const posts = [];
+	// The skills sheet the fake host answers with; writes fold their body
+	// into it first, as the real host does.
+	const skillsItems = [
+		{ name: 'db-query', description: 'Read-only MySQL lookups', whenToUse: '', invocation: { modelInvocable: true, userInvocable: true }, provider: 'dsh-switchman', source: 'bundled', path: '/pkg/skills/db-query/SKILL.md', origin: 'builtin', builtin: true, enabled: true, toggleable: true, deletable: false, locked: '', shadowed: false, content: '# db-query\n\nLookups only.' },
+		{ name: 'my-skill', description: 'Mine', whenToUse: 'When asked', invocation: { modelInvocable: false, userInvocable: false }, provider: 'dsh-skill-filesystem', source: 'user-dsh', path: '/home/u/.dsh/skills/my-skill/SKILL.md', origin: 'user-dsh', builtin: false, enabled: false, toggleable: true, deletable: true, locked: '', shadowed: false, content: 'mine' },
+		{ name: 'dsh-doc', description: 'DSH docs', whenToUse: '', invocation: { modelInvocable: true, userInvocable: true }, provider: 'dsh-agent-preset', source: 'plugin', path: '', origin: 'plugin', builtin: false, enabled: true, toggleable: false, deletable: false, locked: 'plugin', shadowed: false, content: '' },
+	];
+	routes.skills.items = skillsItems;
+	const skillsSheet = () => ({ available: true, items: skillsItems });
 	// When set, the next MCP save is refused with 409 and this map (another
 	// writer's version), as the host does.
 	let mcpConflictMap = null;
@@ -123,6 +133,27 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 			// The inventory writes answer with the fresh inventory, like the host.
 			if (key === 'mcp-toggle' || key === 'mcp-update' || key === 'mcp-delete')
 				return { ok: true, status: 200, json: async () => ({ available: true, servers: routes['mcp-inventory'].servers }) };
+			if (key === 'skills-toggle') {
+				const item = skillsItems.find((x) => x.name === JSON.parse(opts.body).name);
+				item.enabled = JSON.parse(opts.body).enabled;
+				return { ok: true, status: 200, json: async () => ({ ...skillsSheet(), result: { enabled: item.enabled, enforced: true } }) };
+			}
+			if (key === 'skills-create') {
+				const body = JSON.parse(opts.body);
+				skillsItems.push({ name: body.name, description: body.description, whenToUse: '', invocation: { modelInvocable: true, userInvocable: true }, provider: 'dsh-skill-filesystem', source: 'user-dsh', path: `/home/u/.dsh/skills/${body.name}/SKILL.md`, origin: 'user-dsh', builtin: false, enabled: true, toggleable: true, deletable: true, locked: '', shadowed: false, content: body.content });
+				return { ok: true, status: 200, json: async () => skillsSheet() };
+			}
+			if (key === 'skills-update') {
+				const body = JSON.parse(opts.body);
+				const item = skillsItems.find((x) => x.name === body.name);
+				item.description = body.description; item.content = body.content;
+				return { ok: true, status: 200, json: async () => skillsSheet() };
+			}
+			if (key === 'skills-delete') {
+				const name = JSON.parse(opts.body).name;
+				skillsItems.splice(skillsItems.findIndex((x) => x.name === name), 1);
+				return { ok: true, status: 200, json: async () => skillsSheet() };
+			}
 			if (key === 'config') server = JSON.parse(JSON.stringify(opts.body ? JSON.parse(opts.body).values : server));
 			return { ok: true, status: 200, json: async () => ({ values: server }) };
 		}
@@ -156,7 +187,7 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	const click = async (el) => { await act(async () => { el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true })); }); await settle(); };
 	const setVal = async (el, v) => {
 		await act(async () => {
-			const proto = el instanceof dom.window.HTMLSelectElement ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
+			const proto = el instanceof dom.window.HTMLSelectElement ? dom.window.HTMLSelectElement.prototype : el instanceof dom.window.HTMLTextAreaElement ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype;
 			Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
 			fire(el, 'input'); fire(el, 'change');
 		});
@@ -174,14 +205,14 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	try {
 		await act(async () => { reactRoot.render(renderFn()); });
 		await settle();
-		assert.equal(tabs().length, 8, 'eight tabs: ' + tabs().join('/'));
+		assert.equal(tabs().length, 9, 'nine tabs: ' + tabs().join('/'));
 		assert.equal(visiblePanels(), 1, 'exactly one visible panel after mount');
 
 		// Every UI locale must keep the page mounted (the original bug blanked
 		// the page the moment a locale edit produced a draft).
 		for (const tag of ['en', 'ja', 'ko', 'ru', 'de', 'fr', 'es', 'it', 'pt', 'zh-TW', 'zh', 'auto']) {
 			await setVal(localeSelect(), tag);
-			assert.equal(tabs().length, 8, 'locale ' + tag + ': tabs still rendered');
+			assert.equal(tabs().length, 9, 'locale ' + tag + ': tabs still rendered');
 			assert.equal(visiblePanels(), 1, 'locale ' + tag + ': one visible panel');
 			assert.ok(rootEl.textContent.trim().length > 1000, 'locale ' + tag + ': panel has content');
 		}
@@ -221,7 +252,9 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	const inventoryEl = () => mcpEl().querySelector('[data-dsh-switchman=mcp-inventory]');
 	const rowOf = (name) => mcpEl().querySelector(`[data-dsh-switchman-mcp-inventory=${name}]`);
 	const rowButton = (name, label) => [...rowOf(name).querySelectorAll('button')].find((b) => new RegExp(label).test(b.textContent.trim()) && shown(b));
-	assert.ok(shown(mcpEl()), 'MCP tab is the active panel after the tab walk');
+	// The walk ends on the last tab (Skills), so return to MCP first.
+	await click(q('[role=tab]').find((x) => x.textContent.trim() === 'MCP'));
+	assert.ok(shown(mcpEl()), 'MCP tab is the active panel once selected');
 	assert.ok(inventoryEl() !== null, 'the inventory block is rendered on top');
 	assert.ok(inventoryEl().textContent.includes('demo'), 'the inventory lists the configured servers');
 	assert.ok(/connected|已连接/.test(inventoryEl().textContent), 'the inventory shows the live status');
@@ -299,6 +332,58 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	assert.deepEqual(rebased.body.servers.other, other, 'the other writer\'s entry survives untouched');
 	assert.equal(rebased.body.servers.mine.command, 'npx-mine', 'only the user\'s new server is written');
 	assert.deepEqual(rebased.body.servers.demo, mcpServers.demo, 'the untouched entry follows the current map');
+
+	// ---- Skills tab: the inventory on top lists every registry skill with
+	// its switch; the name opens the details; built-ins are marked and not
+	// deletable; plugin skills are locked; the create form below moves a new
+	// skill up into the list. The page save bar stays hidden throughout.
+	const skillsTab = q('[role=tab]').find((x) => /技能|Skills/.test(x.textContent.trim()));
+	await click(skillsTab);
+	const skillsEl = () => q('[role=tabpanel]').find((x) => x.getAttribute('data-dsh-switchman') === 'skills');
+	const skillsRow = (name) => skillsEl().querySelector(`[data-dsh-switchman-skills-inventory=${name}]`);
+	assert.ok(shown(skillsEl()), 'Skills tab is the active panel');
+	assert.match(skillsEl().querySelector('[data-dsh-switchman-skills-inventory=db-query] [data-dsh-switchman-skills-builtin]').textContent.trim(), /^switchman (内置|built-in)$/, 'the built-in skill carries its mark');
+	assert.equal(skillsEl().querySelector('[data-dsh-switchman-skills-inventory=my-skill] [data-dsh-switchman-skills-builtin]'), null, 'a user skill has no built-in mark');
+	assert.equal(skillsEl().querySelector('[data-dsh-switchman-skills-inventory=dsh-doc] [data-dsh-switchman-skills-state]').getAttribute('data-dsh-switchman-skills-state'), 'on', 'a locked skill still shows its state');
+	assert.deepEqual([...skillsRow('db-query').querySelectorAll('button')].map((b) => b.disabled), [false, true, true], 'a built-in skill keeps its name button but edit and delete stay disabled');
+	assert.equal(skillsRow('dsh-doc').querySelector('input[type=checkbox]').disabled, true, 'a plugin skill cannot be switched here');
+	assert.equal(skillsRow('my-skill').querySelectorAll('button').length, 3, 'a user skill has name, edit and delete');
+	assert.equal(posts.filter((p) => p.key === 'config').length, 1, 'the Skills tab never posts the switchman config');
+	await click(skillsRow('db-query').querySelector('input[type=checkbox]'));
+	const togglePost = posts.filter((p) => p.key === 'skills-toggle').at(-1);
+	assert.deepEqual(togglePost.body, { name: 'db-query', enabled: false }, 'the checkbox posts the switch at once');
+	assert.equal(skillsRow('db-query').querySelector('[data-dsh-switchman-skills-state]').getAttribute('data-dsh-switchman-skills-state'), 'off', 'the list shows the fresh state');
+	await click(skillsRow('my-skill').querySelector('button[id$=-name]'));
+	assert.ok(skillsEl().querySelector('[data-dsh-switchman-skills-details=my-skill]') !== null, 'the name opens the details');
+	assert.ok(/When asked/.test(skillsEl().textContent), 'details show whenToUse');
+	await click(skillsRow('db-query').querySelector('button[id$=-name]'));
+	assert.equal(skillsEl().querySelector('[data-dsh-switchman-skills-details=my-skill]'), null, 'opening another row closes the first');
+	// Edit: only a writable skill's details offer the form.
+	await click(skillsRow('my-skill').querySelector('button[id$=-name]'));
+	await click([...skillsRow('my-skill').querySelectorAll('button')].find((b) => /编辑|Edit/.test(b.textContent.trim())));
+	const editForm = skillsEl().querySelector('[data-dsh-switchman=skills-edit-form]');
+	assert.ok(editForm !== null, 'the edit form opens');
+	await setVal(editForm.querySelector('textarea'), 'edited body');
+	await click([...editForm.querySelectorAll('button')].find((b) => /保存|Save/.test(b.textContent.trim())));
+	assert.equal(posts.filter((p) => p.key === 'skills-update').at(-1).body.content, 'edited body', 'saving posts description and content');
+	assert.equal(skillsEl().querySelector('[data-dsh-switchman=skills-edit-form]'), null, 'the edit form closes after saving');
+	// Delete asks for a second click.
+	const delBtn = () => [...skillsRow('my-skill').querySelectorAll('button')].find((b) => /删除|delete/i.test(b.textContent.trim()));
+	await click(delBtn());
+	assert.equal(posts.filter((p) => p.key === 'skills-delete').length, 0, 'the first click only arms the delete');
+	await click(delBtn());
+	assert.equal(skillsRow('my-skill'), null, 'the second click deletes the row');
+	// Create: the bottom form writes the skill, which joins the list above.
+	const createForm = skillsEl().querySelector('[data-dsh-switchman=skills-create]');
+	await setVal(createForm.querySelector('input[id$=-new-name]'), 'fresh-skill');
+	await setVal(createForm.querySelector('input[id$=-new-description]'), 'Just made');
+	await setVal(createForm.querySelector('textarea'), 'body');
+	await click([...createForm.querySelectorAll('button')].find((b) => /创建|Create/.test(b.textContent.trim())));
+	assert.deepEqual(posts.filter((p) => p.key === 'skills-create').at(-1).body, { name: 'fresh-skill', description: 'Just made', content: 'body' }, 'create posts name, description and content');
+	assert.ok(skillsRow('fresh-skill') !== null, 'the new skill is listed above');
+	assert.equal(skillsEl().querySelector('[data-dsh-switchman-skills-details=fresh-skill]') !== null, true, 'the new skill opens with its details');
+	assert.equal(createForm.querySelector('input[id$=-new-name]').value, '', 'the form clears after creating');
+	assert.equal(shown(btn('保存|Save')), false, 'the page-level save bar stays hidden on the Skills tab');
 		assert.deepEqual(renderErrors(), [], 'no render error overall');
 	} finally {
 		await act(async () => { reactRoot.unmount(); });

@@ -540,6 +540,14 @@ window.__ModuleLoader__.load({
 			labelKey: 'tabMcp',
 			fields: [],
 		},
+		// The Skills tab likewise owns no switchman field: it lists DSH's
+		// skill registry and writes each change at once through its own
+		// routes, which answer with the fresh list.
+		{
+			id: 'skills',
+			labelKey: 'tabSkills',
+			fields: [],
+		},
 	];
 		/** id -> tab spec, for the per-tab lookups in the page component. */
 		const TAB_BY_ID = Object.fromEntries(
@@ -1171,6 +1179,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: '设置已被其他来源修改，请先放弃所有页签的未保存更改',
 				tabMcp: 'MCP',
 				mcpDescription: '配置 DSH 内置 MCP 管理器的服务器。此页签单独保存，保存后立即生效、无需重启；其它页签的保存不会影响这些服务器。',
+				tabSkills: '技能',
+				skillsDescription: '列出原生技能目录（`.dsh/skills`、`.agents/skills`、`~/.dsh/skills`、`~/.agents/skills`）中的技能（直接读取磁盘，新增即现）以及全局技能注册表解析到的技能，全部自动发现。',
+				skillsInventoryTitle: '已有技能',
+				skillsInventoryHelp: '点击名称查看详情；勾选框控制启用，右侧按钮用于编辑或删除。',
+				skillsInventoryEmpty: '没有发现任何技能。',
+				skillsRescan: '重新扫描',
+				skillsRescanning: '扫描中…',
+				skillsRescanOk: '已重新扫描，共 {count} 个技能',
+				skillsBuiltinMark: 'switchman 内置',
+				skillsOriginBuiltin: '内置技能',
+				skillsOriginRegistry: 'switchman 注册表',
+				skillsOriginProjectDsh: '项目 .dsh/skills',
+				skillsOriginProjectAgents: '项目 .agents/skills',
+				skillsOriginCustom: '自定义目录',
+				skillsOriginUserDsh: '用户 ~/.dsh/skills',
+				skillsOriginUserAgents: '用户 ~/.agents/skills',
+				skillsOriginPlugin: '插件提供',
+				skillsStateOn: '已启用',
+				skillsStateOff: '已停用',
+				skillsStateLabel: '启用 {name}',
+				skillsLockedPlugin: '由插件或预设提供，无法在此切换。',
+				skillsLockedReadonly: '位于只读位置（软件包、应用包或 .system），无法在此修改。',
+				skillsShadowed: '被本工作区更近层的同名技能覆盖。',
+				skillsHandwritten: '开关由 SKILL.md 手写设定，此处不会改动；请在文件中修改以启用。',
+				skillsBuiltinHint: '内置技能：可以停用，不能删除。',
+				skillsProvider: '提供者',
+				skillsPath: '文件',
+				skillsInvocation: '可调用方',
+				skillsInvModel: '模型',
+				skillsInvUser: '用户',
+				skillsInvNone: '无（已停用）',
+				skillsWhenToUse: '使用时机',
+				skillsNoDescription: '（没有描述）',
+				skillsNoContent: '（没有正文）',
+				skillsEdit: '编辑',
+				skillsRemove: '删除',
+				skillsConfirmDelete: '确认删除',
+				skillsNewTitle: '新建技能',
+				skillsFieldName: '名称',
+				skillsFieldNameHelp: '小写字母、数字和单个连字符，例如 my-skill；保存到 ~/.dsh/skills/<名称>/SKILL.md，创建后自动进入上方列表。',
+				skillsFieldDescription: '描述',
+				skillsFieldContent: '正文（Markdown）',
+				skillsFieldContentHelp: 'SKILL.md 的正文；frontmatter 中的 name 与 description 由本表单维护，其它键保持不变。',
+				skillsCreate: '创建',
+				skillsCreating: '创建中…',
+				skillsSave: '保存',
+				skillsSaving: '保存中…',
+				skillsCancel: '取消',
+				skillsNoticeCreated: '技能「{name}」已创建。',
+				skillsNoticeSaved: '技能「{name}」已保存。',
+				skillsNoticeDeleted: '技能「{name}」已删除。',
+				skillsToggleUnenforced: '注册表尚未应用本次切换，稍候会自动生效。',
+				skillsErrNameRequired: '请填写技能名称。',
+				skillsErrNetwork: '无法连接 dsh-switchman 宿主。',
+				skillsLoading: '正在加载…',
+				skillsUnavailable: '技能服务不可用。',
 				mcpLoading: '正在加载…',
 				mcpLoadFailed: '加载 MCP 配置失败',
 				mcpErrNetwork: '无法连接到主机，请确认 DSH 仍在运行。',
@@ -1588,6 +1652,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'Settings changed elsewhere — discard the unsaved changes in every tab first',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure the servers of the built-in DSH MCP manager. This tab saves on its own and takes effect immediately without a restart; saving the other tabs never touches these servers.',
+				tabSkills: 'Skills',
+				skillsDescription: 'The skills of the native skill directories (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), read from disk — a skill added anywhere shows at once — plus what the global skill registry resolves; all discovered automatically. A still session during this window is expected.',
+				skillsInventoryTitle: 'Installed skills',
+				skillsInventoryHelp: 'Click a name to see its details; the checkbox switches it, the buttons edit or delete it.',
+				skillsInventoryEmpty: 'No skills were found.',
+				skillsRescan: 'Rescan',
+				skillsRescanning: 'Rescanning…',
+				skillsRescanOk: 'Rescan complete: {count} skills',
+				skillsBuiltinMark: 'switchman built-in',
+				skillsOriginBuiltin: 'built-in',
+				skillsOriginRegistry: 'switchman registry',
+				skillsOriginProjectDsh: 'project .dsh/skills',
+				skillsOriginProjectAgents: 'project .agents/skills',
+				skillsOriginCustom: 'custom directory',
+				skillsOriginUserDsh: 'user ~/.dsh/skills',
+				skillsOriginUserAgents: 'user ~/.agents/skills',
+				skillsOriginPlugin: 'plugin',
+				skillsStateOn: 'on',
+				skillsStateOff: 'off',
+				skillsStateLabel: 'Enable {name}',
+				skillsLockedPlugin: 'Shipped by a plugin or preset; switch it there.',
+				skillsLockedReadonly: 'Read-only location (a package, app bundle or .system); it cannot be changed here.',
+				skillsShadowed: 'Shadowed by a nearer skill of the same name in this workspace.',
+				skillsHandwritten: 'The switches are written by hand in SKILL.md; this tab leaves them alone, so edit the file to turn the skill on.',
+				skillsBuiltinHint: 'Built-in: it can be switched off but not deleted.',
+				skillsProvider: 'Provider',
+				skillsPath: 'File',
+				skillsInvocation: 'Invocable by',
+				skillsInvModel: 'model',
+				skillsInvUser: 'user',
+				skillsInvNone: 'nobody (switched off)',
+				skillsWhenToUse: 'When to use',
+				skillsNoDescription: '(no description)',
+				skillsNoContent: '(no body)',
+				skillsEdit: 'Edit',
+				skillsRemove: 'Delete',
+				skillsConfirmDelete: 'Confirm delete',
+				skillsNewTitle: 'New skill',
+				skillsFieldName: 'Name',
+				skillsFieldNameHelp: 'Lowercase letters, digits and single hyphens, e.g. my-skill; saved to ~/.dsh/skills/<name>/SKILL.md and listed above once created.',
+				skillsFieldDescription: 'Description',
+				skillsFieldContent: 'Body (Markdown)',
+				skillsFieldContentHelp: 'The SKILL.md body; the form maintains the frontmatter name and description and keeps every other key as written.',
+				skillsCreate: 'Create',
+				skillsCreating: 'Creating…',
+				skillsSave: 'Save',
+				skillsSaving: 'Saving…',
+				skillsCancel: 'Cancel',
+				skillsNoticeCreated: 'Skill "{name}" created.',
+				skillsNoticeSaved: 'Skill "{name}" saved.',
+				skillsNoticeDeleted: 'Skill "{name}" deleted.',
+				skillsToggleUnenforced: 'The registry has not picked the switch up yet; it applies within a moment.',
+				skillsErrNameRequired: 'Enter a skill name.',
+				skillsErrNetwork: 'The dsh-switchman host cannot be reached.',
+				skillsLoading: 'Loading…',
+				skillsUnavailable: 'The skills service is unavailable.',
 				mcpLoading: 'Loading…',
 				mcpLoadFailed: 'Failed to load the MCP configuration',
 				mcpErrNetwork: 'No connection to the host; check that DSH is still running.',
@@ -1972,6 +2092,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: '設定已被其他來源修改，請先放棄所有分頁的未儲存變更',
 				tabMcp: 'MCP',
 				mcpDescription: '設定 DSH 內建 MCP 管理器的伺服器。此頁籤單獨儲存，儲存後立即生效、無需重新啟動；其它頁籤的儲存不會影響這些伺服器。',
+				tabSkills: '技能',
+				skillsDescription: '列出原生技能目錄（`.dsh/skills`、`.agents/skills`、`~/.dsh/skills`、`~/.agents/skills`）中的技能（直接讀取磁碟，新增即現）以及全域技能註冊表解析到的技能，全部自動發現。勾選框即時啟停；dsh-switchman 內建技能只能啟停、不能刪除；也可以在下方新建、在詳情裡編輯或刪除你自己的技能。每次操作單獨儲存並立即生效。',
+				skillsInventoryTitle: '已有技能',
+				skillsInventoryHelp: '點擊名稱查看詳情；勾選框控制啟用，右側按鈕用於編輯或刪除。',
+				skillsInventoryEmpty: '沒有發現任何技能。',
+				skillsRescan: '重新掃描',
+				skillsRescanning: '掃描中…',
+				skillsRescanOk: '已重新掃描，共 {count} 個技能',
+				skillsBuiltinMark: 'switchman 內建',
+				skillsOriginBuiltin: '內建技能',
+				skillsOriginRegistry: 'switchman 註冊表',
+				skillsOriginProjectDsh: '專案 .dsh/skills',
+				skillsOriginProjectAgents: '專案 .agents/skills',
+				skillsOriginCustom: '自訂目錄',
+				skillsOriginUserDsh: '使用者 ~/.dsh/skills',
+				skillsOriginUserAgents: '使用者 ~/.agents/skills',
+				skillsOriginPlugin: '外掛提供',
+				skillsStateOn: '已啟用',
+				skillsStateOff: '已停用',
+				skillsStateLabel: '啟用 {name}',
+				skillsLockedPlugin: '由外掛或預設提供，無法在此切換。',
+				skillsLockedReadonly: '位於唯讀位置（軟體包、應用程式包或 .system），無法在此修改。',
+				skillsShadowed: '被本工作區更近層的同名技能覆蓋。',
+				skillsHandwritten: '開關由 SKILL.md 手寫設定，此處不會改動；請在檔案中修改以啟用。',
+				skillsBuiltinHint: '內建技能：可以停用，不能刪除。',
+				skillsProvider: '提供者',
+				skillsPath: '檔案',
+				skillsInvocation: '可呼叫方',
+				skillsInvModel: '模型',
+				skillsInvUser: '使用者',
+				skillsInvNone: '無（已停用）',
+				skillsWhenToUse: '使用時機',
+				skillsNoDescription: '（沒有描述）',
+				skillsNoContent: '（沒有正文）',
+				skillsEdit: '編輯',
+				skillsRemove: '刪除',
+				skillsConfirmDelete: '確認刪除',
+				skillsNewTitle: '新建技能',
+				skillsFieldName: '名稱',
+				skillsFieldNameHelp: '小寫字母、數字和單一連字號，例如 my-skill；儲存到 ~/.dsh/skills/<名稱>/SKILL.md，建立後自動進入上方列表。',
+				skillsFieldDescription: '描述',
+				skillsFieldContent: '正文（Markdown）',
+				skillsFieldContentHelp: 'SKILL.md 的正文；frontmatter 中的 name 與 description 由本表單維護，其它鍵保持不變。',
+				skillsCreate: '建立',
+				skillsCreating: '建立中…',
+				skillsSave: '儲存',
+				skillsSaving: '儲存中…',
+				skillsCancel: '取消',
+				skillsNoticeCreated: '技能「{name}」已建立。',
+				skillsNoticeSaved: '技能「{name}」已儲存。',
+				skillsNoticeDeleted: '技能「{name}」已刪除。',
+				skillsToggleUnenforced: '註冊表尚未套用本次切換，稍候會自動生效。',
+				skillsErrNameRequired: '請填寫技能名稱。',
+				skillsErrNetwork: '無法連線 dsh-switchman 宿主。',
+				skillsLoading: '載入中…',
+				skillsUnavailable: '技能服務不可用。',
 				mcpLoading: '載入中…',
 				mcpLoadFailed: '載入 MCP 設定失敗',
 				mcpErrNetwork: '無法連線到主機，請確認 DSH 仍在執行。',
@@ -2377,6 +2553,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: '設定が他から変更されました。すべてのタブの未保存の変更を破棄してください',
 				tabMcp: 'MCP',
 				mcpDescription: 'DSH 内蔵の MCP マネージャーのサーバーを設定します。このタブは単独で保存でき、保存後は再起動なしですぐに反映されます。他のタブの保存はこれらのサーバーに影響しません。',
+				tabSkills: 'スキル',
+				skillsDescription: 'ネイティブのスキルディレクトリ（`.dsh/skills`、`.agents/skills`、`~/.dsh/skills`、`~/.agents/skills`）のスキル（ディスクから直接読み取り、追加するとすぐに表示）と、グローバルのスキルレジストリが解決するスキルを表示します。すべて自動検出されます。チェックボックスで即時にオン・オフを切り替えられます。dsh-switchman の内蔵スキルは切り替えのみ可能で削除はできません。下で新規作成し、詳細から自分のスキルを編集・削除できます。各操作は個別に保存され、すぐに反映されます。',
+				skillsInventoryTitle: '既存のスキル',
+				skillsInventoryHelp: '名前をクリックして詳細を表示。チェックボックスで有効を切り替え、右のボタンで編集・削除します。',
+				skillsInventoryEmpty: 'スキルが見つかりません。',
+				skillsRescan: '再スキャン',
+				skillsRescanning: 'スキャン中…',
+				skillsRescanOk: '再スキャン完了：{count} 件のスキル',
+				skillsBuiltinMark: 'switchman 内蔵',
+				skillsOriginBuiltin: '内蔵スキル',
+				skillsOriginRegistry: 'switchman レジストリ',
+				skillsOriginProjectDsh: 'プロジェクト .dsh/skills',
+				skillsOriginProjectAgents: 'プロジェクト .agents/skills',
+				skillsOriginCustom: 'カスタムディレクトリ',
+				skillsOriginUserDsh: 'ユーザー ~/.dsh/skills',
+				skillsOriginUserAgents: 'ユーザー ~/.agents/skills',
+				skillsOriginPlugin: 'プラグイン提供',
+				skillsStateOn: '有効',
+				skillsStateOff: '無効',
+				skillsStateLabel: '{name} を有効にする',
+				skillsLockedPlugin: 'プラグインまたはプリセットが提供するため、ここでは切り替えられません。',
+				skillsLockedReadonly: '読み取り専用の場所（パッケージ、アプリバンドル、.system）にあるため、ここでは変更できません。',
+				skillsShadowed: 'このワークスペースのより近い層にある同名のスキルに隠されています。',
+				skillsHandwritten: 'スイッチは SKILL.md に手書きされています。このタブでは変更しないので、ファイルを編集して有効にしてください。',
+				skillsBuiltinHint: '内蔵スキル：無効化はできますが削除はできません。',
+				skillsProvider: 'プロバイダー',
+				skillsPath: 'ファイル',
+				skillsInvocation: '呼び出し元',
+				skillsInvModel: 'モデル',
+				skillsInvUser: 'ユーザー',
+				skillsInvNone: 'なし（無効）',
+				skillsWhenToUse: '使用場面',
+				skillsNoDescription: '（説明なし）',
+				skillsNoContent: '（本文なし）',
+				skillsEdit: '編集',
+				skillsRemove: '削除',
+				skillsConfirmDelete: '削除を確認',
+				skillsNewTitle: '新しいスキル',
+				skillsFieldName: '名前',
+				skillsFieldNameHelp: '小文字・数字・単一のハイフン（例: my-skill）。~/.dsh/skills/<名前>/SKILL.md に保存され、作成後は上のリストに表示されます。',
+				skillsFieldDescription: '説明',
+				skillsFieldContent: '本文（Markdown）',
+				skillsFieldContentHelp: 'SKILL.md の本文。frontmatter の name と description はこのフォームで管理し、他のキーはそのまま維持されます。',
+				skillsCreate: '作成',
+				skillsCreating: '作成中…',
+				skillsSave: '保存',
+				skillsSaving: '保存中…',
+				skillsCancel: 'キャンセル',
+				skillsNoticeCreated: 'スキル「{name}」を作成しました。',
+				skillsNoticeSaved: 'スキル「{name}」を保存しました。',
+				skillsNoticeDeleted: 'スキル「{name}」を削除しました。',
+				skillsToggleUnenforced: 'レジストリはまだこの切り替えを反映していません。まもなく適用されます。',
+				skillsErrNameRequired: 'スキル名を入力してください。',
+				skillsErrNetwork: 'dsh-switchman ホストに接続できません。',
+				skillsLoading: '読み込み中…',
+				skillsUnavailable: 'スキルサービスは利用できません。',
 				mcpLoading: '読み込み中…',
 				mcpLoadFailed: 'MCP 設定を読み込めませんでした',
 				mcpErrNetwork: 'ホストに接続できません。DSH が起動しているか確認してください。',
@@ -2777,6 +3009,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: '설정이 다른 곳에서 변경되었습니다. 모든 탭의 저장 안 된 변경을 먼저 버리세요',
 				tabMcp: 'MCP',
 				mcpDescription: 'DSH 내장 MCP 관리자의 서버를 설정합니다. 이 탭은 단독으로 저장되며 저장 즉시 재시작 없이 적용됩니다. 다른 탭을 저장해도 이 서버들에는 영향이 없습니다.',
+				tabSkills: '스킬',
+				skillsDescription: '네이티브 스킬 디렉터리(`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`)의 스킬(디스크에서 직접 읽어 추가 즉시 표시)과 글로벌 스킬 레지스트리가 해석하는 스킬을 표시합니다. 모두 자동으로 발견됩니다. 체크박스로 즉시 켜고 끌 수 있습니다. dsh-switchman 내장 스킬은 켜고 끄기만 가능하며 삭제할 수 없습니다. 아래에서 새로 만들고 세부 정보에서 직접 편집하거나 삭제하세요. 각 작업은 개별 저장되어 즉시 적용됩니다.',
+				skillsInventoryTitle: '기존 스킬',
+				skillsInventoryHelp: '이름을 클릭해 세부 정보를 확인하고, 체크박스로 켜고 끄며, 오른쪽 버튼으로 편집·삭제합니다.',
+				skillsInventoryEmpty: '발견된 스킬이 없습니다.',
+				skillsRescan: '다시 검색',
+				skillsRescanning: '검색 중…',
+				skillsRescanOk: '다시 검색 완료: 스킬 {count}개',
+				skillsBuiltinMark: 'switchman 내장',
+				skillsOriginBuiltin: '내장 스킬',
+				skillsOriginRegistry: 'switchman 레지스트리',
+				skillsOriginProjectDsh: '프로젝트 .dsh/skills',
+				skillsOriginProjectAgents: '프로젝트 .agents/skills',
+				skillsOriginCustom: '사용자 지정 디렉터리',
+				skillsOriginUserDsh: '사용자 ~/.dsh/skills',
+				skillsOriginUserAgents: '사용자 ~/.agents/skills',
+				skillsOriginPlugin: '플러그인 제공',
+				skillsStateOn: '켜짐',
+				skillsStateOff: '꺼짐',
+				skillsStateLabel: '{name} 사용',
+				skillsLockedPlugin: '플러그인 또는 프리셋이 제공하므로 여기서는 전환할 수 없습니다.',
+				skillsLockedReadonly: '읽기 전용 위치(패키지, 앱 번들 또는 .system)이므로 여기서는 변경할 수 없습니다.',
+				skillsShadowed: '이 작업 공간의 더 가까운 계층에 있는 같은 이름의 스킬에 가려져 있습니다.',
+				skillsHandwritten: '스위치는 SKILL.md에 직접 작성되어 있습니다. 이 탭은 건드리지 않으므로 파일을 수정해 켜세요.',
+				skillsBuiltinHint: '내장 스킬: 끌 수는 있지만 삭제할 수 없습니다.',
+				skillsProvider: '제공자',
+				skillsPath: '파일',
+				skillsInvocation: '호출 가능',
+				skillsInvModel: '모델',
+				skillsInvUser: '사용자',
+				skillsInvNone: '없음(꺼짐)',
+				skillsWhenToUse: '사용 시점',
+				skillsNoDescription: '(설명 없음)',
+				skillsNoContent: '(본문 없음)',
+				skillsEdit: '편집',
+				skillsRemove: '삭제',
+				skillsConfirmDelete: '삭제 확인',
+				skillsNewTitle: '새 스킬',
+				skillsFieldName: '이름',
+				skillsFieldNameHelp: '소문자, 숫자, 단일 하이픈(예: my-skill). ~/.dsh/skills/<이름>/SKILL.md 에 저장되고 만든 뒤 위 목록에 표시됩니다.',
+				skillsFieldDescription: '설명',
+				skillsFieldContent: '본문(Markdown)',
+				skillsFieldContentHelp: 'SKILL.md 본문입니다. frontmatter의 name과 description은 이 양식이 관리하고 나머지 키는 그대로 유지됩니다.',
+				skillsCreate: '만들기',
+				skillsCreating: '만드는 중…',
+				skillsSave: '저장',
+				skillsSaving: '저장 중…',
+				skillsCancel: '취소',
+				skillsNoticeCreated: '스킬 "{name}"을(를) 만들었습니다.',
+				skillsNoticeSaved: '스킬 "{name}"을(를) 저장했습니다.',
+				skillsNoticeDeleted: '스킬 "{name}"을(를) 삭제했습니다.',
+				skillsToggleUnenforced: '레지스트리가 아직 이 전환을 반영하지 않았습니다. 곧 적용됩니다.',
+				skillsErrNameRequired: '스킬 이름을 입력하세요.',
+				skillsErrNetwork: 'dsh-switchman 호스트에 연결할 수 없습니다.',
+				skillsLoading: '불러오는 중…',
+				skillsUnavailable: '스킬 서비스를 사용할 수 없습니다.',
 				mcpLoading: '불러오는 중…',
 				mcpLoadFailed: 'MCP 설정을 불러오지 못했습니다',
 				mcpErrNetwork: '호스트에 연결할 수 없습니다. DSH가 계속 실행 중인지 확인하세요.',
@@ -3169,6 +3457,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'Einstellungen wurden anders geändert – verwerfe zuerst die ungespeicherten Änderungen aller Tabs',
 				tabMcp: 'MCP',
 				mcpDescription: 'Server des eingebauten DSH-MCP-Managers konfigurieren. Dieser Tab wird eigenständig gespeichert und wirkt sofort ohne Neustart; das Speichern anderer Tabs berührt diese Server nie.',
+				tabSkills: 'Skills',
+				skillsDescription: 'Die Skills der nativen Skill-Verzeichnisse (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), direkt von der Platte gelesen – ein überall hinzugefügter Skill erscheint sofort – dazu die, die die globale Skill-Registry auflöst; alle automatisch gefunden. Das Kontrollkästchen schaltet einen Skill sofort um; eingebaute dsh-switchman-Skills lassen sich abschalten, aber nie löschen; unten erstellen Sie eigene Skills und bearbeiten oder löschen sie in den Details. Jede Aktion speichert für sich und greift sofort.',
+				skillsInventoryTitle: 'Vorhandene Skills',
+				skillsInventoryHelp: 'Name anklicken für Details; das Kontrollkästchen schaltet um, die Schaltflächen bearbeiten oder löschen.',
+				skillsInventoryEmpty: 'Keine Skills gefunden.',
+				skillsRescan: 'Neu einlesen',
+				skillsRescanning: 'Einlesen…',
+				skillsRescanOk: 'Einlesen abgeschlossen: {count} Skills',
+				skillsBuiltinMark: 'switchman-intern',
+				skillsOriginBuiltin: 'eingebaut',
+				skillsOriginRegistry: 'switchman-Registry',
+				skillsOriginProjectDsh: 'Projekt .dsh/skills',
+				skillsOriginProjectAgents: 'Projekt .agents/skills',
+				skillsOriginCustom: 'eigenes Verzeichnis',
+				skillsOriginUserDsh: 'Benutzer ~/.dsh/skills',
+				skillsOriginUserAgents: 'Benutzer ~/.agents/skills',
+				skillsOriginPlugin: 'Plugin',
+				skillsStateOn: 'an',
+				skillsStateOff: 'aus',
+				skillsStateLabel: '{name} aktivieren',
+				skillsLockedPlugin: 'Von einem Plugin oder Preset geliefert; dort umschalten.',
+				skillsLockedReadonly: 'Schreibgeschützter Ort (Paket, App-Bundle oder .system); hier nicht änderbar.',
+				skillsShadowed: 'Von einem näheren Skill gleichen Namens in diesem Workspace überdeckt.',
+				skillsHandwritten: 'Die Schalter stehen von Hand in der SKILL.md; dieser Tab lässt sie unangetastet, bearbeite die Datei, um den Skill einzuschalten.',
+				skillsBuiltinHint: 'Eingebaut: abschaltbar, aber nicht löschbar.',
+				skillsProvider: 'Anbieter',
+				skillsPath: 'Datei',
+				skillsInvocation: 'Aufrufbar durch',
+				skillsInvModel: 'Modell',
+				skillsInvUser: 'Benutzer',
+				skillsInvNone: 'niemanden (abgeschaltet)',
+				skillsWhenToUse: 'Wann verwenden',
+				skillsNoDescription: '(keine Beschreibung)',
+				skillsNoContent: '(kein Text)',
+				skillsEdit: 'Bearbeiten',
+				skillsRemove: 'Löschen',
+				skillsConfirmDelete: 'Löschen bestätigen',
+				skillsNewTitle: 'Neuer Skill',
+				skillsFieldName: 'Name',
+				skillsFieldNameHelp: 'Kleinbuchstaben, Ziffern und einfache Bindestriche, z. B. my-skill; gespeichert unter ~/.dsh/skills/<name>/SKILL.md und nach dem Erzeugen oben gelistet.',
+				skillsFieldDescription: 'Beschreibung',
+				skillsFieldContent: 'Text (Markdown)',
+				skillsFieldContentHelp: 'Der Textkörper der SKILL.md; das Formular pflegt name und description im Frontmatter und lässt alle anderen Schlüssel unverändert.',
+				skillsCreate: 'Erstellen',
+				skillsCreating: 'Erstellen…',
+				skillsSave: 'Speichern',
+				skillsSaving: 'Speichern…',
+				skillsCancel: 'Abbrechen',
+				skillsNoticeCreated: 'Skill „{name}“ erstellt.',
+				skillsNoticeSaved: 'Skill „{name}“ gespeichert.',
+				skillsNoticeDeleted: 'Skill „{name}“ gelöscht.',
+				skillsToggleUnenforced: 'Die Registry hat das Umschalten noch nicht übernommen; es greift in Kürze.',
+				skillsErrNameRequired: 'Geben Sie einen Skill-Namen ein.',
+				skillsErrNetwork: 'Der dsh-switchman-Host ist nicht erreichbar.',
+				skillsLoading: 'Wird geladen…',
+				skillsUnavailable: 'Der Skill-Dienst ist nicht verfügbar.',
 				mcpLoading: 'Wird geladen…',
 				mcpLoadFailed: 'Die MCP-Konfiguration konnte nicht geladen werden',
 				mcpErrNetwork: 'Keine Verbindung zum Host; prüfe, ob DSH noch läuft.',
@@ -3564,6 +3908,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'La configuración cambió en otro lugar: descarta primero los cambios sin guardar de todas las pestañas',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configura los servidores del gestor MCP integrado de DSH. Esta pestaña se guarda por su cuenta y se aplica de inmediato sin reiniciar; guardar otras pestañas nunca afecta a estos servidores.',
+				tabSkills: 'Skills',
+				skillsDescription: 'Las skills de los directorios nativos (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), leídas directamente del disco — una skill añadida en cualquier lugar aparece al instante — más las que resuelve el registro global; todo descubierto automáticamente. La casilla alterna una skill al instante; las skills integradas de dsh-switchman se pueden apagar pero nunca eliminar; cree las suyas abajo y edítelas o elimínelas desde los detalles. Cada acción se guarda por su cuenta y se aplica de inmediato.',
+				skillsInventoryTitle: 'Skills existentes',
+				skillsInventoryHelp: 'Haga clic en un nombre para ver los detalles; la casilla la activa o desactiva, los botones la editan o eliminan.',
+				skillsInventoryEmpty: 'No se encontró ninguna skill.',
+				skillsRescan: 'Volver a examinar',
+				skillsRescanning: 'Examinando…',
+				skillsRescanOk: 'Examen completado: {count} skills',
+				skillsBuiltinMark: 'integrada de switchman',
+				skillsOriginBuiltin: 'integrada',
+				skillsOriginRegistry: 'registro de switchman',
+				skillsOriginProjectDsh: 'proyecto .dsh/skills',
+				skillsOriginProjectAgents: 'proyecto .agents/skills',
+				skillsOriginCustom: 'directorio personalizado',
+				skillsOriginUserDsh: 'usuario ~/.dsh/skills',
+				skillsOriginUserAgents: 'usuario ~/.agents/skills',
+				skillsOriginPlugin: 'plugin',
+				skillsStateOn: 'activada',
+				skillsStateOff: 'desactivada',
+				skillsStateLabel: 'Activar {name}',
+				skillsLockedPlugin: 'La proporciona un plugin o preset; alterne allí.',
+				skillsLockedReadonly: 'Ubicación de solo lectura (un paquete, bundle de app o .system); no se puede cambiar aquí.',
+				skillsShadowed: 'Oculta por una skill más cercana con el mismo nombre en este espacio de trabajo.',
+				skillsHandwritten: 'Los interruptores están escritos a mano en SKILL.md; esta pestaña no los toca, edita el archivo para activar la skill.',
+				skillsBuiltinHint: 'Integrada: se puede apagar, pero no eliminar.',
+				skillsProvider: 'Proveedor',
+				skillsPath: 'Archivo',
+				skillsInvocation: 'Invocable por',
+				skillsInvModel: 'modelo',
+				skillsInvUser: 'usuario',
+				skillsInvNone: 'nadie (desactivada)',
+				skillsWhenToUse: 'Cuándo usar',
+				skillsNoDescription: '(sin descripción)',
+				skillsNoContent: '(sin cuerpo)',
+				skillsEdit: 'Editar',
+				skillsRemove: 'Eliminar',
+				skillsConfirmDelete: 'Confirmar eliminación',
+				skillsNewTitle: 'Nueva skill',
+				skillsFieldName: 'Nombre',
+				skillsFieldNameHelp: 'Letras minúsculas, dígitos y guiones sencillos, p. ej. my-skill; se guarda en ~/.dsh/skills/<nombre>/SKILL.md y aparece arriba al crearse.',
+				skillsFieldDescription: 'Descripción',
+				skillsFieldContent: 'Cuerpo (Markdown)',
+				skillsFieldContentHelp: 'El cuerpo de SKILL.md; el formulario mantiene name y description del frontmatter y conserva las demás claves tal cual.',
+				skillsCreate: 'Crear',
+				skillsCreating: 'Creando…',
+				skillsSave: 'Guardar',
+				skillsSaving: 'Guardando…',
+				skillsCancel: 'Cancelar',
+				skillsNoticeCreated: 'Skill «{name}» creada.',
+				skillsNoticeSaved: 'Skill «{name}» guardada.',
+				skillsNoticeDeleted: 'Skill «{name}» eliminada.',
+				skillsToggleUnenforced: 'El registro aún no ha aplicado el cambio; lo hará en un momento.',
+				skillsErrNameRequired: 'Introduzca un nombre de skill.',
+				skillsErrNetwork: 'No se puede contactar con el host de dsh-switchman.',
+				skillsLoading: 'Cargando…',
+				skillsUnavailable: 'El servicio de skills no está disponible.',
 				mcpLoading: 'Cargando…',
 				mcpLoadFailed: 'No se pudo cargar la configuración MCP',
 				mcpErrNetwork: 'Sin conexión con el host; comprueba que DSH sigue en ejecución.',
@@ -3960,6 +4360,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'Les paramètres ont été modifiés ailleurs — abandonnez d’abord les modifications non enregistrées de tous les onglets',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure les serveurs du gestionnaire MCP intégré de DSH. Cet onglet enregistre séparément et prend effet immédiatement, sans redémarrage ; enregistrer les autres onglets ne touche jamais ces serveurs.',
+				tabSkills: 'Compétences',
+				skillsDescription: 'Les compétences des répertoires natifs (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), lues directement sur le disque — une compétence ajoutée où que ce soit apparaît aussitôt — plus celles que le registre global résout ; toutes découvertes automatiquement. La case bascule une compétence immédiatement ; les compétences intégrées de dsh-switchman peuvent être désactivées mais jamais supprimées ; créez les vôtres ci-dessous et modifiez-les ou supprimez-les depuis les détails. Chaque action s\'enregistre seule et s\'applique aussitôt.',
+				skillsInventoryTitle: 'Compétences existantes',
+				skillsInventoryHelp: 'Cliquez sur un nom pour voir les détails ; la case l\'active ou la désactive, les boutons la modifient ou la suppriment.',
+				skillsInventoryEmpty: 'Aucune compétence trouvée.',
+				skillsRescan: 'Réexaminer',
+				skillsRescanning: 'Réexamen…',
+				skillsRescanOk: 'Réexamen terminé : {count} compétences',
+				skillsBuiltinMark: 'intégrée switchman',
+				skillsOriginBuiltin: 'intégrée',
+				skillsOriginRegistry: 'registre switchman',
+				skillsOriginProjectDsh: 'projet .dsh/skills',
+				skillsOriginProjectAgents: 'projet .agents/skills',
+				skillsOriginCustom: 'répertoire personnalisé',
+				skillsOriginUserDsh: 'utilisateur ~/.dsh/skills',
+				skillsOriginUserAgents: 'utilisateur ~/.agents/skills',
+				skillsOriginPlugin: 'plugin',
+				skillsStateOn: 'active',
+				skillsStateOff: 'inactive',
+				skillsStateLabel: 'Activer {name}',
+				skillsLockedPlugin: 'Fournie par un plugin ou un préréglage ; basculez-la là-bas.',
+				skillsLockedReadonly: 'Emplacement en lecture seule (paquet, bundle d\'application ou .system) ; modifiable ni ici.',
+				skillsShadowed: 'Masquée par une compétence plus proche de même nom dans cet espace de travail.',
+				skillsHandwritten: 'Les commutateurs sont écrits à la main dans SKILL.md ; cet onglet ne les modifie pas, éditez le fichier pour activer la compétence.',
+				skillsBuiltinHint: 'Intégrée : désactivable, mais non supprimable.',
+				skillsProvider: 'Fournisseur',
+				skillsPath: 'Fichier',
+				skillsInvocation: 'Invocable par',
+				skillsInvModel: 'modèle',
+				skillsInvUser: 'utilisateur',
+				skillsInvNone: 'personne (désactivée)',
+				skillsWhenToUse: 'Quand l\'utiliser',
+				skillsNoDescription: '(aucune description)',
+				skillsNoContent: '(aucun corps)',
+				skillsEdit: 'Modifier',
+				skillsRemove: 'Supprimer',
+				skillsConfirmDelete: 'Confirmer la suppression',
+				skillsNewTitle: 'Nouvelle compétence',
+				skillsFieldName: 'Nom',
+				skillsFieldNameHelp: 'Lettres minuscules, chiffres et tirets simples, p. ex. my-skill ; enregistrée dans ~/.dsh/skills/<nom>/SKILL.md et reprise dans la liste ci-dessus une fois créée.',
+				skillsFieldDescription: 'Description',
+				skillsFieldContent: 'Corps (Markdown)',
+				skillsFieldContentHelp: 'Le corps de SKILL.md ; le formulaire maintient name et description dans le frontmatter et conserve telles quelles les autres clés.',
+				skillsCreate: 'Créer',
+				skillsCreating: 'Création…',
+				skillsSave: 'Enregistrer',
+				skillsSaving: 'Enregistrement…',
+				skillsCancel: 'Annuler',
+				skillsNoticeCreated: 'Compétence « {name} » créée.',
+				skillsNoticeSaved: 'Compétence « {name} » enregistrée.',
+				skillsNoticeDeleted: 'Compétence « {name} » supprimée.',
+				skillsToggleUnenforced: 'Le registre n\'a pas encore pris en compte la bascule ; elle s\'appliquera dans un instant.',
+				skillsErrNameRequired: 'Saisissez un nom de compétence.',
+				skillsErrNetwork: 'L\'hôte dsh-switchman est injoignable.',
+				skillsLoading: 'Chargement…',
+				skillsUnavailable: 'Le service de compétences est indisponible.',
 				mcpLoading: 'Chargement…',
 				mcpLoadFailed: 'Impossible de charger la configuration MCP',
 				mcpErrNetwork: 'Aucune connexion à l’hôte ; vérifie que DSH est toujours en cours d’exécution.',
@@ -4356,6 +4812,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'Le impostazioni sono state modificate altrove — scarta prima le modifiche non salvate di tutte le schede',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configura i server del gestore MCP integrato di DSH. Questa scheda si salva da sola e ha effetto subito, senza riavvio; salvare le altre schede non tocca mai questi server.',
+				tabSkills: 'Skill',
+				skillsDescription: 'Le skill delle directory native (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), lette direttamente dal disco — una skill aggiunta ovunque compare subito — più quelle che il registro globale risolve; tutte scoperte automaticamente. La casella attiva o disattiva subito una skill; le skill integrate di dsh-switchman si possono spegnere ma mai eliminare; crea le tue qui sotto e modifcale o eliminale dai dettagli. Ogni azione si salva da sola e ha effetto immediato.',
+				skillsInventoryTitle: 'Skill esistenti',
+				skillsInventoryHelp: 'Fare clic su un nome per i dettagli; la casella la attiva o disattiva, i pulsanti la modificano o eliminano.',
+				skillsInventoryEmpty: 'Nessuna skill trovata.',
+				skillsRescan: 'Rileggi',
+				skillsRescanning: 'Lettura…',
+				skillsRescanOk: 'Lettura completata: {count} skill',
+				skillsBuiltinMark: 'integrata switchman',
+				skillsOriginBuiltin: 'integrata',
+				skillsOriginRegistry: 'registro switchman',
+				skillsOriginProjectDsh: 'progetto .dsh/skills',
+				skillsOriginProjectAgents: 'progetto .agents/skills',
+				skillsOriginCustom: 'directory personalizzata',
+				skillsOriginUserDsh: 'utente ~/.dsh/skills',
+				skillsOriginUserAgents: 'utente ~/.agents/skills',
+				skillsOriginPlugin: 'plugin',
+				skillsStateOn: 'attiva',
+				skillsStateOff: 'disattivata',
+				skillsStateLabel: 'Attiva {name}',
+				skillsLockedPlugin: 'Fornita da un plugin o preset; attivala lì.',
+				skillsLockedReadonly: 'Posizione di sola lettura (pacchetto, bundle app o .system); non modificabile qui.',
+				skillsShadowed: 'Oscurata da una skill omonima più vicina in questo spazio di lavoro.',
+				skillsHandwritten: 'Gli interruttori sono scritti a mano in SKILL.md; questa scheda non li tocca, modifica il file per attivare la skill.',
+				skillsBuiltinHint: 'Integrata: si può spegnere ma non eliminare.',
+				skillsProvider: 'Provider',
+				skillsPath: 'File',
+				skillsInvocation: 'Invocabile da',
+				skillsInvModel: 'modello',
+				skillsInvUser: 'utente',
+				skillsInvNone: 'nessuno (disattivata)',
+				skillsWhenToUse: 'Quando usarla',
+				skillsNoDescription: '(nessuna descrizione)',
+				skillsNoContent: '(nessun corpo)',
+				skillsEdit: 'Modifica',
+				skillsRemove: 'Elimina',
+				skillsConfirmDelete: 'Conferma eliminazione',
+				skillsNewTitle: 'Nuova skill',
+				skillsFieldName: 'Nome',
+				skillsFieldNameHelp: 'Lettere minuscole, cifre e singoli trattini, es. my-skill; salvata in ~/.dsh/skills/<nome>/SKILL.md ed elencata sopra una volta creata.',
+				skillsFieldDescription: 'Descrizione',
+				skillsFieldContent: 'Corpo (Markdown)',
+				skillsFieldContentHelp: 'Il corpo di SKILL.md; il modulo gestisce name e description del frontmatter e lascia invariate le altre chiavi.',
+				skillsCreate: 'Crea',
+				skillsCreating: 'Creazione…',
+				skillsSave: 'Salva',
+				skillsSaving: 'Salvataggio…',
+				skillsCancel: 'Annulla',
+				skillsNoticeCreated: 'Skill «{name}» creata.',
+				skillsNoticeSaved: 'Skill «{name}» salvata.',
+				skillsNoticeDeleted: 'Skill «{name}» eliminata.',
+				skillsToggleUnenforced: 'Il registro non ha ancora recepito il cambio; si applicherà a breve.',
+				skillsErrNameRequired: 'Inserire un nome di skill.',
+				skillsErrNetwork: 'L\'host dsh-switchman non è raggiungibile.',
+				skillsLoading: 'Caricamento…',
+				skillsUnavailable: 'Il servizio skill non è disponibile.',
 				mcpLoading: 'Caricamento…',
 				mcpLoadFailed: 'Impossibile caricare la configurazione MCP',
 				mcpErrNetwork: 'Nessuna connessione all’host; verifica che DSH sia ancora in esecuzione.',
@@ -4752,6 +5264,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'As configurações foram alteradas em outro lugar — descarte primeiro as alterações não salvas de todas as abas',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure os servidores do gerenciador MCP integrado do DSH. Esta aba é salva por conta própria e entra em vigor imediatamente, sem reiniciar; salvar as outras abas nunca afeta estes servidores.',
+				tabSkills: 'Skills',
+				skillsDescription: 'As skills dos diretórios nativos (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), lidas direto do disco — uma skill adicionada em qualquer lugar aparece na hora — mais as que o registro global resolve; todas descobertas automaticamente. A caixa alterna uma skill na hora; as skills integradas do dsh-switchman podem ser desligadas, mas nunca excluídas; crie as suas abaixo e edite-as ou exclua-as nos detalhes. Cada ação é salva por conta própria e entra em vigor imediatamente.',
+				skillsInventoryTitle: 'Skills existentes',
+				skillsInventoryHelp: 'Clique em um nome para ver os detalhes; a caixa a ativa ou desativa, os botões a editam ou excluem.',
+				skillsInventoryEmpty: 'Nenhuma skill encontrada.',
+				skillsRescan: 'Examinar de novo',
+				skillsRescanning: 'Examinando…',
+				skillsRescanOk: 'Exame concluído: {count} skills',
+				skillsBuiltinMark: 'integrada do switchman',
+				skillsOriginBuiltin: 'integrada',
+				skillsOriginRegistry: 'registro do switchman',
+				skillsOriginProjectDsh: 'projeto .dsh/skills',
+				skillsOriginProjectAgents: 'projeto .agents/skills',
+				skillsOriginCustom: 'diretório personalizado',
+				skillsOriginUserDsh: 'usuário ~/.dsh/skills',
+				skillsOriginUserAgents: 'usuário ~/.agents/skills',
+				skillsOriginPlugin: 'plugin',
+				skillsStateOn: 'ligada',
+				skillsStateOff: 'desligada',
+				skillsStateLabel: 'Ativar {name}',
+				skillsLockedPlugin: 'Fornecida por um plugin ou preset; alterne lá.',
+				skillsLockedReadonly: 'Local somente leitura (pacote, bundle do app ou .system); não pode ser alterado aqui.',
+				skillsShadowed: 'Encoberta por uma skill mais próxima com o mesmo nome neste espaço de trabalho.',
+				skillsHandwritten: 'Os interruptores estão escritos à mão no SKILL.md; esta aba não os toca, edite o arquivo para ativar a skill.',
+				skillsBuiltinHint: 'Integrada: pode ser desligada, mas não excluída.',
+				skillsProvider: 'Provedor',
+				skillsPath: 'Arquivo',
+				skillsInvocation: 'Invocável por',
+				skillsInvModel: 'modelo',
+				skillsInvUser: 'usuário',
+				skillsInvNone: 'ninguém (desligada)',
+				skillsWhenToUse: 'Quando usar',
+				skillsNoDescription: '(sem descrição)',
+				skillsNoContent: '(sem corpo)',
+				skillsEdit: 'Editar',
+				skillsRemove: 'Excluir',
+				skillsConfirmDelete: 'Confirmar exclusão',
+				skillsNewTitle: 'Nova skill',
+				skillsFieldName: 'Nome',
+				skillsFieldNameHelp: 'Letras minúsculas, dígitos e hífens simples, ex. my-skill; salva em ~/.dsh/skills/<nome>/SKILL.md e listada acima assim que criada.',
+				skillsFieldDescription: 'Descrição',
+				skillsFieldContent: 'Corpo (Markdown)',
+				skillsFieldContentHelp: 'O corpo da SKILL.md; o formulário mantém name e description do frontmatter e preserva as demais chaves como estão.',
+				skillsCreate: 'Criar',
+				skillsCreating: 'Criando…',
+				skillsSave: 'Salvar',
+				skillsSaving: 'Salvando…',
+				skillsCancel: 'Cancelar',
+				skillsNoticeCreated: 'Skill "{name}" criada.',
+				skillsNoticeSaved: 'Skill "{name}" salva.',
+				skillsNoticeDeleted: 'Skill "{name}" excluída.',
+				skillsToggleUnenforced: 'O registro ainda não aplicou a alternância; ela entra em vigor em instantes.',
+				skillsErrNameRequired: 'Informe um nome de skill.',
+				skillsErrNetwork: 'Não é possível alcançar o host dsh-switchman.',
+				skillsLoading: 'Carregando…',
+				skillsUnavailable: 'O serviço de skills está indisponível.',
 				mcpLoading: 'Carregando…',
 				mcpLoadFailed: 'Falha ao carregar a configuração MCP',
 				mcpErrNetwork: 'Sem conexão com o host; verifique se o DSH ainda está em execução.',
@@ -5148,6 +5716,62 @@ window.__ModuleLoader__.load({
 				saveConflictTabs: 'Настройки изменены в другом месте — сначала отмените несохранённые изменения во всех вкладках',
 				tabMcp: 'MCP',
 				mcpDescription: 'Настройка серверов встроенного MCP-менеджера DSH. Вкладка сохраняется отдельно и применяется сразу, без перезапуска; сохранение других вкладок никак не затрагивает эти серверы.',
+				tabSkills: 'Навыки',
+				skillsDescription: 'Навыки из встроенных каталогов навыков (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), читаемые прямо с диска — добавленный где угодно навык появляется сразу — плюс то, что разрешает глобальный реестр; все обнаруживаются автоматически. Флажок сразу включает или выключает навык; встроенные навыки dsh-switchman можно выключить, но нельзя удалить; свои навыки создавайте ниже, а редактируйте или удаляйте их в сведениях. Каждое действие сохраняется само и применяется сразу.',
+				skillsInventoryTitle: 'Имеющиеся навыки',
+				skillsInventoryHelp: 'Нажмите на имя, чтобы открыть сведения; флажок включает или выключает навык, кнопки редактируют или удаляют его.',
+				skillsInventoryEmpty: 'Навыки не найдены.',
+				skillsRescan: 'Перечитать',
+				skillsRescanning: 'Чтение…',
+				skillsRescanOk: 'Перечитывание завершено: навыков — {count}',
+				skillsBuiltinMark: 'встроенный switchman',
+				skillsOriginBuiltin: 'встроенный',
+				skillsOriginRegistry: 'реестр switchman',
+				skillsOriginProjectDsh: 'проект .dsh/skills',
+				skillsOriginProjectAgents: 'проект .agents/skills',
+				skillsOriginCustom: 'свой каталог',
+				skillsOriginUserDsh: 'пользователь ~/.dsh/skills',
+				skillsOriginUserAgents: 'пользователь ~/.agents/skills',
+				skillsOriginPlugin: 'плагин',
+				skillsStateOn: 'включён',
+				skillsStateOff: 'выключен',
+				skillsStateLabel: 'Включить {name}',
+				skillsLockedPlugin: 'Поставляется плагином или пресетом; переключайте там.',
+				skillsLockedReadonly: 'Расположение только для чтения (пакет, сборка приложения или .system); здесь изменить нельзя.',
+				skillsShadowed: 'Перекрыт более близким навыком с тем же именем в этой рабочей области.',
+				skillsHandwritten: 'Переключатели прописаны вручную в SKILL.md; эта вкладка их не трогает, измените файл, чтобы включить навык.',
+				skillsBuiltinHint: 'Встроенный: можно выключить, но нельзя удалить.',
+				skillsProvider: 'Поставщик',
+				skillsPath: 'Файл',
+				skillsInvocation: 'Кто вызывает',
+				skillsInvModel: 'модель',
+				skillsInvUser: 'пользователь',
+				skillsInvNone: 'никто (выключен)',
+				skillsWhenToUse: 'Когда использовать',
+				skillsNoDescription: '(нет описания)',
+				skillsNoContent: '(нет тела)',
+				skillsEdit: 'Изменить',
+				skillsRemove: 'Удалить',
+				skillsConfirmDelete: 'Подтвердить удаление',
+				skillsNewTitle: 'Новый навык',
+				skillsFieldName: 'Имя',
+				skillsFieldNameHelp: 'Строчные буквы, цифры и одинарные дефисы, напр. my-skill; сохраняется в ~/.dsh/skills/<имя>/SKILL.md и после создания попадает в список выше.',
+				skillsFieldDescription: 'Описание',
+				skillsFieldContent: 'Тело (Markdown)',
+				skillsFieldContentHelp: 'Тело SKILL.md; форма поддерживает name и description во frontmatter, остальные ключи сохраняются как есть.',
+				skillsCreate: 'Создать',
+				skillsCreating: 'Создание…',
+				skillsSave: 'Сохранить',
+				skillsSaving: 'Сохранение…',
+				skillsCancel: 'Отмена',
+				skillsNoticeCreated: 'Навык «{name}» создан.',
+				skillsNoticeSaved: 'Навык «{name}» сохранён.',
+				skillsNoticeDeleted: 'Навык «{name}» удалён.',
+				skillsToggleUnenforced: 'Реестр ещё не применил переключение; оно вступит в силу через мгновение.',
+				skillsErrNameRequired: 'Введите имя навыка.',
+				skillsErrNetwork: 'Узел dsh-switchman недоступен.',
+				skillsLoading: 'Загрузка…',
+				skillsUnavailable: 'Служба навыков недоступна.',
 				mcpLoading: 'Загрузка…',
 				mcpLoadFailed: 'Не удалось загрузить конфигурацию MCP',
 				mcpErrNetwork: 'Нет соединения с хостом; проверьте, что DSH ещё работает.',
@@ -7811,6 +8435,345 @@ window.__ModuleLoader__.load({
 						),
 				listed && list.length === 0 && openName === undefined ? h('p', { key: 'empty', style: STYLE.progress }, t('mcpInventoryEmpty')) : null,
 				...list.map(row),
+			);
+		}
+
+		/** Skills sheet styles that go beyond the MCP sheet's. */
+		const SKILLS_STYLE = {
+			nameButton: { ...MCP_STYLE.name, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' },
+			details: { display: 'grid', gap: '8px', marginTop: '10px' },
+			meta: { display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '12px', lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' },
+			mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', wordBreak: 'break-all' },
+			pre: {
+				...STYLE.control,
+				margin: 0,
+				padding: '8px 10px',
+				whiteSpace: 'pre-wrap',
+				wordBreak: 'break-word',
+				fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+				fontSize: '12px',
+				maxHeight: '320px',
+				overflow: 'auto',
+			},
+		};
+		/** Registry origin -> dictionary key for the row badge. */
+		const SKILLS_ORIGIN_KEY = {
+			builtin: 'skillsOriginBuiltin',
+			registry: 'skillsOriginRegistry',
+			'project-dsh': 'skillsOriginProjectDsh',
+			'project-agents': 'skillsOriginProjectAgents',
+			custom: 'skillsOriginCustom',
+			'user-dsh': 'skillsOriginUserDsh',
+			'user-agents': 'skillsOriginUserAgents',
+			plugin: 'skillsOriginPlugin',
+		};
+		const skillsFailText = (reply, t) =>
+			reply.status === 0
+				? t('skillsErrNetwork')
+				: reply.value !== null && typeof reply.value === 'object' && typeof reply.value.error === 'string'
+					? reply.value.error
+					: `HTTP ${reply.status}`;
+		/** Who may invoke a skill, as a short list. */
+		const skillsInvocationText = (item, t) => {
+			const parts = [];
+			if (item.invocation?.modelInvocable !== false) parts.push(t('skillsInvModel'));
+			if (item.invocation?.userInvocable !== false) parts.push(t('skillsInvUser'));
+			return parts.length === 0 ? t('skillsInvNone') : parts.join(' + ');
+		};
+
+		/** The edit form of one writable skill: description and body; every
+		 * other frontmatter key stays as written (the host keeps it). */
+		function SkillEditForm({ id, item, t, busy, onSubmit, onCancel }) {
+			const [description, setDescription] = React.useState(item.description ?? '');
+			const [content, setContent] = React.useState(item.content ?? '');
+			const [error, setError] = React.useState('');
+			const [saving, setSaving] = React.useState(false);
+			async function submit() {
+				setSaving(true);
+				const text = await onSubmit({ description, content });
+				setSaving(false);
+				setError(text);
+			}
+			return h('div', { id, style: MCP_STYLE.form, 'data-dsh-switchman': 'skills-edit-form' },
+				mcpFieldRow(`${id}-description`, t('skillsFieldDescription'), '', mcpInput(`${id}-description`, description, setDescription)),
+				mcpFieldRow(`${id}-content`, t('skillsFieldContent'), t('skillsFieldContentHelp'), mcpArea(`${id}-content`, content, setContent)),
+				error === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, error),
+				h('div', { style: MCP_STYLE.head },
+					h('span', { style: MCP_STYLE.fill }),
+					mcpButton(MCP_STYLE.secondary, busy || saving, onCancel, t('skillsCancel')),
+					mcpButton(MCP_STYLE.primary, busy || saving, submit, saving ? t('skillsSaving') : t('skillsSave')),
+				),
+			);
+		}
+
+		/** The Skills tab: every skill DSH's registry resolves (the native
+		 * skill directories included), each switchable on or off, plus the
+		 * user's own skills created, edited and deleted here. Every action is
+		 * written at once through its own route, which answers with the fresh
+		 * list, so the tab owns no switchman field and never dirties the page.
+		 * Built-in switchman skills are marked and can be switched off but not
+		 * deleted. */
+		function SkillsPanel({ id, labelledBy, active, t }) {
+			const [items, setItems] = React.useState([]);
+			const [listed, setListed] = React.useState(false);
+			const [loadState, setLoadState] = React.useState('idle');
+			const [loadError, setLoadError] = React.useState('');
+			const [available, setAvailable] = React.useState(true);
+			const [reason, setReason] = React.useState('');
+			// Names with a write in flight; their buttons wait.
+			const [busy, setBusy] = React.useState({});
+			const [scan, setScan] = React.useState({ state: 'idle' });
+			const [notice, setNotice] = React.useState(null);
+			// The row whose details are open, and the row whose edit form is open.
+			const [selected, setSelected] = React.useState(null);
+			const [editing, setEditing] = React.useState(null);
+			// A delete asks for a second click on the same row.
+			const [confirming, setConfirming] = React.useState(null);
+			const [draft, setDraft] = React.useState({ name: '', description: '', content: '' });
+			const [addError, setAddError] = React.useState('');
+			const [creating, setCreating] = React.useState(false);
+			const alive = React.useRef(true);
+			React.useEffect(() => {
+				alive.current = true;
+				return () => {
+					alive.current = false;
+				};
+			}, []);
+
+			/** Adopt a sheet (the GET and every write answer with one); a row
+			 *  whose skill vanished is closed. */
+			function accept(sheet) {
+				const next = Array.isArray(sheet?.items)
+					? sheet.items.filter((item) => item !== null && typeof item === 'object' && typeof item.name === 'string')
+					: [];
+				const names = new Set(next.map((item) => item.name));
+				setItems(next);
+				setListed(true);
+				setSelected((current) => (current !== null && names.has(current) ? current : null));
+				setEditing((current) => (current !== null && names.has(current) ? current : null));
+			}
+			// Load once, the first time the tab is shown.
+			React.useEffect(() => {
+				if (!active || loadState !== 'idle') return;
+				setLoadState('loading');
+				api.get('skills').then((reply) => {
+					if (!alive.current) return;
+					if (!reply.ok) {
+						setLoadError(skillsFailText(reply, t));
+						setLoadState('failed');
+						return;
+					}
+					const value = reply.value ?? {};
+					setAvailable(value.available !== false);
+					setReason(typeof value.reason === 'string' ? value.reason : '');
+					accept(value);
+					setLoadState('ready');
+				}, () => {
+					if (alive.current) {
+						setLoadError(t('skillsErrNetwork'));
+						setLoadState('failed');
+					}
+				});
+			}, [active, loadState]);
+
+			/** One write; the route answers with the fresh sheet. Returns the
+			 *  reply, or null when the panel went away meanwhile. */
+			async function request(route, body, name) {
+				if (name !== undefined) setBusy((previous) => ({ ...previous, [name]: true }));
+				// api.post never rejects today; a rejection must not leave a row busy forever.
+				const reply = await api.post(route, body).catch(() => ({ ok: false, status: 0 }));
+				if (!alive.current) return null;
+				if (name !== undefined) setBusy((previous) => withoutKey(previous, name));
+				if (reply.ok) accept(reply.value);
+				return reply;
+			}
+			/** Switch a skill; a change the registry has not picked up yet is
+			 *  reported, not hidden. */
+			async function toggle(item) {
+				const reply = await request('skills-toggle', { name: item.name, enabled: !item.enabled }, item.name);
+				if (reply === null) return;
+				const result = reply.value?.result ?? {};
+				setNotice({
+					kind: reply.ok && result.enforced !== false ? 'ok' : 'error',
+					text: !reply.ok
+						? skillsFailText(reply, t)
+						: result.enforced === false
+							? t(result.reason === 'handwritten' ? 'skillsHandwritten' : 'skillsToggleUnenforced')
+							: `${item.name}: ${result.enabled ? t('skillsStateOn') : t('skillsStateOff')}`,
+				});
+			}
+			async function rescan() {
+				setScan({ state: 'pending' });
+				const reply = await api.get('skills');
+				if (!alive.current) return;
+				if (reply.ok && Array.isArray(reply.value?.items)) {
+					accept(reply.value);
+					setScan({ state: 'done', count: reply.value.items.length });
+				} else setScan({ state: 'failed', text: skillsFailText(reply, t) });
+			}
+			/** Create from the bottom form; the new skill joins the list above
+			 *  and its details open. */
+			async function create() {
+				const name = draft.name.trim();
+				if (name === '') {
+					setAddError(t('skillsErrNameRequired'));
+					return;
+				}
+				setCreating(true);
+				const reply = await request('skills-create', { name, description: draft.description.trim(), content: draft.content });
+				if (!alive.current) return;
+				setCreating(false);
+				if (!reply.ok) {
+					setAddError(skillsFailText(reply, t));
+					return;
+				}
+				setDraft({ name: '', description: '', content: '' });
+				setAddError('');
+				setNotice({ kind: 'ok', text: t('skillsNoticeCreated', { name }) });
+				setSelected(name);
+			}
+			/** Edit form submit; answers the error text, or '' when saved. */
+			async function saveEdit(item, patch) {
+				const reply = await request('skills-update', { name: item.name, ...patch }, item.name);
+				if (reply === null) return '';
+				if (!reply.ok) return skillsFailText(reply, t);
+				setEditing(null);
+				setNotice({ kind: 'ok', text: t('skillsNoticeSaved', { name: item.name }) });
+				return '';
+			}
+			function remove(item) {
+				if (confirming !== item.name) {
+					setConfirming(item.name);
+					return;
+				}
+				setConfirming(null);
+				request('skills-delete', { name: item.name }, item.name).then((reply) => {
+					if (reply === null) return;
+					if (!reply.ok) setNotice({ kind: 'error', text: skillsFailText(reply, t) });
+					else setNotice({ kind: 'ok', text: t('skillsNoticeDeleted', { name: item.name }) });
+				});
+			}
+
+			/** One skill's details under its row: what it does, where it lives,
+			 *  who may invoke it, its body, the hints, and the edit form. */
+			function details(item) {
+				const domId = `${id}-${item.name}`;
+				const lockedText = !item.toggleable ? t(item.locked === 'readonly' ? 'skillsLockedReadonly' : 'skillsLockedPlugin') : '';
+				return h('div', { style: SKILLS_STYLE.details, 'data-dsh-switchman-skills-details': item.name },
+					h('p', { style: STYLE.description }, item.description === '' ? t('skillsNoDescription') : item.description),
+					item.whenToUse === '' ? null : h('p', { style: STYLE.rowHelp }, `${t('skillsWhenToUse')}: ${item.whenToUse}`),
+					h('div', { style: SKILLS_STYLE.meta },
+						h('span', null, `${t('skillsProvider')}: ${item.provider === '' ? '—' : item.provider}`),
+						h('span', null, `${t('skillsInvocation')}: ${skillsInvocationText(item, t)}`),
+						item.path === '' ? null : h('span', { style: SKILLS_STYLE.mono, title: item.path }, `${t('skillsPath')}: ${item.path}`),
+					),
+					h('pre', { id: `${domId}-content`, style: SKILLS_STYLE.pre }, item.content === '' ? t('skillsNoContent') : item.content),
+					item.builtin ? h('p', { style: STYLE.rowHelp }, t('skillsBuiltinHint')) : null,
+					item.shadowed === true ? h('p', { style: STYLE.rowHelp }, t('skillsShadowed')) : null,
+					item.handwritten === true ? h('p', { style: STYLE.rowHelp }, t('skillsHandwritten')) : null,
+					lockedText === '' ? null : h('p', { style: STYLE.rowHelp }, lockedText),
+					editing === item.name
+						? h(SkillEditForm, {
+								key: `edit:${item.name}`,
+								id: `${domId}-edit`,
+								item,
+								t,
+								busy: busy[item.name] === true,
+								onSubmit: (patch) => saveEdit(item, patch),
+								onCancel: () => setEditing(null),
+							})
+						: null,
+				);
+			}
+			/** One skill row: the switch, the name (opens the details), the
+			 *  origin and built-in badges, the state, and the actions. */
+			function row(item) {
+				const name = item.name;
+				const working = busy[name] === true;
+				const domId = `${id}-${name}`;
+				const open = selected === name;
+				const lockedText = !item.toggleable ? t(item.locked === 'readonly' ? 'skillsLockedReadonly' : 'skillsLockedPlugin') : '';
+				return h('div', { key: `row:${name}`, style: STYLE.poolCard, 'data-dsh-switchman-skills-inventory': name },
+					h('div', { style: MCP_STYLE.head },
+						h('input', {
+							id: `${domId}-enabled`,
+							type: 'checkbox',
+							checked: item.enabled === true,
+							disabled: !item.toggleable || working,
+							onChange: () => toggle(item),
+							style: STYLE.checkbox,
+							title: lockedText,
+							'aria-label': t('skillsStateLabel', { name }),
+						}),
+						h('button', {
+							type: 'button',
+							id: `${domId}-name`,
+							style: SKILLS_STYLE.nameButton,
+							onClick: () => setSelected(open ? null : name),
+							'aria-expanded': open,
+							'aria-controls': `${domId}-details`,
+						}, name),
+						h('span', { style: MCP_STYLE.badge }, t(SKILLS_ORIGIN_KEY[item.origin] ?? 'skillsOriginPlugin')),
+						item.builtin === true ? h('span', { style: MCP_STYLE.badge, 'data-dsh-switchman-skills-builtin': name }, t('skillsBuiltinMark')) : null,
+						h('span', { style: item.enabled === true ? MCP_STYLE.badge : MCP_STYLE.badgeAlert, 'data-dsh-switchman-skills-state': item.enabled === true ? 'on' : 'off' },
+							item.enabled === true ? t('skillsStateOn') : t('skillsStateOff')),
+						h('span', { style: MCP_STYLE.fill }),
+						mcpButton(MCP_STYLE.icon, working || item.deletable !== true, () => setEditing(open && editing === name ? null : name), t('skillsEdit')),
+						mcpButton(MCP_STYLE.icon, working || item.deletable !== true, () => remove(item), confirming === name ? t('skillsConfirmDelete') : t('skillsRemove')),
+					),
+					open ? h('div', { id: `${domId}-details` }, details(item)) : null,
+				);
+			}
+
+			if (loadState === 'failed')
+				return h('div', { role: 'tabpanel', id, 'aria-labelledby': labelledBy, style: active ? STYLE.panel : STYLE.panelHidden, 'data-dsh-switchman': 'skills' },
+					h('p', { role: 'alert', style: STYLE.messageError }, loadError),
+				);
+			if (loadState !== 'ready')
+				return h('div', { role: 'tabpanel', id, 'aria-labelledby': labelledBy, style: active ? STYLE.panel : STYLE.panelHidden, 'data-dsh-switchman': 'skills' },
+					h('p', { style: STYLE.progress }, t('skillsLoading')),
+				);
+			if (!available)
+				return h('div', { role: 'tabpanel', id, 'aria-labelledby': labelledBy, style: active ? STYLE.panel : STYLE.panelHidden, 'data-dsh-switchman': 'skills' },
+					h('p', { style: STYLE.messageError }, reason === '' ? t('skillsUnavailable') : `${t('skillsUnavailable')} (${reason})`),
+				);
+			const workingAny = creating || Object.keys(busy).length > 0;
+			return h('div', { role: 'tabpanel', id, 'aria-labelledby': labelledBy, style: active ? STYLE.panel : STYLE.panelHidden, 'data-dsh-switchman': 'skills' },
+				h('p', { style: STYLE.description }, t('skillsDescription')),
+				h('section', { id: `${id}-inventory`, 'aria-labelledby': `${id}-title`, style: MCP_STYLE.inventory, 'data-dsh-switchman': 'skills-inventory' },
+					h('div', { style: MCP_STYLE.head },
+						h('h3', { id: `${id}-title`, style: STYLE.subheading }, t('skillsInventoryTitle')),
+						h('span', { style: MCP_STYLE.fill }),
+						scan.state === 'done'
+							? h('span', { key: 'scan', role: 'status', style: MCP_STYLE.rescanOk }, t('skillsRescanOk', { count: scan.count }))
+							: scan.state === 'failed'
+								? h('span', { key: 'scan', role: 'alert', style: MCP_STYLE.rescanError }, scan.text)
+								: null,
+						mcpButton(MCP_STYLE.secondary, false, rescan,
+							h('span', { style: MCP_STYLE.label }, scan.state === 'pending' ? h(HandoverSpinner) : null, scan.state === 'pending' ? t('skillsRescanning') : t('skillsRescan'))),
+					),
+					h('p', { style: STYLE.description }, t('skillsInventoryHelp')),
+					notice === null
+						? null
+						: h('p', { key: 'notice', role: notice.kind === 'ok' ? 'status' : 'alert', style: notice.kind === 'ok' ? STYLE.message : STYLE.messageError }, notice.text),
+					listed && items.length === 0 ? h('p', { key: 'empty', style: STYLE.progress }, t('skillsInventoryEmpty')) : null,
+					...items.map(row),
+				),
+				h('div', { style: STYLE.sectionDivider }),
+				h('h3', { id: `${id}-new-title`, style: STYLE.subheading }, t('skillsNewTitle')),
+				h('div', { style: MCP_STYLE.form, 'data-dsh-switchman': 'skills-create' },
+					mcpFieldRow(`${id}-new-name`, t('skillsFieldName'), t('skillsFieldNameHelp'),
+						mcpInput(`${id}-new-name`, draft.name, (value) => setDraft((previous) => ({ ...previous, name: value })))),
+					mcpFieldRow(`${id}-new-description`, t('skillsFieldDescription'), '',
+						mcpInput(`${id}-new-description`, draft.description, (value) => setDraft((previous) => ({ ...previous, description: value })))),
+					mcpFieldRow(`${id}-new-content`, t('skillsFieldContent'), t('skillsFieldContentHelp'),
+						mcpArea(`${id}-new-content`, draft.content, (value) => setDraft((previous) => ({ ...previous, content: value })))),
+					addError === '' ? null : h('p', { key: 'error', role: 'alert', style: MCP_STYLE.error }, addError),
+					h('div', { style: MCP_STYLE.head },
+						h('span', { style: MCP_STYLE.fill }),
+						mcpButton(MCP_STYLE.primary, workingAny, create, creating ? t('skillsCreating') : t('skillsCreate')),
+					),
+				),
 			);
 		}
 
@@ -10956,12 +11919,19 @@ window.__ModuleLoader__.load({
 				t,
 				onDirtyChange: setMcpDirty,
 			}),
+			h(SkillsPanel, {
+				key: 'skills',
+				id: `${headingId}-panel-skills`,
+				labelledBy: `${headingId}-tab-skills`,
+				active: activeTab === 'skills',
+				t,
+			}),
 			h(
 				'div',
 				{
-					// The MCP tab saves through its own bar, so while it is
-					// shown the page-level bar steps aside.
-					style: activeTab === 'mcp' ? STYLE.panelHidden : STYLE.saveBar,
+					// The MCP and Skills tabs save on their own, so while one
+					// is shown the page-level bar steps aside.
+					style: activeTab === 'mcp' || activeTab === 'skills' ? STYLE.panelHidden : STYLE.saveBar,
 				},
 					h(
 						'p',

@@ -325,6 +325,10 @@ export const Config = z.object({
 	 *  Relative paths resolve against the session working directory;
 	 *  empty = the bundled default `<cwd>/.dsh-switchman/skills/`. */
 	skillRegistryDir: z.string().default("").volatile(),
+	/** Skills tab: the names switched off through the sheet. Enforced on this
+	 *  plugin's own candidates by the bundled provider (host/skills.js);
+	 *  filesystem skills carry their switch in the SKILL.md frontmatter. */
+	skillsDisabled: z.array(z.string()).default([]).volatile(),
 	// --- Pool feedback loop (guide §4.5, P1 item 3) ------------------------
 	/** Master switch for the pool-feedback loop. ON = one
 	 *  [SWITCHMAN:POOLS-FEEDBACK] section (order 10406) may render beside

@@ -61,6 +61,7 @@ import { reportedUiLocale, setReportedUiLocale } from "./ui-locale.js";
 import { visionStateOf } from "./vision.js";
 import { trimPressureSnapshotOf } from "./context-trim/index.js";
 import { McpSheetError, deleteMcpServer, inventoryViewOf, probeMcpServer, readMcpSheet, restartMcpServer, saveMcpSheet, toggleMcpServer, updateMcpServer } from "./mcp.js";
+import { SkillsSheetError, createSkill, deleteSkill, readSkillSheet, toggleSkill, updateSkill } from "./skills.js";
 
 /** Route paths (client.js mirrors these literals). */
 const ROUTES = {
@@ -86,6 +87,12 @@ const ROUTES = {
 	mcpUpdate: "/api/dsh-switchman/mcp-update",
 	mcpDelete: "/api/dsh-switchman/mcp-delete",
 	mcpToggle: "/api/dsh-switchman/mcp-toggle",
+	/** Skills sheet: the DSH skill registry (own save channel). */
+	skills: "/api/dsh-switchman/skills",
+	skillsToggle: "/api/dsh-switchman/skills-toggle",
+	skillsCreate: "/api/dsh-switchman/skills-create",
+	skillsUpdate: "/api/dsh-switchman/skills-update",
+	skillsDelete: "/api/dsh-switchman/skills-delete",
 };
 
 /** Settings namespace this plugin's writes target: the LOADER ENTRY id from
@@ -1148,6 +1155,41 @@ export function makeRoutes(ctx, config) {
 				}
 			},
 		},
+		// Skills sheet (see host/skills.js). GET answers `available: false`
+		// like the MCP sheet; each write answers with the fresh sheet. The
+		// optional `cwd` body field mirrors the GET query of the same name.
+		{
+			kind: "exact",
+			path: ROUTES.skills,
+			handler: async (req, res) => {
+				if (!guard(req, res, "GET")) return;
+				const cwd = new URL(req.url ?? "/", "http://localhost").searchParams.get("cwd") ?? undefined;
+				try {
+					writeJson(res, 200, await readSkillSheet(ctx, config, cwd));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		},
+		...[
+			[ROUTES.skillsToggle, toggleSkill],
+			[ROUTES.skillsCreate, createSkill],
+			[ROUTES.skillsUpdate, updateSkill],
+			[ROUTES.skillsDelete, deleteSkill],
+		].map(([path, run]) => ({
+			kind: "exact",
+			path,
+			handler: async (req, res) => {
+				if (!guard(req, res, "POST")) return;
+				const body = await readSheetBody(req, res);
+				if (body === undefined) return;
+				try {
+					writeJson(res, 200, await run(ctx, config, body, typeof body?.cwd === "string" ? body.cwd : undefined));
+				} catch (error) {
+					writeSheetError(ctx, res, error);
+				}
+			},
+		})),
 	];
 }
 
@@ -1172,18 +1214,19 @@ async function readSheetBody(req, res) {
 }
 
 /**
- * Answer a failed MCP sheet operation: McpSheetError carries its own status
- * and optional payload; anything else is an unexpected host failure (500).
+ * Answer a failed sheet operation: McpSheetError and SkillsSheetError carry
+ * their own status and optional payload; anything else is an unexpected host
+ * failure (500).
  * @param {import("@deepseek-ai/cordis").Context} ctx - host plugin context.
  * @param {import("node:http").ServerResponse} res - the response.
  * @param {unknown} error - the thrown value.
  */
 function writeSheetError(ctx, res, error) {
-	if (error instanceof McpSheetError) {
+	if (error instanceof McpSheetError || error instanceof SkillsSheetError) {
 		writeJson(res, error.status, { error: error.message, ...error.extra });
 		return;
 	}
-	ctx.logger.warn(`dsh-switchman: mcp sheet request failed: ${error?.message ?? error}`);
+	ctx.logger.warn(`dsh-switchman: sheet request failed: ${error?.message ?? error}`);
 	writeJson(res, 500, { error: error?.message ?? String(error) });
 }
 

@@ -123,6 +123,7 @@ import {
 	parseSkillFile,
 	recordSkillLoad,
 } from "./host/skill-registry.js";
+import { skillsRuntime, withSkillPolicy } from "./host/skills.js";
 // Context-trim layer (deterministic outbound-view folding + idle-boundary
 // automatic folds + ctx_trim_fold/ctx_trim_status advisory tools).
 import { applyContextTrim } from "./host/context-trim/index.js";
@@ -229,6 +230,7 @@ function apply(ctx, config) {
 	const root = fileURLToPath(new URL("./skills/", import.meta.url));
 	const warn = (message) => ctx.logger.warn(`dsh-switchman: ${message}`);
 	const candidates = loadSkillCandidates(root, warn);
+	skillsRuntime.bundled = candidates;
 	const provider = {
 		name: PROVIDER_NAME,
 		// §5.2.2 open registry: the host passes the session cwd in the lookup
@@ -236,7 +238,13 @@ function apply(ctx, config) {
 		// while the constraint layer is OFF (no filesystem scan — review F1)
 		// and merges the workspace registry under it when ON (bundled names
 		// win conflicts, broken entries warn and skip).
-		list: (options) => Promise.resolve(candidatesWithRegistry(candidates, options?.cwd, config, warn)),
+		list: (options) => {
+			const listed = candidatesWithRegistry(candidates, options?.cwd, config, warn);
+			skillsRuntime.listed = listed;
+			// Skills tab policy: a switched-off skill stays listed with both
+			// invocation flags off (hidden from the catalog and the menu).
+			return Promise.resolve(withSkillPolicy(listed, config));
+		},
 		async get(candidate) {
 			// §5.2.1 observability: the triggering turn is not observable at
 			// the provider layer, so the event records the provider-level fact
@@ -246,7 +254,10 @@ function apply(ctx, config) {
 			return { ...summary, content: parseSkillFile(readFileSync(locator, "utf8"), locator).content };
 		},
 	};
-	ctx.skills.registerProvider(() => provider);
+	ctx.skills.registerProvider((control) => {
+		skillsRuntime.control = control ?? null;
+		return provider;
+	});
 	applyDoctrine(ctx);
 	applyLanguage(ctx, config);
 	applyDispatch(ctx, config);
