@@ -6,12 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
-## [1.15.0] — 2026-12-25
+## [1.16.0] — 2026-12-25
 
 ### Added
-
-- **Session instructions**: the new Instructions tab provides Markdown editors for text before and after the system prompt, plus a separate user-level field for complete-prompt presets. Each new session freezes its settings; later edits do not change it. Ordinary presets put the first two fields into system sections; the after section is last on initial assembly and rebuild, although later system updates may follow. Complete-prompt presets instead receive the separate user-level instruction and the default switchman doctrine before the first user task, with system instructions taking precedence. Switchman folding protects that user message, but native DSH compaction can rewrite or remove it. Instructions consume context; an unavailable or corrupt snapshot store can prevent sessions from starting or continuing. The bundle retains zero preset overrides and zero runtime dependencies.
-- **会话指令**：新增「指令」页签，提供系统提示词前、后两个 Markdown 编辑框，以及完整提示词预设专用的用户层指令框。每个新会话固定当时的配置，后续修改不影响它。普通预设将前两项放入系统片段；后指令在首次装配和重建时位于末尾，后续系统更新仍可能追加在其后。完整提示词预设则在首条用户任务之前收到独立的用户层指令与默认 switchman 编排，系统指令优先。Switchman 折叠会保护该用户消息，但 DSH 原生压缩可能改写或移除它。指令消耗上下文；快照存储不可用或损坏时，会话可能无法启动或继续。插件仍不覆盖预设，也没有运行时依赖。
 
 - **Without a fold engine the watermark tiers are derived from the three configured values instead of applying them unchanged.** The new setting `wmNoFoldTiers` (`derive`, the default; `inherit` restores the previous behavior) decides what soft / hard / force do when no fold engine is active (`trimEnabled` off or `trimMode` `off`): force keeps 90% of `wmForceTokens`, hard is the smaller of `wmHardTokens` and half the derived force (90k with the defaults — the same half-of-force spacing the fold-on defaults have), and the soft line becomes the earlier of `wmSoftTokens` and session start + 20k instead of the later one. The ladder is tighten-only: a value you lower is heard, a value you raise never makes a session without folding wait longer than the same session with folding. With a fold engine available nothing changes; numbers never reach the model (only the settings-page help and the host log carry them), and the derived ladder is logged once per session.
 - **关闭上下文折叠时，三档水位不再原样套用配置值，而是由这三个值推导。** 新增设置 `wmNoFoldTiers`（默认 `derive`；`inherit` 恢复原行为），决定未开启折叠引擎时（`trimEnabled` 关闭或 `trimMode` 为 `off`）软 / 硬 / 强制三档的取法：强制档取 `wmForceTokens` 的 90%，硬档取 `wmHardTokens` 与「推导后强制档的一半」中较小者（默认 90k，与开启折叠时「硬档是强制档一半」的间距一致），软档由「取较大者」改为「取较小者」——`wmSoftTokens` 与「会话起始 + 20k」谁先到谁生效。推导只会提前、不会推迟：调低的值会被采用，调高的值不会让未折叠的会话比同一会话开着折叠时更晚收到提示。有折叠引擎时一切不变；数字不会进入模型可见文本（只出现在设置页说明与主机日志中），推导后的档位每会话记录一次。
@@ -22,6 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The `[SWITCHMAN:POOLS]` block defines the six lane categories and picks the lane before any model is considered.** The lane is chosen by task category first — a lane's contents never decide which lane is chosen — then its entries are taken in their listed order. The categories are scoped to a dispatch that section 1 or section 3 already warrants, so they add no new reason to delegate: economy is error-tolerant bulk output, mechanical is rule-bound work with a correctness bar (including scripted lookups), main is judgment-bearing self-contained subtasks, hard is a second opinion on a decision you already hold from a different model (never "this is heavy, hand it off"), vision applies only when the session model cannot read the input, and review is a critique of an artifact — section 3's independent reviewer, or an adversarial review of an idea, plan, or design per a skill's pool hint such as sharp-review. With `teamsMode` off the `## 1` reference still resolves to the section-1 text, as the existing `(per ## 1)` wording does.
 - **`[SWITCHMAN:POOLS]` 块定义六个泳道类别，并且先选池、再看模型。** 先按任务类别选泳道——池里有什么模型不决定选哪个池——再按列表顺序取该池条目。类别只在第 1 节或第 3 节已经允许派发的前提下适用，因此不新增任何派发理由：economy 是容错的批量产出，mechanical 是有正确性底线的规则化工作（含脚本化查询），main 是需要判断力的自包含子任务，hard 是对你已持有的决策从另一个模型要第二意见（绝不是"任务重就甩出去"），vision 仅在会话模型读不了输入时适用，review 是对制品的批评——第 3 节的独立评审，或按技能 pool_hint（如 sharp-review）对想法、方案、设计做对抗性评审。`teamsMode` 关闭时 `## 1` 仍能解析到第 1 节文本，与既有的 "(per ## 1)" 写法一致。
+
+### Fixed
+
+- **README**: the English text no longer says the soft line nudges "time to delegate" (with folding on it asks for narrower reads and permits delegating only bulk low-value ingestion; the no-fold narrow permission and the derived ladder are described), the six dispatch pools are described by the new lane categories, the Context watermark tab and the default configuration list the new `wmNoFoldTiers` selector, and the pack-shape figures are refreshed; the ten translations carry the same changes.
+- **README**：英文正文不再说软档"提醒该派发了"（开启折叠时它要求收窄读取，只允许外派批量低价值读取；无折叠时的窄口径许可与推导档位也已写明），六个派发池按新的泳道类别描述，上下文水位页签与默认配置列出新增的 `wmNoFoldTiers` 选择器，打包体积数字已刷新；十份译文同步更新。
+
+## [1.15.0] — 2026-12-25
+
+### Added
+
+- **Session instructions**: the new Instructions tab provides Markdown editors for text before and after the system prompt, plus a separate user-level field for complete-prompt presets. Each new session freezes its settings; later edits do not change it. Ordinary presets put the first two fields into system sections; the after section is last on initial assembly and rebuild, although later system updates may follow. Complete-prompt presets instead receive the separate user-level instruction and the default switchman doctrine before the first user task, with system instructions taking precedence. Switchman folding protects that user message, but native DSH compaction can rewrite or remove it. Instructions consume context; an unavailable or corrupt snapshot store can prevent sessions from starting or continuing. The bundle retains zero preset overrides and zero runtime dependencies.
+- **会话指令**：新增「指令」页签，提供系统提示词前、后两个 Markdown 编辑框，以及完整提示词预设专用的用户层指令框。每个新会话固定当时的配置，后续修改不影响它。普通预设将前两项放入系统片段；后指令在首次装配和重建时位于末尾，后续系统更新仍可能追加在其后。完整提示词预设则在首条用户任务之前收到独立的用户层指令与默认 switchman 编排，系统指令优先。Switchman 折叠会保护该用户消息，但 DSH 原生压缩可能改写或移除它。指令消耗上下文；快照存储不可用或损坏时，会话可能无法启动或继续。插件仍不覆盖预设，也没有运行时依赖。
 
 ## [1.14.0] — 2026-12-24
 
