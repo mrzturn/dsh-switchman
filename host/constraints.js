@@ -170,8 +170,12 @@ function mergeConstraints(...lists) {
 // ---------------------------------------------------------------------------
 
 /** Deterministic hits from the watermark counters: context_pressure fires
- * once the used-token count reaches ANY intervention tier (soft+), mirroring
- * context-watch's own levelOf — the same number on the same boundary. */
+ * once the used-token count reaches ANY intervention tier (soft+), through
+ * context-watch's own levelOf on the fixed ladder (readThresholds — derived
+ * under the no-fold regime). It has no session baseline by design, so it uses
+ * the absolute soft line while the watermark line is session-relative: the
+ * tag fires before the line when a fold engine raises it (max), after it when
+ * no fold engine lowers it (min). Documented in the no-fold-tiers design. */
 function deterministicPressureHits(ctx, agent, config) {
 	const used = measureNow(ctx, agent);
 	if (typeof used !== "number" || !Number.isFinite(used)) return [];

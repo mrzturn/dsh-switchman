@@ -51,6 +51,7 @@ function fullValues(overrides = {}) {
 		dispatchEnforce: "advice",
 		trimMode: "auto",
 		wmDenyMode: "cap",
+		wmNoFoldTiers: "derive",
 		// numbers
 		wmSoftTokens: 80000,
 		wmHardTokens: 120000,

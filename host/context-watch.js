@@ -148,12 +148,43 @@ function isRoot(ctx, agent) {
 	}
 }
 
-/** Live threshold snapshot from the volatile settings. */
+/** No-fold ladder derivation (2026-12-25). With no fold engine every later
+ *  step carries everything read here, so the fold-calibrated ladder is too
+ *  late at its force end and aimless at its soft end. The ladder is then
+ *  DERIVED from the user's own three numbers instead of being duplicated as
+ *  a second set: force keeps this share of its value (the handover document
+ *  and the continuation must finish before the ceiling), and hard sits at
+ *  this share of the derived force (the fold-regime defaults already place
+ *  hard at half of force). The soft line follows the session-relative
+ *  headroom instead — see softThresholdFor. Uncalibrated: named constants,
+ *  not config. */
+const WM_NO_FOLD_FORCE_RATIO = 0.9;
+const WM_NO_FOLD_HARD_SHARE = 0.5;
+
+/** The derivation is on when no fold engine is active and the user has not
+ *  opted out with wmNoFoldTiers = "inherit". A missing or malformed field
+ *  reads as the default ("derive"). Exported for tests. */
+function noFoldTiersOn(config) {
+	return foldUnavailableOf(config) && readString(config?.wmNoFoldTiers) !== "inherit";
+}
+
+/** Live threshold snapshot from the volatile settings. With no fold engine
+ *  (and no "inherit" opt-out) hard and force are derived from the configured
+ *  values — tighten-only, so a session without folding is never told later
+ *  than the same session with folding. soft keeps the user's value here; its
+ *  session-relative line is applied in softThresholdFor. */
 function readThresholds(config) {
+	const soft = readNumber(config?.wmSoftTokens, 80000);
+	const hard = readNumber(config?.wmHardTokens, 100000);
+	const force = readNumber(config?.wmForceTokens, 200000);
+	if (!noFoldTiersOn(config)) return { soft, hard, force };
+	const derivedForce = Math.round(force * WM_NO_FOLD_FORCE_RATIO);
+	const derivedHard = Math.min(hard, Math.round(derivedForce * WM_NO_FOLD_HARD_SHARE));
 	return {
-		soft: readNumber(config.wmSoftTokens, 80000),
-		hard: readNumber(config.wmHardTokens, 100000),
-		force: readNumber(config.wmForceTokens, 200000),
+		// the ladder stays strictly ordered; soft is only ever pulled down
+		soft: Math.min(soft, derivedHard - 1),
+		hard: derivedHard,
+		force: derivedForce,
 	};
 }
 
@@ -171,13 +202,43 @@ function readThresholds(config) {
 const SOFT_HEADROOM_TOKENS = 20000;
 
 /** Effective soft line for one root session: the absolute soft threshold,
- *  raised to baseline + headroom when a start-of-session baseline exists.
- *  A null/invalid baseline fails open to the absolute line. Only the soft
- *  tier moves — hard and force keep their absolute values. */
-function softThresholdFor(th, baseline) {
+ *  combined with baseline + headroom when a start-of-session baseline
+ *  exists. A null/invalid baseline fails open to the absolute line. Only the
+ *  soft tier moves — hard and force keep their own values. With a fold engine
+ *  the two lines are a max: the session must pass both, so an early session
+ *  is not "under pressure" from its first turn. With no fold engine
+ *  (noFoldTiers, see readThresholds) they are a min: every step carries all
+ *  of it from the start, so whichever line comes first applies — a user who
+ *  lowers wmSoftTokens is heard, one who raises it is still not told later
+ *  than with folding. */
+function softThresholdFor(th, baseline, noFoldTiers = false) {
 	const absolute = typeof th?.soft === "number" && Number.isFinite(th.soft) ? th.soft : 0;
 	if (typeof baseline !== "number" || !Number.isFinite(baseline) || baseline <= 0) return absolute;
-	return Math.max(absolute, baseline + SOFT_HEADROOM_TOKENS);
+	const headroom = baseline + SOFT_HEADROOM_TOKENS;
+	return noFoldTiers ? Math.min(absolute, headroom) : Math.max(absolute, headroom);
+}
+
+/** Observability for the no-fold ladder (2026-12-25): log the derived tiers
+ *  once per session per ladder while the derivation is on, so the two
+ *  uncalibrated shares can be tuned from host logs. Host logger only — the
+ *  numbers never reach the watermark lines or the runtime-context snapshot
+ *  (MODEL-VISIBILITY policy). Best-effort: never throws into the render
+ *  path. Exported for tests. */
+function noteNoFoldLadder(ctx, config, state, sessionId) {
+	try {
+		if (typeof sessionId !== "string" || sessionId === "") return;
+		if (!(state.noFoldLadder instanceof Map)) return;
+		if (!noFoldTiersOn(config)) return;
+		const th = readThresholds(config);
+		const key = `${th.soft}/${th.hard}/${th.force}`;
+		if (state.noFoldLadder.get(sessionId) === key) return;
+		state.noFoldLadder.set(sessionId, key);
+		ctx.logger?.info?.(
+			`dsh-switchman: no-fold watermark ladder: soft<=${th.soft} hard=${th.hard} force=${th.force} (derived from wmSoftTokens/wmHardTokens/wmForceTokens; wmNoFoldTiers=inherit restores them)`,
+		);
+	} catch {
+		/* best-effort logging only */
+	}
 }
 
 // ---- dynamic watermark (refactor guide 2026-11-19 §4.3, P0 item 3) --------
@@ -635,15 +696,16 @@ function renderWatermarkContext(ctx, config, state, agent) {
 		// silent at its start.
 		const priorBaseline = state.softBaseline.get(sessionId) ?? (warm === true ? used : undefined);
 		if (priorBaseline !== undefined && !state.softBaseline.has(sessionId)) state.softBaseline.set(sessionId, priorBaseline);
-		const softTh = { ...th, soft: softThresholdFor(th, priorBaseline) };
+		const softTh = { ...th, soft: softThresholdFor(th, priorBaseline, noFoldTiersOn(config)) };
 		// rootTierOf feeds the dynamic layer (samples + verdict) as well as
-		// the fixed ladder; pass the raised soft line so the fixed tier alone
+		// the fixed ladder; pass the session soft line so the fixed tier alone
 		// decides soft, while hard/force — the only tiers the gates act on —
 		// keep their absolute thresholds.
 		const { level, reason } = rootTierOf(state, config, sessionId, used, softTh, true, warm);
 		// P2 ③ observability: log the adaptive cache window when it changes.
 		// Host logger only — never model-injected (MODEL-VISIBILITY policy).
 		noteCacheWindow(ctx, config, state, sessionId);
+		noteNoFoldLadder(ctx, config, state, sessionId);
 		if (level === "ok") return "";
 		if (state.paused.has(sessionId)) return PAUSED_LINE;
 		const live = handoverOf(sessionId);
@@ -722,6 +784,7 @@ function applyContextWatch(ctx, config) {
 		samples: new Map(), // sessionId -> rolling [{ t, tokens }] growth samples (dynamic watermark)
 		warmSessions: new Set(), // sessionId -> has produced a provider-anchored reading (growth-series domain gate, measureReading)
 		softBaseline: new Map(), // sessionId -> first root wire measurement (soft-tier start baseline, SOFT_HEADROOM_TOKENS)
+		noFoldLadder: new Map(), // sessionId -> last logged derived ladder (noteNoFoldLadder)
 		cacheWindow: new Map(), // sessionId -> last logged adaptive cache window (P2 ③ observability)
 		subWindow: new Map(), // "provider/model" -> { value: number|null, at } — resolved subagent model windows (see subagentWindowTokens)
 	};
@@ -1435,6 +1498,7 @@ export {
 	recordSample,
 	readDynamicConfig,
 	noteCacheWindow,
+	noteNoFoldLadder,
 	dynamicVerdictOf,
 	combineTier,
 	rootTierOf,
@@ -1443,7 +1507,10 @@ export {
 	// helpers reused for the context_pressure hit — no behavior change here.
 	sessionIdOf,
 	readThresholds,
+	noFoldTiersOn,
 	levelOf,
 	softThresholdFor,
+	WM_NO_FOLD_FORCE_RATIO,
+	WM_NO_FOLD_HARD_SHARE,
 	SOFT_HEADROOM_TOKENS,
 };

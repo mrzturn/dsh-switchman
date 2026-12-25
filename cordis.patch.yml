@@ -49,6 +49,7 @@
         wmForceTokens: 200000
         wmReadBudgetTokens: 3500
         wmDenyMode: cap
+        wmNoFoldTiers: derive
         wmAutoHandover: true
         wmSubagentCap: true
         wmSubagentForceTokens: 0

@@ -153,6 +153,16 @@ export const Config = z.object({
 	wmHardTokens: z.number().min(2000).max(10000000).default(100000).volatile(),
 	/** Force watermark: handover document + compaction (tokens). */
 	wmForceTokens: z.number().min(3000).max(10000000).default(200000).volatile(),
+	/** No-fold ladder (2026-12-25): what the three tiers do when no fold
+	 *  engine is active (trimEnabled off, or trimMode "off"). "derive" (the
+	 *  default) — force keeps 90% of wmForceTokens, hard = min(wmHardTokens,
+	 *  half the derived force), and the soft line becomes the earlier of
+	 *  wmSoftTokens and session start + 20k: every step carries the whole
+	 *  context, so the ladder is tighten-only and the user's numbers still
+	 *  drive it. "inherit" — the three configured values apply unchanged.
+	 *  Shares live in host/context-watch.js (WM_NO_FOLD_*), uncalibrated. No
+	 *  effect while a fold engine is available. */
+	wmNoFoldTiers: z.union(["derive", "inherit"]).default("derive").volatile(),
 	/** Per-TURN read budget (inspection C16 — the name predates the turn
 	 *  accounting): read/glob/grep/bash results accumulate against it within
 	 *  one turn; the account resets after 15 idle minutes and the pre/post

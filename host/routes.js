@@ -248,6 +248,7 @@ const ENUM_FIELDS = {
 	langScope: ["global", "project"],
 	dispatchEnforce: ["off", "advice", "enforce"],
 	wmDenyMode: ["cap", "deny"],
+	wmNoFoldTiers: ["derive", "inherit"],
 	intentClassifierKind: ["chat", "systemone"],
 	trimMode: ["off", "advisory", "auto"],
 };
@@ -491,6 +492,9 @@ export function snapshotOf(config) {
 	values.wmDenyMode = ENUM_FIELDS.wmDenyMode.includes(rawOf(config?.wmDenyMode))
 		? rawOf(config.wmDenyMode)
 		: "cap";
+	values.wmNoFoldTiers = ENUM_FIELDS.wmNoFoldTiers.includes(rawOf(config?.wmNoFoldTiers))
+		? rawOf(config.wmNoFoldTiers)
+		: "derive";
 	for (const field of BOOLEAN_FIELDS) values[field] = Boolean(rawOf(config?.[field]));
 	return values;
 }
@@ -591,6 +595,8 @@ export function coerceValues(input) {
 	}
 	if (!ENUM_FIELDS.wmDenyMode.includes(input.wmDenyMode)) return null;
 	values.wmDenyMode = input.wmDenyMode;
+	if (!ENUM_FIELDS.wmNoFoldTiers.includes(input.wmNoFoldTiers)) return null;
+	values.wmNoFoldTiers = input.wmNoFoldTiers;
 	for (const field of BOOLEAN_FIELDS) {
 		if (typeof input[field] !== "boolean") return null;
 		values[field] = input[field];
