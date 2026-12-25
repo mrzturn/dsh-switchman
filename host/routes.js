@@ -744,12 +744,24 @@ async function modelCatalogOf(ctx) {
 
 /**
  * Build the /api/dsh-switchman route family (exact paths).
+ *
+ * Every route declares `auth: "required"`: the host admits the caller
+ * (Connection source policy and credentials through `webserver/authorize`)
+ * before the handler runs. DSH already defaults registrations to
+ * `required`; declaring it keeps the access check visible at the
+ * registration site whatever the default becomes. The loopback fence in
+ * `isAllowed` stays as defense in depth.
  * @param {import("@deepseek-ai/cordis").Context} ctx - host plugin context.
  * @param {object} config - this plugin's live volatile config.
- * @returns {Array<{kind: "exact", path: string, handler: Function}>} routes
- *          for ctx.webServer.register.
+ * @returns {Array<{kind: "exact", path: string, handler: Function, auth: "required"}>}
+ *          routes for ctx.webServer.register.
  */
 export function makeRoutes(ctx, config) {
+	return makeRouteHandlers(ctx, config).map((route) => ({ auth: "required", ...route }));
+}
+
+/** The route handlers themselves; `makeRoutes` attaches the admission rule. */
+function makeRouteHandlers(ctx, config) {
 	/** Guard helper: fence + method check. */
 	const guard = (req, res, method) => {
 		if (!isAllowed(ctx, req)) {
