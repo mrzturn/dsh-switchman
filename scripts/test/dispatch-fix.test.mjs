@@ -306,7 +306,12 @@ test("pools guidance renders the separate-fields example and the restored lines"
 	assert.doesNotMatch(text, /model NEVER carries a "provider\/" prefix/);
 	assert.match(text, /list_subagent_models verifies authorized routes before dispatching/);
 	// Lines that must survive the text reshuffle.
-	assert.match(text, /When delegating via subagent\/workflow, pick a model from the lane/);
+	// 2026-12-25: category first — a lane's contents never decide the lane.
+	assert.match(
+		text,
+		/When delegating via subagent\/workflow, pick the lane by task category first — a lane's contents never decide which lane is chosen/,
+	);
+	assert.match(text, /^Lane categories \(which subtasks qualify, once ## 1 or ## 3 warrants a dispatch\): economy — /m);
 	assert.match(text, /Lanes marked \* are in manual order/);
 	assert.match(text, /effort: economy=medium mechanical=medium main=medium/);
 });

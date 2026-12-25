@@ -65,6 +65,40 @@ test("session route renders from the assemble context in the tail payload", () =
 	assert.ok(routeLine.endsWith("only an explicit dispatch lands a lane model."));
 });
 
+test("lane categories pick the lane; a lane's contents never do", () => {
+	// 2026-12-25 audit: the six category names were never defined in
+	// model-visible text, so the lane choice fell back to guessing from the
+	// pool contents, and "hard" named a category ## 1 lists as a non-reason.
+	const { section } = mountedSection();
+	const block = section.text({ modelSelection: { provider: "a", model: "m1" } });
+	const lines = block.split("\n");
+	const legend = lines.find((line) => line.startsWith("Lane categories"));
+	assert.ok(legend, "the lane-category legend line must render");
+	// every lane of the table, in table order, carries a definition
+	let cursor = -1;
+	for (const lane of LANES) {
+		const at = legend.indexOf(`${lane} —`, cursor + 1);
+		assert.ok(at > cursor, `lane "${lane}" must be defined in table order`);
+		cursor = at;
+	}
+	// hard maps to a sanctioned trigger (## 1's second perspective), never to
+	// difficulty, and the legend itself creates no new trigger
+	assert.match(legend, /hard — a second opinion on a decision you already hold \([^)]*\) from a different model/u);
+	assert.match(legend, /never "this is heavy, hand it off", a non-reason under ## 1/u);
+	assert.match(legend, /once ## 1 or ## 3 warrants a dispatch/u);
+	// review covers artifacts (a diff per ## 3, or an idea/plan/design per the
+	// sharp-review pool hint); hard covers decisions still in hand — the
+	// boundary the 2026-12-25 reviewer asked for
+	assert.match(
+		legend,
+		/vision — only when the session model cannot read the input; review — critique of an artifact: the independent reviewer of ## 3, or an adversarial review of an idea, plan, or design per a skill's pool hint \(e\.g\. sharp-review\)\.$/u,
+	);
+	const pick = lines.find((line) => line.startsWith("When delegating via subagent/workflow"));
+	assert.ok(pick, "the lane-pick sentence must render");
+	assert.match(pick, /pick the lane by task category first — a lane's contents never decide which lane is chosen — then take that lane's entries in their listed order/u);
+	assert.ok(!block.includes("pick a model from the lane matching the task category"), "the model-first wording must be gone");
+});
+
 test("no or malformed modelSelection renders no session route line (fail-open)", () => {
 	const { section, context } = mountedSection();
 	for (const assembleContext of [undefined, {}, null, { modelSelection: null }, { modelSelection: {} }, { modelSelection: { provider: " ", model: "x" } }]) {

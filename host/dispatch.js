@@ -736,7 +736,8 @@ function renderPoolsBlock(state) {
 		lines.push(`${pool.lane}${pool.manual ? "*" : ""}: ${routes}`);
 	}
 	lines.push(
-		`When delegating via subagent/workflow, pick a model from the lane matching the task category; spawn_teammate takes no model argument (lanes do not apply to it).`,
+		`When delegating via subagent/workflow, pick the lane by task category first — a lane's contents never decide which lane is chosen — then take that lane's entries in their listed order; spawn_teammate takes no model argument (lanes do not apply to it).`,
+		`Lane categories (which subtasks qualify, once ## 1 or ## 3 warrants a dispatch): economy — error-tolerant bulk output where cheap is enough (log or data summarization, inventories, formatting sweeps); mechanical — rule-bound work with a correctness bar (codemods, migrations, scaffolding, test generation, scripted lookups); main — judgment-bearing self-contained subtasks (isolated side effects, drafting, a second implementation); hard — a second opinion on a decision you already hold (a diagnosis, a design choice, a judgment call) from a different model — never "this is heavy, hand it off", a non-reason under ## 1; vision — only when the session model cannot read the input; review — critique of an artifact: the independent reviewer of ## 3, or an adversarial review of an idea, plan, or design per a skill's pool hint (e.g. sharp-review).`,
 		`Lanes marked * are in manual order: dispatch follows the listed order exactly (the head is the first choice).`,
 		`effort: economy=medium mechanical=medium main=medium (high for complex tasks) hard=high vision=multimodal-capable model review=high; an unconfigured lane uses the system default model.`,
 		`Entries render as provider/model(TIER)@effort: (TIER) is the S/A/B/C capability grade and @effort a manually pinned reasoning effort — both are display-only annotations, NEVER parts of the model id.`,
