@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.16.1] — 2026-12-25
+
+### Changed
+
+- **Every `/api/dsh-switchman` route declares `auth: "required"` where it registers.** DSH's web server already defaults registrations to `required` (Connection source policy and credentials run before the handler), so the settings page behaves exactly as before; the declaration makes the access check explicit at the registration site instead of relying on that default. The plugin's own loopback / Host / Origin fence stays as defense in depth, and a new test (`scripts/test/route-admission.test.mjs`) fails if a route is registered without the declaration. This is the fix the awesome-dsh-plugin route-admission guide asks for before the listing's "no DSH access check" sentence can be removed.
+- **所有 `/api/dsh-switchman` 路由在注册时显式声明 `auth: "required"`。** DSH 的 Web 服务器对注册路由的默认值本就是 `required`（Connection 的来源策略与凭据校验先于处理器执行），因此设置页的行为与之前完全一致；这次只是把访问检查在注册点写明，不再依赖默认值。插件自有的 loopback / Host / Origin 围栏保留作纵深防御，并新增测试（`scripts/test/route-admission.test.mjs`），有路由未带该声明即失败。这是 awesome-dsh-plugin 路由准入指南要求的前置修复，完成后才能移除收录页中「没有 DSH 访问检查」的说明句。
+- **The English and Chinese READMEs state the self-first doctrine as it has stood since 1.11.12.** The tiered-verification rule no longer mentions a "20 lines" tester threshold, and the second pain point no longer says most work "belongs on a cheaper model"; delegation happens for context hygiene or a second opinion, not because a task is heavy. The other translations still carry the earlier wording.
+- **英文与中文 README 改为与 1.11.12 起的自优先规程一致。** 分级验证一条不再提「20 行」的 tester 门槛；第二个痛点不再说大部分工作「该交给便宜模型」——委派是为了上下文卫生或第二视角，而不是因为任务重。其余语言的译文仍是旧表述。
+
 ## [1.16.0] — 2026-12-25
 
 ### Added
