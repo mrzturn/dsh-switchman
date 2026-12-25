@@ -75,15 +75,99 @@ Worth installing even with a single model — automatic trimming, watermark cont
 
 3. **Configure** — Settings → dsh-switchman, or "Switchman" in the home sidebar (labeled "Switchman 调度中心" in Chinese locales). Settings are grouped by tab, including Instructions, MCP and Skills. Walk the tabs left to right and you're done:
 
-   ![The dsh-switchman settings page (pre-tabs layout, showing the control shapes): interface language, language preferences, six dispatch pools, capability ranking and enforcement mode, team toggles, context watermark and commands](docs/assets/conf-interface-en.png)
+   Each tab is folded; open the one you are setting up for its screenshot and notes.
+
+   <details>
+   <summary>General</summary>
+
+   ![The dsh-switchman settings page, General tab](docs/assets/tabs/general-en.png)
 
    - **Interface** — the plugin's own UI language. The dropdown in the shot sits at English — a live preview of switching; the shipped default is Simplified Chinese (`uiLocale` = `zh`); Auto follows the DSH app language. Picking a language flips the whole page on the spot and is remembered after save; switch back to Auto anytime.
    - **Languages** — the languages of agent output. The scope in the shot is "Global (this profile)" (per-project works too, each reading `.switchman/lang.json`); the reply / code comments / documents dropdowns in the shot all sit at English, each displayed as "endonym (tag)" — e.g. "English (en)" — with a "current: …" status line beneath each. Leaving all three unset is fine too: asked once on first use, remembered from then on.
-   - **Dispatch pools** — six cards in two rows of three: economy, mechanical, main on top; hard, vision, review below. Tick candidate models grouped by provider; tick "manual order" and a card becomes a numbered priority list reorderable with ⤒ (Move to top), ↑, ↓, ✕; every route can pin a thinking effort (default "follow lane"). The summary line at the top updates live — in the shot: "4/6 pools configured · 2 ranked · mode advice".
+
+   </details>
+
+   <details>
+   <summary>Instructions</summary>
+
+   ![The dsh-switchman settings page, Instructions tab](docs/assets/tabs/instructions-en.png)
+
+   - **Instructions** — three Markdown fields: text placed before the system prompt, after it, and before the first user message (the user-layer field that complete-prompt presets use). New sessions freeze the current text; Switchman folding protects it, while DSH's native compaction may still rewrite it.
+
+   </details>
+
+   <details>
+   <summary>Dispatch</summary>
+
+   ![The dsh-switchman settings page, Dispatch tab](docs/assets/tabs/dispatch-en.png)
+
+   - **Dispatch pools** — six cards in a single column: economy, mechanical, main, hard, vision, review. Tick candidate models grouped by provider; tick "manual order" and a card becomes a numbered priority list reorderable with ⤒ (Move to top), ↑, ↓, ✕; every route can pin a thinking effort (default "follow lane"). The summary line at the top updates live — in the shot: "4/6 pools set · 14 ranked · mode Advice".
    - **Capability ranking + enforcement mode** — the union of selected models across the six pools, ranked by capability, strongest first (the shot anchors glm-5.3 at S and glm-5.3-flash at A), reorderable and removable; enforcement mode advice / enforce (enforce = out-of-pool models rejected outright).
-   - **Agent teams** — the two toggles for team mode and whitelist sync, both on by default; in the shot they're on, with a sync status line beneath the toggle.
-   - **Context watermark** — the three thresholds (80000 / 100000 / 200000 in the shot), the single-read budget (3500), hard-tier behavior (throttle-pass / block), the auto-handover toggle, subagent independent caps, and the "Tiers without folding" selector (`wmNoFoldTiers`: derive from the values above — the default — or use them unchanged) all live here. Bottom command row: `/ctx-pause` pause intervention · `/ctx-resume` resume · `/ctx-handover` write the handover doc and compact now (it steers the session to an idle boundary before compacting — the result can take a few minutes).
+
+   </details>
+
+   <details>
+   <summary>Intent</summary>
+
+   ![The dsh-switchman settings page, Intent tab](docs/assets/tabs/intent-en.png)
+
    - **Intent Routing** — the master switch, the classifier's small-model route, the classifier type (chat / systemone), the independent candidate list (each with a one-line capability note), cache window / confidence threshold / classification timeout / history budget, and an optional fallback model with its own optional effort pin (empty = use that model's default). Once enabled, the model picker gains the localized "Auto (intent routing)" entry, and a status chip above the input box shows the routed model and confidence.
+
+   </details>
+
+   <details>
+   <summary>Constraints</summary>
+
+   ![The dsh-switchman settings page, Constraints tab](docs/assets/tabs/constraints-en.png)
+
+   - **Constraints** — the P0 advisory layer: the `[SWITCHMAN:CONSTRAINTS]` tag line with the annotated-skill table, the skill registry directory (default `<cwd>/.dsh-switchman/skills/`), the `[SWITCHMAN:POOLS-FEEDBACK]` and `[SWITCHMAN:POOLS-DIFF]` blocks, dispatch-result observability and edit-failure corrective feedback. Advisory only: dispatch behavior is unchanged.
+
+   </details>
+
+   <details>
+   <summary>Watermark</summary>
+
+   ![The dsh-switchman settings page, Watermark tab](docs/assets/tabs/watermark-en.png)
+
+   - **Context watermark** — the three thresholds (80000 / 100000 / 200000 in the shot), the single-read budget (3500), hard-tier behavior (throttle-pass / block), the auto-handover toggle, subagent independent caps, and the "Tiers without folding" selector (`wmNoFoldTiers`: derive from the values above — the default — or use them unchanged) all live here. Bottom command row: `/ctx-pause` pause intervention · `/ctx-resume` resume · `/ctx-handover` write the handover doc and compact now (it steers the session to an idle boundary before compacting — the result can take a few minutes).
+
+   </details>
+
+   <details>
+   <summary>Trim</summary>
+
+   ![The dsh-switchman settings page, Trim tab](docs/assets/tabs/trim-en.png)
+
+   - **Context trim** — trim mode and the auto-trim switch, ladder folding (T1 / T2 / T3), compress-by-budget, the protected task intent, the growth / increment / pressure / emergency thresholds, the summarizer and fold-fallback models, and the debug log.
+
+   </details>
+
+   <details>
+   <summary>Teams</summary>
+
+   ![The dsh-switchman settings page, Teams tab](docs/assets/tabs/teams-en.png)
+
+   - **Agent teams** — the two toggles for team mode and whitelist sync, both on by default; in the shot they're on, with a sync status line beneath the toggle.
+
+   </details>
+
+   <details>
+   <summary>MCP</summary>
+
+   ![The dsh-switchman settings page, MCP tab](docs/assets/tabs/mcp-en.png)
+
+   - **MCP** — the DSH MCP manager: every server available to this profile, each with Test / Restart / Edit / Remove, plus a form to add one. Changes on this tab save and take effect immediately.
+
+   </details>
+
+   <details>
+   <summary>Skills</summary>
+
+   ![The dsh-switchman settings page, Skills tab](docs/assets/tabs/skills-en.png)
+
+   - **Skills** — the skills DSH reads from the native skill directories (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`), with the built-in ones (`advisory-modes`, `sharp-review`) marked; toggle, edit, delete, or create a skill in place.
+
+   </details>
 
 4. **Verify** — the ⚡ "autonomous delegation" badge appears in the session header (with ◇ beside it showing the session's current model); or simply ask the model "what's the heading of the last section of your system prompt" — the answer should mention the dsh-switchman doctrine.
 

@@ -75,15 +75,99 @@ Auch mit nur einem Modell lohnt sich die Installation — automatisches Trimming
 
 3. **Konfigurieren** — Einstellungen → dsh-switchman oder „Switchman“ in der Startseiten-Seitenleiste. Die Konfiguration ist eine einzige Seite und sieht so aus — einmal von oben nach unten durchgehen, fertig:
 
-   ![Die Konfigurationsseite von dsh-switchman im Überblick: Oberflächensprache, Sprachpräferenzen, sechs Dispatch-Pools, Fähigkeits-Ranking und Enforcement-Modus, Team-Schalter, Kontext-Wasserstand und Befehle](docs/assets/conf-interface-de.png)
+   Jeder Tab ist eingeklappt; der Tab, den es einzurichten gilt, zeigt beim Aufklappen Screenshot und Hinweise.
+
+   <details>
+   <summary>Allgemein</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Allgemein“](docs/assets/tabs/general-de.png)
 
    - **Oberfläche** — die Oberflächensprache des Plugins selbst. Im Screenshot steht das Dropdown auf „Deutsch“ — eine Live-Vorschau des Umschaltens; der Auslieferungs-Standard ist Vereinfachtes Chinesisch (`uiLocale` = `zh`); Auto folgt der App-Sprache von DSH. Eine gewählte Sprache schaltet die Seite sofort um und wird nach dem Speichern gemerkt; jederzeit zurück auf Auto.
    - **Sprachen** — die Sprachen der Agent-Ergebnisse. Der Geltungsbereich steht im Screenshot auf „Global (dieses Profil)“ (je Projekt ebenfalls möglich, jedes liest `.switchman/lang.json`); die drei Dropdowns Antwort / Code-Kommentare / Dokumente stehen im Screenshot alle auf Deutsch, jedes angezeigt als „Eigenname (Tag)“ — z. B. „Deutsch (de)“ — mit einer Statuszeile „aktuell: …“ darunter. Alle drei leer lassen geht auch — beim ersten Einsatz wird einmal gefragt, danach gemerkt.
-   - **Dispatch-Pools** — sechs Karten in zwei Reihen zu drei: oben Economy / Mechanical / Main, unten Hard / Vision / Review. Kandidaten je Provider ankreuzen; ein Haken bei „manuelle Reihenfolge“ macht daraus eine nummerierte Prioritätsliste, sortiert mit ↑ ↓ ✕; je Route lässt sich der Reasoning-Aufwand festnageln (Standard „wie Spur“). Die Zusammenfassungszeile oben aktualisiert live — im Screenshot: „4/6 Pools konfiguriert · 2 gerankt · Modus Empfehlung“.
+
+   </details>
+
+   <details>
+   <summary>Anweisungen</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Anweisungen“](docs/assets/tabs/instructions-de.png)
+
+   - **Anweisungen** — drei Markdown-Felder: Text vor dem System-Prompt, danach und vor der ersten Nutzernachricht (das Feld auf Nutzerebene, das die Complete-Prompt-Presets verwenden). Neue Sessions frieren den aktuellen Text ein; das Folding von Switchman schützt ihn, die native Kompaktierung von DSH kann ihn dennoch umschreiben.
+
+   </details>
+
+   <details>
+   <summary>Dispatch</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Dispatch“](docs/assets/tabs/dispatch-de.png)
+
+   - **Dispatch-Pools** — sechs Karten in einer Spalte: Economy / Mechanical / Main / Hard / Vision / Review. Kandidaten je Provider ankreuzen; ein Haken bei „manuelle Reihenfolge“ macht daraus eine nummerierte Prioritätsliste, sortiert mit ↑ ↓ ✕; je Route lässt sich der Reasoning-Aufwand festnageln (Standard „wie Spur“). Die Zusammenfassungszeile oben aktualisiert live — im Screenshot: „4/6 Pools gesetzt · 14 im Ranking · Modus Empfehlung“.
    - **Fähigkeits-Ranking + Enforcement-Modus** — die Vereinigung der gewählten Modelle über alle sechs Pools, nach Fähigkeit sortiert, das stärkste zuerst (im Screenshot glm-5.3 auf S und glm-5.3-flash auf A verankert), umsortier- und kürzbar; Enforcement-Modus Empfehlung / enforce (enforce = Modelle außerhalb der Pools werden glatt abgelehnt).
-   - **Agent-Teams** — die zwei Schalter für Team-Modus und Whitelist-Sync, beide standardmäßig an; im Screenshot an, mit Sync-Statuszeile unter dem Schalter.
-   - **Kontext-Wasserstand** — die drei Schwellen (im Screenshot 80000 / 100000 / 200000), das Einzellese-Budget (3500), das Verhalten der Hard-Stufe (drosselnd durchlassen / blockieren), der Schalter für die Auto-Übergabe, die eigenen Obergrenzen der Subagents und die Auswahl „Stufen ohne Folding“ (`wmNoFoldTiers`: aus den Werten oben ableiten — die Voreinstellung — oder sie unverändert übernehmen) — alles in diesem Bereich. Unten die Befehlszeile: `/ctx-pause` Eingriffe pausieren · `/ctx-resume` fortsetzen · `/ctx-handover` Übergabedokument schreiben und sofort übergeben (die Session wird erst an eine Leerlauf-Grenze geführt und dann komprimiert — das Ergebnis kann ein paar Minuten dauern).
+
+   </details>
+
+   <details>
+   <summary>Intent</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Intent“](docs/assets/tabs/intent-de.png)
+
    - **Intent-Routing** — der Hauptschalter, die Small-Model-Route des Klassifikators, der Klassifikatortyp (chat / systemone), die eigene Kandidatenliste (je Eintrag eine Zeile Fähigkeitsbeschreibung), Cache-Fenster / Vertrauensschwelle / Klassifikations-Timeout / Verlaufsbudget und ein optionales Fallback-Modell. Eingeschaltet erscheint in der Modellauswahl der lokalisierte Eintrag „Automatisch (Intent-Routing)“, und der Status-Chip über dem Eingabefeld zeigt Routing-Modell und Vertrauen.
+
+   </details>
+
+   <details>
+   <summary>Constraints</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Constraints“](docs/assets/tabs/constraints-de.png)
+
+   - **Constraints** — die P0-Beratungsschicht: die `[SWITCHMAN:CONSTRAINTS]`-Tagzeile mit der Tabelle annotierter Skills, das Skill-Registry-Verzeichnis (Standard `<cwd>/.dsh-switchman/skills/`), die Blöcke `[SWITCHMAN:POOLS-FEEDBACK]` und `[SWITCHMAN:POOLS-DIFF]`, die Sichtbarkeit von Dispatch-Ergebnissen und korrigierendes Feedback bei Editierfehlern. Rein beratend: das Dispatch-Verhalten bleibt unverändert.
+
+   </details>
+
+   <details>
+   <summary>Wasserstand</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Wasserstand“](docs/assets/tabs/watermark-de.png)
+
+   - **Kontext-Wasserstand** — die drei Schwellen (im Screenshot 80000 / 100000 / 200000), das Einzellese-Budget (3500), das Verhalten der Hard-Stufe (drosselnd durchlassen / blockieren), der Schalter für die Auto-Übergabe, die eigenen Obergrenzen der Subagents und die Auswahl „Stufen ohne Folding“ (`wmNoFoldTiers`: aus den Werten oben ableiten — die Voreinstellung — oder sie unverändert übernehmen) — alles in diesem Bereich. Unten die Befehlszeile: `/ctx-pause` Eingriffe pausieren · `/ctx-resume` fortsetzen · `/ctx-handover` Übergabedokument schreiben und sofort übergeben (die Session wird erst an eine Leerlauf-Grenze geführt und dann komprimiert — das Ergebnis kann ein paar Minuten dauern).
+
+   </details>
+
+   <details>
+   <summary>Trim</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Trim“](docs/assets/tabs/trim-de.png)
+
+   - **Kontext-Trim** — Trim-Modus und Auto-Trim-Schalter, Leiter-Folding (T1 / T2 / T3), Komprimieren nach Budget, die geschützte Aufgabenabsicht, die Schwellen für Wachstum / Zuwachs / Druck / Notfall, Zusammenfassungs- und Fallback-Fold-Modell sowie das Debug-Log.
+
+   </details>
+
+   <details>
+   <summary>Agent-Teams</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Agent-Teams“](docs/assets/tabs/teams-de.png)
+
+   - **Agent-Teams** — die zwei Schalter für Team-Modus und Whitelist-Sync, beide standardmäßig an; im Screenshot an, mit Sync-Statuszeile unter dem Schalter.
+
+   </details>
+
+   <details>
+   <summary>MCP</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „MCP“](docs/assets/tabs/mcp-de.png)
+
+   - **MCP** — der MCP-Manager von DSH: jeder für dieses Profil verfügbare Server mit Aktionen zum Testen, Neustarten, Bearbeiten und Entfernen, dazu ein Formular zum Hinzufügen. Änderungen auf diesem Tab werden sofort gespeichert und wirken sofort.
+
+   </details>
+
+   <details>
+   <summary>Skills</summary>
+
+   ![Einstellungsseite von dsh-switchman, Tab „Skills“](docs/assets/tabs/skills-de.png)
+
+   - **Skills** — die Skills, die DSH aus den nativen Skill-Verzeichnissen (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`) liest; die eingebauten (`advisory-modes`, `sharp-review`) sind markiert. Skills lassen sich direkt aktivieren, bearbeiten, löschen oder neu anlegen.
+
+   </details>
 
 4. **Prüfen** — in der Session-Kopfzeile erscheint das ⚡-Abzeichen „autonome Delegation“ (daneben ◇ mit dem Modell der Session); oder das Modell einfach fragen: „Wie lautet die Überschrift des letzten Abschnitts deines System-Prompts?“ — die Antwort sollte das dsh-switchman-Regelwerk nennen.
 

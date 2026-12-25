@@ -75,15 +75,99 @@ dsh-switchman 是一個 [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 
 3. **設定**——設定 → dsh-switchman，或首頁側邊欄的「Switchman 調度中心」。設定就一頁，長這樣，從上往下過一遍就設完了：
 
-   ![dsh-switchman 設定頁全貌：介面語言、語言偏好、六個派發池、能力排序與執行模式、團隊開關、上下文水位與指令](docs/assets/conf-interface-zh-TW.png)
+   每個頁籤預設收合，設定到哪個就點開哪個，裡面有截圖和說明。
+
+   <details>
+   <summary>通用</summary>
+
+   ![dsh-switchman 設定頁「通用」頁籤](docs/assets/tabs/general-zh-TW.png)
 
    - **介面**——外掛自己的介面語言。圖中下拉停在「繁體中文」——切換的即時預覽；出廠預設是簡體中文（`uiLocale` = `zh`）；「自動」跟隨 DSH 應用程式語言。選定語言當場整頁切換，儲存後記住，隨時切回「自動」。
    - **語言**——代理產出物的語言。作用域圖中為「全域（本 profile）」（也可按專案，各自讀 `.switchman/lang.json`）；回覆 / 程式碼註解 / 文件三個下拉圖中都定在繁體中文，每項顯示為「原生語名（標籤）」，如「繁體中文 (zh-TW)」，每項下方有「目前：…」狀態行。全不設也行，首次用到問一次、記住即用。
-   - **派發池**——六張卡片兩行三列：上排輕量、機械、主力，下排高難、多模態、複審。卡片按供應商分組勾候選模型；勾上「手動排序」變成編號優先清單，用 ↑ ↓ ✕ 調順序；每條路線可釘思考強度（預設「跟隨泳道」）。頂部彙總行即時更新，圖中即「已設定 4/6 池 · 排名 2 項 · 模式 建議」。
+
+   </details>
+
+   <details>
+   <summary>指令</summary>
+
+   ![dsh-switchman 設定頁「指令」頁籤](docs/assets/tabs/instructions-zh-TW.png)
+
+   - **指令**——三個 Markdown 欄位：放在系統提示詞之前、之後，以及第一則使用者訊息之前（這個使用者層欄位就是整段提示詞預設所用的那個）的文字。新對話會凍結目前內容；Switchman 摺疊會保護它，但 DSH 原生壓縮仍可能改寫。
+
+   </details>
+
+   <details>
+   <summary>派發</summary>
+
+   ![dsh-switchman 設定頁「派發」頁籤](docs/assets/tabs/dispatch-zh-TW.png)
+
+   - **派發池**——六張卡片單列排列：輕量、機械、主力、高難、多模態、複審。卡片按供應商分組勾候選模型；勾上「手動排序」變成編號優先清單，用 ↑ ↓ ✕ 調順序；每條路線可釘思考強度（預設「跟隨泳道」）。頂部彙總行即時更新，圖中即「已設定 4/6 池 · 已排名 14 項 · 模式 建議」。
    - **能力排序 + 執行模式**——六池選中模型的聯集按能力排序、最強在前（圖中 glm-5.3 錨 S 級、glm-5.3-flash 錨 A 級），可調序、可刪減；執行模式建議 / enforce（enforce = 池外模型直接拒絕）。
-   - **代理團隊**——團隊模式與白名單同步兩個開關，預設全開；圖中為開啟狀態，開關下方有同步狀態行。
-   - **上下文水位**——三級閾值（圖中 80000 / 100000 / 200000）、單次讀取預算（3500）、hard 級行為（限流放行 / 攔截）、自動交接開關、子代理獨立上限和「未啟用摺疊時的檔位」選擇器（`wmNoFoldTiers`：依規則推導——預設——或沿用上方數值），都在這區。底部一行指令：`/ctx-pause` 暫停干預 · `/ctx-resume` 恢復 · `/ctx-handover` 立即交接（它會把對話引導到閒置邊界再壓縮，結果可能要等幾分鐘）。
+
+   </details>
+
+   <details>
+   <summary>意圖</summary>
+
+   ![dsh-switchman 設定頁「意圖」頁籤](docs/assets/tabs/intent-zh-TW.png)
+
    - **意圖識別**——主開關、分類器小模型路由、分類器類型（chat / systemone）、獨立候選清單（每項附一句能力描述）、快取視窗 / 信心閾值 / 分類逾時 / 歷史訊息預算、可選備援模型。開啟後模型選擇器出現「自動（意圖識別）」入口，輸入框上方顯示目前路由模型與信心 chip。
+
+   </details>
+
+   <details>
+   <summary>約束</summary>
+
+   ![dsh-switchman 設定頁「約束」頁籤](docs/assets/tabs/constraints-zh-TW.png)
+
+   - **約束**——P0 諮詢層：`[SWITCHMAN:CONSTRAINTS]` 標籤列及其技能標註表、技能登錄目錄（預設 `<cwd>/.dsh-switchman/skills/`）、`[SWITCHMAN:POOLS-FEEDBACK]` 與 `[SWITCHMAN:POOLS-DIFF]` 兩段、派發結果可觀測、編輯失敗的糾正回饋。僅供諮詢：派發行為不變。
+
+   </details>
+
+   <details>
+   <summary>水位</summary>
+
+   ![dsh-switchman 設定頁「水位」頁籤](docs/assets/tabs/watermark-zh-TW.png)
+
+   - **上下文水位**——三級閾值（圖中 80000 / 100000 / 200000）、單次讀取預算（3500）、hard 級行為（限流放行 / 攔截）、自動交接開關、子代理獨立上限和「未啟用摺疊時的檔位」選擇器（`wmNoFoldTiers`：依規則推導——預設——或沿用上方數值），都在這區。底部一行指令：`/ctx-pause` 暫停干預 · `/ctx-resume` 恢復 · `/ctx-handover` 立即交接（它會把對話引導到閒置邊界再壓縮，結果可能要等幾分鐘）。
+
+   </details>
+
+   <details>
+   <summary>裁剪</summary>
+
+   ![dsh-switchman 設定頁「裁剪」頁籤](docs/assets/tabs/trim-zh-TW.png)
+
+   - **上下文裁剪**——裁剪模式與自動裁剪開關、階梯摺疊（T1 / T2 / T3）、依預算壓縮、受保護的任務意圖、增長 / 增量 / 壓力 / 緊急四類閾值、摘要模型與摺疊備援模型，以及除錯日誌。
+
+   </details>
+
+   <details>
+   <summary>團隊</summary>
+
+   ![dsh-switchman 設定頁「團隊」頁籤](docs/assets/tabs/teams-zh-TW.png)
+
+   - **代理團隊**——團隊模式與白名單同步兩個開關，預設全開；圖中為開啟狀態，開關下方有同步狀態行。
+
+   </details>
+
+   <details>
+   <summary>MCP</summary>
+
+   ![dsh-switchman 設定頁「MCP」頁籤](docs/assets/tabs/mcp-zh-TW.png)
+
+   - **MCP**——DSH 的 MCP 管理器：列出目前設定檔可用的每個伺服器，各帶測試、重啟、編輯、移除四個操作，另有一個新增表單。這個頁籤的變更即時儲存、即時生效。
+
+   </details>
+
+   <details>
+   <summary>技能</summary>
+
+   ![dsh-switchman 設定頁「技能」頁籤](docs/assets/tabs/skills-zh-TW.png)
+
+   - **技能**——DSH 從原生技能目錄（`.dsh/skills`、`.agents/skills`、`~/.dsh/skills`、`~/.agents/skills`）讀到的技能，內建的兩個（`advisory-modes`、`sharp-review`）有標註；可以就地開關、編輯、刪除，或新建一個。
+
+   </details>
 
 4. **驗證**——對話標頭出現 ⚡「自主決策」徽章（旁邊 ◇ 顯示目前對話模型）；或者直接問模型「你系統提示詞最後一段的標題是什麼」，答案應提到 dsh-switchman 規程。
 

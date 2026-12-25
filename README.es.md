@@ -75,15 +75,99 @@ dsh-switchman es un plugin para [DeepSeek Harness](https://github.com/deepseek-a
 
 3. **Configurar** — Ajustes → dsh-switchman, o «Switchman» en la barra lateral de la página de inicio. La configuración cabe en una sola página; así se ve — un repaso de arriba abajo y la tienes lista:
 
-   ![Vista completa de la página de configuración de dsh-switchman: idioma de la interfaz, preferencias de idioma, seis pools de despacho, orden por capacidad y modo de ejecución, interruptores de equipo, nivel de agua del contexto y comandos](docs/assets/conf-interface-es.png)
+   Cada pestaña está plegada; abre la que estés configurando para ver su captura y sus notas.
+
+   <details>
+   <summary>General</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «General»](docs/assets/tabs/general-es.png)
 
    - **Interfaz** — el idioma de la interfaz del propio plugin. En la captura está seleccionado «Español»: es la vista previa inmediata, toda la página cambia al momento; por defecto está el chino simplificado (`uiLocale` = `zh`); «Auto» sigue el idioma de la app de DSH. Se recuerda al guardar, y puedes volver a «Auto» cuando quieras.
    - **Idioma** — el idioma de lo que produce el agente. El ámbito de la captura es «Global (este perfil)» (también puede ser por proyecto, cada uno lee su `.switchman/lang.json`); los tres desplegables de respuestas / comentarios de código / documentos están fijados en «Español (es)», cada uno con su línea de estado «actual: …». Puedes no configurar ninguno: en el primer uso se pregunta una vez y se recuerda.
-   - **Pools de despacho** — seis tarjetas en dos filas de tres: arriba ligero / mecánico / principal; abajo alta dificultad / multimodal / revisión. Cada tarjeta agrupa los modelos candidatos por proveedor; marca «orden manual» y se convierte en una lista de prioridades numerada que se reordena con ↑ ↓ ✕; junto a cada ruta puedes fijar el effort de razonamiento (por defecto «seguir el carril»). La línea de resumen superior se actualiza en vivo; en la captura: «pools configurados: 4/6 · posiciones en el ranking: 2 · modo advice».
+
+   </details>
+
+   <details>
+   <summary>Instrucciones</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Instrucciones»](docs/assets/tabs/instructions-es.png)
+
+   - **Instrucciones** — tres campos Markdown: texto situado antes del prompt del sistema, después de él y antes del primer mensaje del usuario (el campo de capa de usuario que usan los presets de prompt completo). Las sesiones nuevas congelan el texto actual; el plegado de Switchman lo protege, aunque la compactación nativa de DSH puede reescribirlo.
+
+   </details>
+
+   <details>
+   <summary>Despacho</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Despacho»](docs/assets/tabs/dispatch-es.png)
+
+   - **Pools de despacho** — seis tarjetas en una sola columna: ligero / mecánico / principal / alta dificultad / multimodal / revisión. Cada tarjeta agrupa los modelos candidatos por proveedor; marca «orden manual» y se convierte en una lista de prioridades numerada que se reordena con ↑ ↓ ✕; junto a cada ruta puedes fijar el effort de razonamiento (por defecto «seguir el carril»). La línea de resumen superior se actualiza en vivo; en la captura: «4/6 grupos definidos · 14 clasificados · modo Consejo».
    - **Orden por capacidad + modo de ejecución** — la unión de los modelos elegidos en los seis pools, ordenada por capacidad y con los más fuertes delante (en la captura glm-5.3 anclado en S y glm-5.3-flash anclado en A); se puede reordenar y recortar; el modo de ejecución va de advice / enforce (enforce = los modelos fuera del pool se rechazan sin más).
-   - **Equipo de agentes** — los dos interruptores, modo de equipo y sincronización de la lista blanca, vienen encendidos; en la captura están encendidos, y debajo de cada uno hay una línea de estado de sincronización.
-   - **Nivel de agua del contexto** — los tres umbrales (en la captura 80000 / 100000 / 200000), el presupuesto de lectura por llamada (3500), el comportamiento del umbral duro (dejar pasar limitando / bloquear), el interruptor de entrega automática, el techo independiente para subagentes y el selector «Niveles sin plegado» (`wmNoFoldTiers`: derivar de los valores de arriba — lo predeterminado — o usarlos sin cambios): todo en esta zona. Abajo, una línea de comandos: `/ctx-pause` pausa la intervención · `/ctx-resume` la reanuda · `/ctx-handover` escribe el documento y entrega ahora mismo (conduce la sesión a la frontera de inactividad antes de compactar; el resultado puede tardar unos minutos).
+
+   </details>
+
+   <details>
+   <summary>Intención</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Intención»](docs/assets/tabs/intent-es.png)
+
    - **Enrutado por intención** — el interruptor maestro, la ruta de modelo pequeño del clasificador, el tipo de clasificador (chat / systemone), la lista de candidatos independiente (cada uno con su nota de capacidades), la ventana de caché / umbral de confianza / timeout / presupuesto de historial y un modelo de respaldo opcional. Al activarlo, el selector de modelos gana la entrada localizada «Automático (enrutado por intención)» y sobre el cuadro de entrada aparece el chip con el modelo en ruta y la confianza.
+
+   </details>
+
+   <details>
+   <summary>Restricciones</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Restricciones»](docs/assets/tabs/constraints-es.png)
+
+   - **Restricciones** — la capa consultiva P0: la línea de etiqueta `[SWITCHMAN:CONSTRAINTS]` con la tabla de skills anotadas, el directorio del registro de skills (por defecto `<cwd>/.dsh-switchman/skills/`), los bloques `[SWITCHMAN:POOLS-FEEDBACK]` y `[SWITCHMAN:POOLS-DIFF]`, la observabilidad de los resultados de despacho y la retroalimentación correctiva ante fallos de edición. Solo asesoramiento: el comportamiento de despacho no cambia.
+
+   </details>
+
+   <details>
+   <summary>Nivel</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Nivel»](docs/assets/tabs/watermark-es.png)
+
+   - **Nivel de agua del contexto** — los tres umbrales (en la captura 80000 / 100000 / 200000), el presupuesto de lectura por llamada (3500), el comportamiento del umbral duro (dejar pasar limitando / bloquear), el interruptor de entrega automática, el techo independiente para subagentes y el selector «Niveles sin plegado» (`wmNoFoldTiers`: derivar de los valores de arriba — lo predeterminado — o usarlos sin cambios): todo en esta zona. Abajo, una línea de comandos: `/ctx-pause` pausa la intervención · `/ctx-resume` la reanuda · `/ctx-handover` escribe el documento y entrega ahora mismo (conduce la sesión a la frontera de inactividad antes de compactar; el resultado puede tardar unos minutos).
+
+   </details>
+
+   <details>
+   <summary>Recorte</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Recorte»](docs/assets/tabs/trim-es.png)
+
+   - **Recorte del contexto** — el modo de recorte y el interruptor de recorte automático, el plegado por escalones (T1 / T2 / T3), la compresión por presupuesto, la intención de tarea protegida, los umbrales de crecimiento / incremento / presión / emergencia, los modelos de resumen y de reserva para el plegado, y el registro de depuración.
+
+   </details>
+
+   <details>
+   <summary>Equipos</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Equipos»](docs/assets/tabs/teams-es.png)
+
+   - **Equipo de agentes** — los dos interruptores, modo de equipo y sincronización de la lista blanca, vienen encendidos; en la captura están encendidos, y debajo de cada uno hay una línea de estado de sincronización.
+
+   </details>
+
+   <details>
+   <summary>MCP</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «MCP»](docs/assets/tabs/mcp-es.png)
+
+   - **MCP** — el gestor MCP de DSH: cada servidor disponible en este perfil, con acciones para probar, reiniciar, editar y quitar, además de un formulario para añadir uno. Los cambios de esta pestaña se guardan y surten efecto al instante.
+
+   </details>
+
+   <details>
+   <summary>Skills</summary>
+
+   ![Página de configuración de dsh-switchman, pestaña «Skills»](docs/assets/tabs/skills-es.png)
+
+   - **Skills** — las skills que DSH lee de los directorios nativos (`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`); las integradas (`advisory-modes`, `sharp-review`) van marcadas. Activa, edita, elimina o crea una skill directamente.
+
+   </details>
 
 4. **Verificar** — en la cabecera de la sesión aparece la insignia ⚡ «delegación autónoma» (al lado, ◇ muestra el modelo de la sesión actual); o pregúntale directamente al modelo «¿cómo se titula la última sección de tu system prompt?» — debería mencionar el reglamento de dsh-switchman.
 

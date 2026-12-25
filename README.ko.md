@@ -75,15 +75,99 @@ dsh-switchman은 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 
 3. **설정** — 설정 → dsh-switchman, 또는 홈 사이드바의 'Switchman 디스패치 센터'. 설정은 한 페이지, 생김새는 이렇다. 위에서 아래로 한 번 훑으면 끝:
 
-   ![dsh-switchman 설정 페이지 전체 모습: 인터페이스 언어, 언어 기본 설정, 6개 디스패치 풀, 능력 순위와 실행 모드, 팀 토글, 컨텍스트 수위와 명령](docs/assets/conf-interface-ko.png)
+   각 탭은 접혀 있다. 설정 중인 탭을 열면 스크린샷과 설명이 나타난다.
+
+   <details>
+   <summary>일반</summary>
+
+   ![dsh-switchman 설정 페이지의 '일반' 탭](docs/assets/tabs/general-ko.png)
 
    - **인터페이스** — 플러그인 자체 UI 언어. 그림의 드롭다운은 '한국어' — 전환 미리보기. 출고 기본은 중국어 간체(`uiLocale` = `zh`). '자동'은 DSH 앱 언어를 따름. 언어를 고르면 그 자리에서 페이지 전체가 바뀌고 저장 후 기억된다. 언제든 '자동'으로 되돌릴 수 있다.
    - **언어** — 에이전트 산출물의 언어. 그림의 범위는 '전역(이 profile)'(프로젝트별도 가능, 각자 `.switchman/lang.json`을 읽는다). 답장 / 코드 주석 / 문서 세 드롭다운은 그림에서 모두 한국어, 각 항목은 '원명 (태그)' 표기 — 예: '한국어 (ko)'. 아래에는 '현재: …' 상태 줄이 따른다. 셋 다 안 두어도 된다 — 처음 쓸 때 한 번 물어보고 기억하면 그걸 쓴다.
-   - **디스패치 풀** — 두 줄에 세 장씩 여섯 카드(위 economy/mechanical/main, 아래 hard/vision/review). 카드는 공급자별로 묶은 후보 모델에 체크. '수동 순서'에 체크하면 번호 매긴 우선 목록이 되고 ↑ ↓ ✕로 순서를 정한다. 루트별로 추론 강도를 고정할 수 있다(기본 '레인 따름'). 맨 위 요약 줄은 실시간 갱신되고 그림에서는 '4/6 풀 구성됨 · 순위 2건 · 모드 조언'.
+
+   </details>
+
+   <details>
+   <summary>지침</summary>
+
+   ![dsh-switchman 설정 페이지의 '지침' 탭](docs/assets/tabs/instructions-ko.png)
+
+   - **지침** — Markdown 필드 세 개: 시스템 프롬프트 앞, 뒤, 첫 사용자 메시지 앞에 넣는 텍스트(마지막 필드는 사용자 계층 필드로, 전체 프롬프트 프리셋이 사용한다). 새 세션은 현재 텍스트를 고정한다. Switchman 접기는 이를 보호하지만 DSH 기본 압축이 다시 쓸 수는 있다.
+
+   </details>
+
+   <details>
+   <summary>디스패치</summary>
+
+   ![dsh-switchman 설정 페이지의 '디스패치' 탭](docs/assets/tabs/dispatch-ko.png)
+
+   - **디스패치 풀** — 한 열에 여섯 카드(economy/mechanical/main/hard/vision/review). 카드는 공급자별로 묶은 후보 모델에 체크. '수동 순서'에 체크하면 번호 매긴 우선 목록이 되고 ↑ ↓ ✕로 순서를 정한다. 루트별로 추론 강도를 고정할 수 있다(기본 '레인 따름'). 맨 위 요약 줄은 실시간 갱신되고 그림에서는 '4/6개 풀 설정 · 14개 순위 지정 · 모드 조언'.
    - **능력 순위 + 실행 모드** — 6개 풀에서 선택한 모델의 합집합을 능력순으로, 최강이 맨 앞(그림에서 glm-5.3은 S, glm-5.3-flash는 A에 고정). 순서 조정과 삭제가 가능하다. 실행 모드는 조언 / enforce(enforce = 풀 밖 모델 즉시 거절).
-   - **에이전트 팀** — 팀 모드와 화이트리스트 동기화 두 토글. 기본은 둘 다 켜짐. 그림에서는 켜져 있고 토글 아래에 동기화 상태 줄이 있다.
-   - **컨텍스트 수위** — 3단 임계값(그림에서 80000 / 100000 / 200000), 1회 읽기 예산(3500), hard 단계 동작(조여 통과 / 차단), 자동 인계 토글, 서브에이전트 독립 상한, '접기 비활성 시 단계' 셀렉터(`wmNoFoldTiers`: 위 값에서 자동 산출 — 기본값 — 또는 위 값을 그대로 사용)가 모두 이 영역에 있다. 맨 아래 명령 줄: `/ctx-pause` 개입 일시정지 · `/ctx-resume` 재개 · `/ctx-handover` 즉시 인계 문서를 작성하고 압축(세션을 유휴 경계로 이끈 뒤 압축하므로 결과까지 몇 분 걸릴 수 있다).
+
+   </details>
+
+   <details>
+   <summary>의도</summary>
+
+   ![dsh-switchman 설정 페이지의 '의도' 탭](docs/assets/tabs/intent-ko.png)
+
    - **의도 인식** — 마스터 토글, 분류기용 소형 모델 라우트, 분류기 유형(chat / systemone), 독립 후보 목록(항목마다 한 줄 능력 설명), 캐시 창 / 신뢰도 임계값 / 분류 타임아웃 / 히스토리 예산, 선택적 폴백 모델. 켜면 모델 선택기에 '자동(의도 인식)' 항목이 생기고 입력창 위에 현재 라우팅 모델과 신뢰도 chip이 표시된다.
+
+   </details>
+
+   <details>
+   <summary>제약</summary>
+
+   ![dsh-switchman 설정 페이지의 '제약' 탭](docs/assets/tabs/constraints-ko.png)
+
+   - **제약** — P0 자문 계층: 주석 달린 스킬 표가 딸린 `[SWITCHMAN:CONSTRAINTS]` 태그 줄, 스킬 레지스트리 디렉터리(기본 `<cwd>/.dsh-switchman/skills/`), `[SWITCHMAN:POOLS-FEEDBACK]`와 `[SWITCHMAN:POOLS-DIFF]` 블록, 디스패치 결과 관측, 편집 실패 시 정정 피드백. 어디까지나 자문일 뿐 디스패치 동작은 바뀌지 않는다.
+
+   </details>
+
+   <details>
+   <summary>수위</summary>
+
+   ![dsh-switchman 설정 페이지의 '수위' 탭](docs/assets/tabs/watermark-ko.png)
+
+   - **컨텍스트 수위** — 3단 임계값(그림에서 80000 / 100000 / 200000), 1회 읽기 예산(3500), hard 단계 동작(조여 통과 / 차단), 자동 인계 토글, 서브에이전트 독립 상한, '접기 비활성 시 단계' 셀렉터(`wmNoFoldTiers`: 위 값에서 자동 산출 — 기본값 — 또는 위 값을 그대로 사용)가 모두 이 영역에 있다. 맨 아래 명령 줄: `/ctx-pause` 개입 일시정지 · `/ctx-resume` 재개 · `/ctx-handover` 즉시 인계 문서를 작성하고 압축(세션을 유휴 경계로 이끈 뒤 압축하므로 결과까지 몇 분 걸릴 수 있다).
+
+   </details>
+
+   <details>
+   <summary>트림</summary>
+
+   ![dsh-switchman 설정 페이지의 '트림' 탭](docs/assets/tabs/trim-ko.png)
+
+   - **컨텍스트 트림** — 트림 모드와 자동 트림 스위치, 사다리 접기(T1 / T2 / T3), 예산 기준 압축, 보호되는 작업 의도, 성장 / 증가 / 압력 / 긴급 임계값, 요약 모델과 접기 폴백 모델, 디버그 로그.
+
+   </details>
+
+   <details>
+   <summary>에이전트 팀</summary>
+
+   ![dsh-switchman 설정 페이지의 '에이전트 팀' 탭](docs/assets/tabs/teams-ko.png)
+
+   - **에이전트 팀** — 팀 모드와 화이트리스트 동기화 두 토글. 기본은 둘 다 켜짐. 그림에서는 켜져 있고 토글 아래에 동기화 상태 줄이 있다.
+
+   </details>
+
+   <details>
+   <summary>MCP</summary>
+
+   ![dsh-switchman 설정 페이지의 'MCP' 탭](docs/assets/tabs/mcp-ko.png)
+
+   - **MCP** — DSH의 MCP 관리자: 이 프로필에서 쓸 수 있는 모든 서버를 보여 주며, 각각 테스트·재시작·편집·제거 작업을 갖추고 있고 서버를 추가하는 폼도 있다. 이 탭의 변경은 즉시 저장되고 바로 적용된다.
+
+   </details>
+
+   <details>
+   <summary>스킬</summary>
+
+   ![dsh-switchman 설정 페이지의 '스킬' 탭](docs/assets/tabs/skills-ko.png)
+
+   - **스킬** — DSH가 네이티브 스킬 디렉터리(`.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills`)에서 읽는 스킬 목록. 내장 스킬 두 개(`advisory-modes`, `sharp-review`)는 표시가 붙는다. 그 자리에서 켜고 끄거나 편집, 삭제, 새 스킬 생성을 할 수 있다.
+
+   </details>
 
 4. **확인** — 세션 헤더에 ⚡ '자율 디스패치' 배지(옆 ◇에 현재 세션 모델)가 뜬다. 또는 모델에게 '너의 시스템 프롬프트 마지막 단락 제목이 뭐야?'라고 물어보라 — 답에 dsh-switchman 규정이 언급되어야 한다.
 

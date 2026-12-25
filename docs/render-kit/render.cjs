@@ -1,6 +1,7 @@
 'use strict';
-// Render the dsh-switchman settings page in every interface locale and save
-// element screenshots into the repo's docs/assets/. Kit-only file — the
+// Render every tab of the dsh-switchman settings page in every interface
+// locale and save element screenshots into the repo's docs/assets/tabs/ as
+// <tab>-<locale>.png. Kit-only file — the
 // package "files" allowlist keeps this directory out of the npm tarball.
 //
 // Usage:
@@ -12,9 +13,10 @@ const zlib = require('node:zlib');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 
-// Chromium refuses to encode a single bitmap taller than 16384 physical px,
-// so tall pages are captured in viewport-sized segments and concatenated
-// afterwards. The stitcher below is dependency-free: it inflates each
+// Chromium refuses to encode a single bitmap taller than 16384 physical px.
+// Every settings tab fits under that cap (see SINGLE_SHOT_MAX_CSS_HEIGHT), so
+// each capture is a single shot; the segment stitcher below remains as the
+// fallback for taller content. It is dependency-free: it inflates each
 // segment's IDAT, unfilters scanlines, concatenates rows, and re-encodes.
 function stitchPngVertical(buffers) {
 	const inflate = zlib.inflateSync;
@@ -107,16 +109,50 @@ function stitchPngVertical(buffers) {
 	]);
 }
 
-// Capture [element] as vertical segments (each well under Chromium's 16384px
-// bitmap cap) and stitch them into one PNG.
+const VIEWPORT = { width: 1000, height: 900 };
+// 8000 CSS px is the hard limit at deviceScaleFactor 2 (16000 physical px,
+// under the 16384 cap); lower scales inherit the same conservative cap.
+const SINGLE_SHOT_MAX_CSS_HEIGHT = 8000;
+const SEGMENT_CSS_HEIGHT = 2000; // 4000 physical px at deviceScaleFactor 2
+
+// Capture [element] into one PNG.
+//
+// The settings page has sticky chrome (the save bar sticks to the viewport
+// bottom). In a 900px-tall viewport a full-page capture bakes that bar into
+// the middle of tall tabs, so the single-shot path first grows the viewport to
+// the element's height: the bar then rests at its natural place at the bottom.
+// Taller content falls back to 2000-CSS-px segments with sticky and fixed
+// descendants pinned to static for the same reason.
 async function captureStitched(page, element, outFile) {
-	const box = await element.boundingBox();
-	if (!box) throw new Error('element has no bounding box');
-	const SEGMENT_CSS_HEIGHT = 2000; // 4000 physical px at deviceScaleFactor 2
-	const segments = [];
 	await page.evaluate(() => window.scrollTo(0, 0));
+	let box = await element.boundingBox();
+	if (!box) throw new Error('element has no bounding box');
+	if (box.height <= SINGLE_SHOT_MAX_CSS_HEIGHT) {
+		await page.setViewportSize({ width: VIEWPORT.width, height: Math.ceil(box.height) });
+		await page.waitForTimeout(150);
+		box = await element.boundingBox();
+		if (!box) throw new Error('element has no bounding box after resize');
+		const png = await page.screenshot({
+			fullPage: true,
+			clip: { x: box.x, y: box.y, width: box.width, height: box.height },
+		});
+		await page.setViewportSize(VIEWPORT);
+		fs.writeFileSync(outFile, png);
+		return { segments: 1, width: box.width, cssHeight: box.height };
+	}
+	const segments = [];
+	await page.evaluate((selector) => {
+		const root = document.querySelector(selector);
+		if (!root) return;
+		for (const node of root.querySelectorAll('*')) {
+			const { position } = getComputedStyle(node);
+			if (position === 'sticky' || position === 'fixed') {
+				node.style.setProperty('position', 'static', 'important');
+			}
+		}
+	}, '[data-dsh-switchman="settings"]');
 	// fullPage makes clip coordinates document-relative; without it the clip
-	// is bounded by the 900px viewport and every segment fails.
+	// is bounded by the viewport and every segment fails.
 	for (let y = 0; y < box.height; y += SEGMENT_CSS_HEIGHT) {
 		segments.push(await page.screenshot({
 			fullPage: true,
@@ -134,22 +170,20 @@ async function captureStitched(page, element, outFile) {
 
 const KIT = __dirname;
 const REPO = path.resolve(KIT, '..', '..');
-const OUT = path.join(REPO, 'docs', 'assets');
+// Committed captures land in docs/assets/tabs at 1x (about 22 MB for the
+// 110-file set; 2x is 52 MB). RENDER_OUT / RENDER_SCALE exist for size
+// experiments; screenshots.json and the READMEs reference the defaults only.
+const OUT = process.env.RENDER_OUT ? path.resolve(process.env.RENDER_OUT) : path.join(REPO, 'docs', 'assets', 'tabs');
+const SCALE = Number(process.env.RENDER_SCALE) || 1;
 
-// [locale query param, output filename] — keep in sync with screenshots.json.
-const TARGETS = [
-	['auto', 'conf-interface.png'],
-	['en', 'conf-interface-en.png'],
-	['zh-TW', 'conf-interface-zh-TW.png'],
-	['ja', 'conf-interface-ja.png'],
-	['ko', 'conf-interface-ko.png'],
-	['de', 'conf-interface-de.png'],
-	['es', 'conf-interface-es.png'],
-	['fr', 'conf-interface-fr.png'],
-	['it', 'conf-interface-it.png'],
-	['pt', 'conf-interface-pt.png'],
-	['ru', 'conf-interface-ru.png'],
-];
+// Interface locales, one capture set each — keep in sync with screenshots.json.
+const LOCALES = ['zh', 'en', 'zh-TW', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'pt', 'ru'];
+// The settings page has this many tabs; a different count means the page
+// changed under the kit and every capture below is suspect.
+const EXPECTED_TABS = 10;
+// Text that only appears once a tab's own Host route has answered; the
+// capture waits for it so the shot never shows a loading state.
+const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes' };
 
 (async () => {
 	// Fresh copy of the bundle every run so repo edits are never needed.
@@ -171,12 +205,15 @@ const TARGETS = [
 	}
 
 	const context = await browser.newContext({
-		viewport: { width: 1000, height: 900 },
-		deviceScaleFactor: 2,
+		viewport: VIEWPORT,
+		deviceScaleFactor: SCALE,
 	});
 
 	const failures = [];
-	for (const [locale, outName] of TARGETS) {
+	// Tab labels per locale in tab-bar order (the README gallery captions).
+	const tabLabels = {};
+	fs.mkdirSync(OUT, { recursive: true });
+	for (const locale of LOCALES) {
 		const page = await context.newPage();
 		const pageErrors = [];
 		const consoleErrors = [];
@@ -185,47 +222,64 @@ const TARGETS = [
 			if (message.type() === 'error') consoleErrors.push(message.text());
 		});
 		try {
-			await page.goto(
-				'file://' + path.join(KIT, 'page.html') + '?locale=' + encodeURIComponent(locale),
-				{ waitUntil: 'load' },
-			);
+			await page.goto('file://' + path.join(KIT, 'page.html') + '?locale=' + encodeURIComponent(locale), {
+				waitUntil: 'load',
+			});
 			await page.waitForFunction(
 				() => document.querySelectorAll('[data-dsh-switchman="settings"] section').length >= 5,
 				null,
-				{ timeout: 10000 },
-			);
-			await page.waitForTimeout(400); // let fonts and late effects settle
-			const element = await page.$('[data-dsh-switchman="settings"]');
-			if (!element) throw new Error('settings container not found');
-						const shot = await captureStitched(page, element, path.join(OUT, outName));
-			console.log('  stitched', shot.segments, 'segment(s),', shot.width + 'x' + shot.cssHeight, 'css px');
-			const status = pageErrors.length > 0 ? 'RENDERED-BUT-PAGEERROR' : 'OK';
-			console.log(status, locale, '->', outName);
-			if (pageErrors.length > 0) {
-				failures.push({ locale, outName, kind: 'pageerror', errors: pageErrors });
-				for (const e of pageErrors) console.error('  pageerror:', e);
+				{ timeout: 10000 });
+			// The settings tab bar: every tab button whose id ends in -tab-<id>.
+			const tabs = await page.$$eval('[role="tab"]', (buttons) =>
+				buttons.map((button) => {
+					const match = /-tab-(.+)$/.exec(button.id);
+					return match ? { id: match[1], label: button.textContent } : null;
+				}).filter(Boolean));
+			if (tabs.length !== EXPECTED_TABS) throw new Error(`expected ${EXPECTED_TABS} tabs, found ${tabs.length}`);
+			tabLabels[locale] = Object.fromEntries(tabs.map(({ id, label }) => [id, label]));
+			for (const { id } of tabs) {
+				const outName = `${id}-${locale}.png`;
+				try {
+					await page.click(`[role="tab"][id$="-tab-${id}"]`);
+					const readyText = READY_TEXT[id];
+					if (readyText) {
+						// The panel's own Host route has answered (no loading state).
+						await page.waitForFunction(
+							([tabId, text]) =>
+								(document.querySelector(`[role="tabpanel"][id$="-panel-${tabId}"]`)?.textContent ?? '').includes(text),
+							[id, readyText],
+							{ timeout: 5000 });
+					}
+					await page.waitForTimeout(400);
+					const element = await page.$('[data-dsh-switchman="settings"]');
+					if (!element) throw new Error('settings container not found');
+					const shot = await captureStitched(page, element, path.join(OUT, outName));
+					console.log(
+						pageErrors.length > 0 ? 'RENDERED-BUT-PAGEERROR' : 'OK',
+						locale, id, '->', outName,
+						`(${shot.width}x${shot.cssHeight} css px, ${shot.segments} segment(s))`);
+					if (pageErrors.length > 0) {
+						failures.push({ locale, tab: id, kind: 'pageerror', errors: [...pageErrors] });
+						console.error('  page errors:', JSON.stringify(pageErrors));
+					}
+				} catch (error) {
+					failures.push({ locale, tab: id, kind: 'exception', errors: [String(error?.message ?? error)] });
+					console.error('FAIL', locale, id, '-', error?.message ?? error);
+				}
 			}
 		} catch (error) {
-			failures.push({
-				locale,
-				outName,
-				kind: 'exception',
-				errors: [error.message, ...pageErrors],
-			});
-			console.error('FAIL', locale, '-', error.message);
-			for (const e of pageErrors) console.error('  pageerror:', e);
+			failures.push({ locale, kind: 'exception', errors: [String(error?.message ?? error)] });
+			console.error('FAIL', locale, '-', error?.message ?? error);
 		}
-		if (consoleErrors.length > 0) {
-			console.warn('console errors for', locale + ':', consoleErrors.join(' | '));
-		}
+		if (consoleErrors.length > 0) console.warn(`console errors (${locale}):`, JSON.stringify(consoleErrors));
 		await page.close();
 	}
-
-	await browser.close();
+	fs.writeFileSync(path.join(KIT, 'tab-labels.json'), JSON.stringify(tabLabels, null, 2) + '\n');
 	fs.writeFileSync(path.join(KIT, 'failures.json'), JSON.stringify(failures, null, 2));
-	console.log('done;', failures.length, 'failure(s)');
-	process.exit(failures.length > 0 ? 1 : 0);
-})().catch((error) => {
-	console.error('driver crashed:', error);
-	process.exit(2);
-});
+	if (failures.length > 0) {
+		console.error(`${failures.length} failed capture(s):`, JSON.stringify(failures, null, 2));
+		process.exitCode = 1;
+	}
+	await context.close();
+	await browser.close();
+})();
