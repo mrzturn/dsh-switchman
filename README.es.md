@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | **Español** | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## Instrucciones de sesión
+
+En Ajustes → dsh-switchman → **Instrucciones**, usa los editores Markdown para definir texto antes y después del prompt del sistema. Cada sesión nueva fija sus valores; los cambios posteriores no afectan a las sesiones existentes. En preajustes normales ambos textos van en la capa de sistema; el posterior queda al final al crear o reconstruir el prompt, aunque pueden añadirse después otras secciones de sistema. Los preajustes de prompt completo usan el campo separado anterior al primer mensaje de usuario y colocan también la doctrina predeterminada de switchman en la capa de usuario, con menor prioridad que el sistema. El plegado de Switchman protege ese mensaje, pero la compactación nativa de DSH puede modificarlo o eliminarlo. Las instrucciones consumen contexto; si el almacén de instantáneas falla o está dañado, una sesión puede no iniciarse o continuar.
+
 > **La familia switchman**, mismo autor, misma filosofía de despacho: [opencode-switchman](https://github.com/mrzturn/opencode-switchman) (el original para OpenCode) · [zcode-switchman](https://github.com/mrzturn/zcode-switchman) (el port para ZCode) · **dsh-switchman** (este repositorio, la versión para DeepSeek Harness).
 
 ![dsh-switchman — el nivel de agua del contexto maneja la palanca del guardagujas y cada tarea toma su carril](docs/assets/hero.svg)

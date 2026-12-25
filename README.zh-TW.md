@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | **繁體中文** | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## 工作階段指令
+
+在「設定 → dsh-switchman → 指令」以 Markdown 編輯器填寫系統提示詞之前與之後的文字。新工作階段會固定設定，後續修改不影響既有工作階段。一般預設將兩段文字放在系統層；後指令在首次組裝及重建時位於末尾，後來新增的系統片段仍可能排在其後。完整提示詞預設則使用獨立的「首則使用者訊息之前」欄位，預設 switchman 編排也屬於使用者層，優先級低於系統指令。Switchman 摺疊會保護此使用者訊息，但 DSH 原生壓縮可能改寫或移除它。指令會佔用上下文；快照儲存區無法使用或損壞時，工作階段可能無法啟動或繼續。
+
 > **switchman 家族**，同一作者、同一套調度理念：[opencode-switchman](https://github.com/mrzturn/opencode-switchman)（OpenCode 原版）· [zcode-switchman](https://github.com/mrzturn/zcode-switchman)（ZCode 移植）· **dsh-switchman**（本儲存庫，DeepSeek Harness 版）。
 
 ![dsh-switchman — 上下文水位驅動轉轍器，把任務丟進對的車道](docs/assets/hero.svg)

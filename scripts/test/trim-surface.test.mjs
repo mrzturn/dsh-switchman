@@ -17,6 +17,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { applyContextTrim, recentTrimInjectOf } from "../../host/context-trim/index.js";
 import { refOf, refPositions } from "../../host/context-trim/view.js";
+import { INSTRUCTION_MESSAGE_ID_PREFIX } from "../../host/instruction-message.js";
+import { createSurfaceFoldPass } from "../../host/context-trim/surface.js";
 
 /** Mock session: append-only log + surface projection + host validation. */
 function mockSession(id) {
@@ -510,6 +512,26 @@ test("count-less legacy block: not-located hard skip, never a guessed range", as
 	assert.equal(session.surface.nodes.length, nodesBefore, "surface untouched — no guessed range shadowed");
 });
 
+test("instruction survives stored and live surface ranges and nudge pruning", async () => {
+	for (const stored of [false, true]) {
+		const session = mockSession(`instruction-guard-${stored}`);
+		const instruction = { id: `${INSTRUCTION_MESSAGE_ID_PREFIX}fixture`, role: "user", source: { kind: "user" }, content: [{ type: "text", text: "fixed instruction" }] };
+		const ordinary = { id: "ordinary", role: "user", source: { kind: "user" }, content: [{ type: "text", text: "task" }] };
+		session.append("user/message", instruction, { surfaceOp: "append" });
+		session.append("user/message", ordinary, { surfaceOp: "append" });
+		const block = { id: "legacy-instruction", kind: "summary", tier: "model", refRange: { firstId: instruction.id, lastId: ordinary.id }, count: 2, approxTokens: 10, summary: "old" };
+		const ledger = { blocks: [block] };
+		const pass = createSurfaceFoldPass({ ctx: { agents: { get: () => ({ session }) } }, config, store: { ledgerOf: () => ledger, persist: () => {} }, decisionLog: () => {}, warn: () => {} });
+		assert.equal(pass.captureFoldSeqs(session.id, block), false);
+		if (stored) block.surfaceSeqs = [...session.surface.nodes];
+		assert.equal(await pass.sweep(session.id), 0);
+		assert.equal(block.surfaceSkip?.reason, "session-instruction");
+		assert.equal(pass.nudgePrune(session.id, [0]), false);
+		assert.deepEqual(session.deriveMessages(), [instruction, ordinary]);
+		assert.equal(session.rawEvents.filter((event) => event.surfaceOp?.op === "replace").length, 0);
+	}
+});
+
 test("system head: clamped out of stored and live ranges; head-only blocks tombstone", async (t) => {
 	let listener = null;
 	const fiber = { on: (event, fn) => { if (event === "llm/stream") listener = fn; }, off: () => {}, effect: () => {} };
@@ -802,6 +824,57 @@ test("tool-pair closure: a leading result pulls its live call back into the span
 	assert.equal(replace.surfaceOp.startSeq, a1.seq, "surfaceOp.startSeq is the owning assistant call seq");
 	assert.equal(block.surfaceSkip, undefined, "no tombstone for a closable range");
 	assert.deepEqual(pairIntegrityOf(session), { orphanCalls: 0, orphanResults: 0 }, "the wire shape has no split pair");
+});
+
+test("tool-pair closure never expands a captured span across a session instruction", async (t) => {
+	const { ctx, agentsById } = mockCtx({ withAgents: true });
+	ctx.get = () => null;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-surface-instruction-closure-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	const handle = applyContextTrim(ctx, { ...config, trimStateDir: stateDir });
+	const session = mockSession("surf-instruction-closure");
+	appendToolUser(session, "u1");
+	appendToolCalls(session, "a1", ["c1"]);
+	const instruction = { id: `${INSTRUCTION_MESSAGE_ID_PREFIX}closure`, role: "user", source: { kind: "user" }, content: [{ type: "text", text: "fixed instruction" }] };
+	session.append("user/message", instruction, { surfaceOp: "append" });
+	const result = appendToolResult(session, "r1", "c1");
+	const task = appendToolUser(session, "u2");
+	agentsById.set(session.id, { session });
+	const block = { id: "b-instruction-closure", kind: "summary", tier: "model", refRange: { firstId: "r1", lastId: "u2" }, count: 2, approxTokens: 900, summary: "Captured span." };
+	assert.equal(handle.surfacePass.captureFoldSeqs(session.id, block), true, "the original capture excludes the instruction");
+	assert.deepEqual(block.surfaceSeqs, [result.seq, task.seq]);
+	handle.store.ledgerOf(session.id).blocks.push(block);
+	const priorEvents = session.rawEvents.length;
+	assert.equal(await handle.surfacePass.sweep(session.id, "test"), 0, "closure across the instruction must not ship");
+	assert.equal(session.rawEvents.length, priorEvents, "the protected span is not pruned or replaced");
+	assert.equal(block.surfaceSkip?.reason, "session-instruction");
+	assert.ok(session.deriveMessages().some((message) => message.id === instruction.id));
+});
+
+test("tool-pair closure stops before a session instruction between results", async (t) => {
+	const { ctx, agentsById } = mockCtx({ withAgents: true });
+	ctx.get = () => null;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-surface-instruction-forward-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	const handle = applyContextTrim(ctx, { ...config, trimStateDir: stateDir });
+	const session = mockSession("surf-instruction-forward");
+	const task = appendToolUser(session, "u1");
+	const calls = appendToolCalls(session, "a1", ["c1", "c2"]);
+	const firstResult = appendToolResult(session, "r1", "c1");
+	const instruction = { id: `${INSTRUCTION_MESSAGE_ID_PREFIX}forward`, role: "user", source: { kind: "user" }, content: [{ type: "text", text: "fixed instruction" }] };
+	session.append("user/message", instruction, { surfaceOp: "append" });
+	appendToolResult(session, "r2", "c2");
+	appendToolUser(session, "u2");
+	agentsById.set(session.id, { session });
+	const block = { id: "b-instruction-forward", kind: "summary", tier: "model", refRange: { firstId: "u1", lastId: "r1" }, count: 3, approxTokens: 900, summary: "Captured span." };
+	assert.equal(handle.surfacePass.captureFoldSeqs(session.id, block), true, "the original capture excludes the instruction");
+	assert.deepEqual(block.surfaceSeqs, [task.seq, calls.seq, firstResult.seq]);
+	handle.store.ledgerOf(session.id).blocks.push(block);
+	const priorEvents = session.rawEvents.length;
+	assert.equal(await handle.surfacePass.sweep(session.id, "test"), 0, "an intervening user message makes the pair unclosable");
+	assert.equal(session.rawEvents.length, priorEvents, "the protected span is not pruned or replaced");
+	assert.equal(block.surfaceSkip?.reason, "tool-pair-unclosed");
+	assert.ok(session.deriveMessages().some((message) => message.id === instruction.id));
 });
 
 test("stale capture re-locating into an already-replaced range: tombstoned", async (t) => {
@@ -1149,6 +1222,35 @@ test("model visibility: no capture/ship state reaches the model; the log carries
 });
 
 // ---- ladder ship (docs/ladder-fold.md) ------------------------------------------
+
+test("ladder ship never shadows an instruction between or instead of consumed summaries", async (t) => {
+	const { ctx, agentsById } = mockCtx({ withAgents: true });
+	ctx.get = () => null;
+	const stateDir = mkdtempSync(join(tmpdir(), "trim-ladder-instruction-"));
+	t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+	const handle = applyContextTrim(ctx, { ...config, trimStateDir: stateDir });
+	for (const tier of [2, 3]) {
+		for (const markerTargetsInstruction of [false, true]) {
+			const id = `ladder-instruction-${tier}-${markerTargetsInstruction}`;
+			const session = mockSession(id);
+			const first = session.append("user/message", { id: "acp_summary_first", role: "user", source: { kind: "user" }, content: [{ type: "text", text: "first summary" }] }, { surfaceOp: "append" });
+			const instruction = { id: `${INSTRUCTION_MESSAGE_ID_PREFIX}${id}`, role: "user", source: { kind: "user" }, content: [{ type: "text", text: "fixed instruction" }] };
+			const protectedEvent = session.append("user/message", instruction, { surfaceOp: "append" });
+			const second = session.append("user/message", { id: "acp_summary_second", role: "user", source: { kind: "user" }, content: [{ type: "text", text: "second summary" }] }, { surfaceOp: "append" });
+			agentsById.set(id, { session });
+			const marker = (seq) => ({ atSeq: seq, startSeq: seq, endSeq: seq, seqs: [seq] });
+			const firstBlock = { id: "first", surfaceReplaced: marker(first.seq) };
+			const secondBlock = { id: "second", surfaceReplaced: marker(markerTargetsInstruction ? protectedEvent.seq : second.seq) };
+			const ladder = { id: "ladder", kind: "summary", tier, consumes: [firstBlock.id, secondBlock.id], summary: "distilled", approxTokens: 10 };
+			handle.store.ledgerOf(id).blocks.push(firstBlock, secondBlock, ladder);
+			const eventsBefore = session.rawEvents.length;
+			assert.equal(await handle.surfacePass.sweep(id, "test"), 0, "the unsafe ladder span must not ship");
+			assert.equal(ladder.surfaceSkip?.reason, "ladder-span-mismatch", "the exact-summary check must reject the unsafe span");
+			assert.equal(session.rawEvents.length, eventsBefore, "the pass must not append a prune or replacement");
+			assert.ok(session.deriveMessages().some((message) => message.id === instruction.id), "the instruction must remain visible");
+		}
+	}
+});
 
 test("ladder ship: a T2 distillation replaces exactly its consumed T1 replacement nodes", async (t) => {
 	let listener = null;

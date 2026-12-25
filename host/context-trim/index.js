@@ -43,6 +43,7 @@ import { mergeUsageTurn, recordCostTurn } from "../cost-profile.js";
 import { forkLinkOf, loadForkLinks, recordForkLink, resolveInheritance, INHERIT_WINDOW_MS } from "./fork.js";
 import { createSurfaceFoldPass } from "./surface.js";
 import { childSessionIdOf } from "../subagent-model.js";
+import { isInstructionMessage } from "../instruction-message.js";
 import { tmpdir } from "node:os";
 import { dshHome } from "../lib/dsh-home.js";
 import { fileURLToPath } from "node:url";
@@ -1461,6 +1462,8 @@ export function applyContextTrim(ctx, config) {
 		const { startIdx, endIdx } = decision;
 		const slice = capture.messages.slice(startIdx, endIdx + 1);
 		if (slice.length === 0) return "empty-slice";
+		// Recheck at the summarization boundary, independently of the trigger.
+		if (slice.some(isInstructionMessage)) return "protected-session-instruction";
 		const refs = slice.map((message, i) => refOf(message, startIdx + i));
 		const count = slice.length;
 		const approxTokens = estimateTokensOf(slice);
@@ -1878,6 +1881,7 @@ export function applyContextTrim(ctx, config) {
 				// node and break the ladder's consumed-run bookkeeping.
 				// Summaries consolidate only through ladder T2/T3 distillation.
 				for (let i = firstIdx; i <= lastIdx; i++) {
+					if (isInstructionMessage(capture.messages[i])) return "Range covers a protected session instruction; select a range that excludes it.";
 					if (isFoldSummaryMessage(capture.messages[i])) {
 						return "Range covers a previous fold's summary (acp_summary_*) — summaries are preserved and consolidate via T2/T3 ladder; pick a range that excludes them.";
 					}

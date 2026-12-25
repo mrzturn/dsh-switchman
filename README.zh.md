@@ -2,6 +2,10 @@
 
 [English](./README.md) | **简体中文** | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## 会话指令
+
+在「设置 → dsh-switchman → 指令」中，通过 Markdown 编辑器填写系统提示词前、后的指令。新会话会固定配置，之后修改不会影响已有会话。普通预设将两段文字放在系统层：后指令在首次装配和重建时位于末尾，后续追加的系统片段仍可能排在它之后。完整提示词预设改用单独的「首条用户消息之前」字段，默认 switchman 编排也位于用户层，优先级低于系统指令。Switchman 折叠会保护该用户消息，但 DSH 原生压缩可能改写或移除它。指令会占用上下文；快照存储不可用或损坏时，会话可能无法启动或继续。
+
 > **switchman 家族**，同一作者、同一套调度理念：[opencode-switchman](https://github.com/mrzturn/opencode-switchman)（OpenCode 原版）· [zcode-switchman](https://github.com/mrzturn/zcode-switchman)（ZCode 移植）· **dsh-switchman**（本仓库，DeepSeek Harness 版）。
 
 ![dsh-switchman — 上下文水位驱动扳道岔，把任务丢进对的车道](docs/assets/hero.svg)

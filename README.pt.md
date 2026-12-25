@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | **Português** | [Русский](./README.ru.md)
 
+## Instruções da sessão
+
+Em Configurações → dsh-switchman → **Instruções**, use os editores Markdown para definir texto antes e depois do prompt de sistema. Cada nova sessão fixa esses valores; alterações posteriores não afetam sessões existentes. Em predefinições comuns, os dois textos ficam na camada de sistema; o texto posterior fica no fim na montagem inicial e na reconstrução, mas outras seções de sistema podem ser acrescentadas depois. Predefinições com prompt completo usam o campo separado antes da primeira mensagem do usuário e também colocam a doutrina padrão do switchman na camada de usuário, com prioridade inferior à do sistema. A dobra do Switchman protege essa mensagem, mas a compactação nativa do DSH pode alterá-la ou removê-la. As instruções consomem contexto; um armazenamento de snapshots indisponível ou corrompido pode impedir o início ou a continuidade de uma sessão.
+
 > **A família switchman**, mesmo autor, mesma orquestração: [opencode-switchman](https://github.com/mrzturn/opencode-switchman) (o original para OpenCode) · [zcode-switchman](https://github.com/mrzturn/zcode-switchman) (o port para ZCode) · **dsh-switchman** (este repositório, a edição DeepSeek Harness).
 
 ![dsh-switchman — o nível de água do contexto comanda o switchman, que desvia a rota](docs/assets/hero.svg)

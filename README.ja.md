@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | **日本語** | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## セッション指示
+
+「設定 → dsh-switchman → 指示」の Markdown エディターで、システムプロンプトの前後に置く指示を設定できます。値は新規セッションごとに固定され、後の設定変更は既存セッションに影響しません。通常のプリセットではシステム層に入り、後方指示は初回組み立て・再構築時の末尾に置かれますが、後からシステム断片が追加される場合があります。完全なプロンプトを持つプリセットでは別の「最初のユーザーメッセージの前」欄を使い、標準の switchman 指針もシステム指示より優先度の低いユーザー層に入ります。Switchman の折りたたみはこのメッセージを保護しますが、DSH 標準の圧縮は書き換えたり削除したりする場合があります。指示はコンテキストを消費し、スナップショットの保存先が使えないか破損しているとセッションを開始・継続できない場合があります。
+
 > **switchman ファミリー**。同じ作者、同じディスパッチ思想：[opencode-switchman](https://github.com/mrzturn/opencode-switchman)（OpenCode 原版）· [zcode-switchman](https://github.com/mrzturn/zcode-switchman)（ZCode 移植版）· **dsh-switchman**（本リポジトリ、DeepSeek Harness 版）。
 
 ![dsh-switchman — コンテキスト水位が転てつ機を切り替え、タスクを正しいレーンへ流す](docs/assets/hero.svg)

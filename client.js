@@ -385,6 +385,9 @@ window.__ModuleLoader__.load({
 			'uiLocale',
 			'langScope',
 			...LANG_FIELDS,
+			'instructionBeforeSystem',
+			'instructionAfterSystem',
+			'instructionBeforeUser',
 			...POOL_FIELDS.map(({ field }) => field),
 			...POOL_FIELDS.map(({ manualField }) => manualField),
 			...POOL_FIELDS.map(({ effortsField }) => effortsField),
@@ -453,6 +456,11 @@ window.__ModuleLoader__.load({
 				'uiLocale',
 				'langScope',
 			],
+		},
+		{
+			id: 'instructions',
+			labelKey: 'tabInstructions',
+			fields: ['instructionBeforeSystem', 'instructionAfterSystem', 'instructionBeforeUser'],
 		},
 		{
 			id: 'dispatch',
@@ -681,6 +689,9 @@ window.__ModuleLoader__.load({
 				langConversation: string('langConversation'),
 				langComments: string('langComments'),
 				langDocs: string('langDocs'),
+				instructionBeforeSystem: string('instructionBeforeSystem'),
+				instructionAfterSystem: string('instructionAfterSystem'),
+				instructionBeforeUser: string('instructionBeforeUser'),
 				...Object.fromEntries(
 					POOL_FIELDS.map(({ field }) => [field, routes(field)]),
 				),
@@ -784,6 +795,9 @@ window.__ModuleLoader__.load({
 				langConversation: values.langConversation,
 				langComments: values.langComments,
 				langDocs: values.langDocs,
+				instructionBeforeSystem: values.instructionBeforeSystem,
+				instructionAfterSystem: values.instructionAfterSystem,
+				instructionBeforeUser: values.instructionBeforeUser,
 				uiLocale: values.uiLocale,
 				...Object.fromEntries(
 					POOL_FIELDS.map(({ field, manualField }) => [
@@ -1176,6 +1190,17 @@ window.__ModuleLoader__.load({
 					'命令：/ctx-pause 暂停水位干预 · /ctx-resume 恢复干预 · /ctx-handover 立即写交接文档并压缩。',
 				trimSectionTitle: '上下文裁剪',
 				tabGeneral: '通用',
+				tabInstructions: '指令',
+				instructionsTitle: '会话指令（Markdown）',
+				instructionsDescription: '新会话会固定当前指令，之后修改设置不会改变该会话。普通预设使用系统前、后指令；完整提示词预设不使用这两个字段，而使用单独的用户层指令。系统后指令在首次装配和重建时位于末尾，后续追加的系统片段可能位于其后。',
+				instructionsBeforeSystem: '系统提示词之前',
+				instructionsAfterSystem: '系统提示词之后',
+				instructionsBeforeUser: '完整系统提示词：首条用户消息之前',
+				instructionsWarning: '完整提示词预设的默认编排和自定义前置指令属于用户层，优先级低于系统提示词。switchman 折叠会保护它们，但 DSH 原生压缩可能将它们改写或移除。指令会占用上下文空间；会话指令存储不可用或损坏时，为防止指令漂移，会话可能无法启动或继续。',
+				instructionsBold: '粗体',
+				instructionsItalic: '斜体',
+				instructionsHeading: '标题',
+				instructionsList: '列表',
 				saveConflictTabs: '设置已被其他来源修改，请先放弃所有页签的未保存更改',
 				tabMcp: 'MCP',
 				mcpDescription: '配置 DSH 内置 MCP 管理器的服务器。此页签单独保存，保存后立即生效、无需重启；其它页签的保存不会影响这些服务器。',
@@ -1649,6 +1674,17 @@ window.__ModuleLoader__.load({
 					'Commands: /ctx-pause suspends watermark actions · /ctx-resume resumes them · /ctx-handover writes the handover doc and compacts now.',
 				trimSectionTitle: 'Context trim',
 				tabGeneral: 'General',
+				tabInstructions: 'Instructions',
+				instructionsTitle: 'Session instructions (Markdown)',
+				instructionsDescription: 'New sessions freeze the current instructions; later settings changes do not change that session. Ordinary presets use the before and after system fields; complete-prompt presets do not use those fields and instead use the separate user-layer field. The after instruction is last on initial assembly and rebuild, but later system updates may follow it.',
+				instructionsBeforeSystem: 'Before the system prompt',
+				instructionsAfterSystem: 'After the system prompt',
+				instructionsBeforeUser: 'Complete prompt: before the first user message',
+				instructionsWarning: 'For complete-prompt presets, the default doctrine and custom instruction are user-layer content and have lower priority than system instructions. Switchman folding protects them, but native DSH compaction may rewrite or remove them. Instructions consume context space. If instruction storage is unavailable or damaged, a session may fail to start or continue rather than use drifting instructions.',
+				instructionsBold: 'Bold',
+				instructionsItalic: 'Italic',
+				instructionsHeading: 'Heading',
+				instructionsList: 'List',
 				saveConflictTabs: 'Settings changed elsewhere — discard the unsaved changes in every tab first',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure the servers of the built-in DSH MCP manager. This tab saves on its own and takes effect immediately without a restart; saving the other tabs never touches these servers.',
@@ -2090,6 +2126,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: '上下文裁剪',
 				tabGeneral: '通用',
 				saveConflictTabs: '設定已被其他來源修改，請先放棄所有分頁的未儲存變更',
+				tabInstructions: '指令',
 				tabMcp: 'MCP',
 				mcpDescription: '設定 DSH 內建 MCP 管理器的伺服器。此頁籤單獨儲存，儲存後立即生效、無需重新啟動；其它頁籤的儲存不會影響這些伺服器。',
 				tabSkills: '技能',
@@ -2551,6 +2588,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'コンテキストトリム',
 				tabGeneral: '一般',
 				saveConflictTabs: '設定が他から変更されました。すべてのタブの未保存の変更を破棄してください',
+				tabInstructions: '指示',
 				tabMcp: 'MCP',
 				mcpDescription: 'DSH 内蔵の MCP マネージャーのサーバーを設定します。このタブは単独で保存でき、保存後は再起動なしですぐに反映されます。他のタブの保存はこれらのサーバーに影響しません。',
 				tabSkills: 'スキル',
@@ -3007,6 +3045,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: '컨텍스트 트림',
 				tabGeneral: '일반',
 				saveConflictTabs: '설정이 다른 곳에서 변경되었습니다. 모든 탭의 저장 안 된 변경을 먼저 버리세요',
+				tabInstructions: '지침',
 				tabMcp: 'MCP',
 				mcpDescription: 'DSH 내장 MCP 관리자의 서버를 설정합니다. 이 탭은 단독으로 저장되며 저장 즉시 재시작 없이 적용됩니다. 다른 탭을 저장해도 이 서버들에는 영향이 없습니다.',
 				tabSkills: '스킬',
@@ -3455,6 +3494,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Kontext-Trim',
 				tabGeneral: 'Allgemein',
 				saveConflictTabs: 'Einstellungen wurden anders geändert – verwerfe zuerst die ungespeicherten Änderungen aller Tabs',
+				tabInstructions: 'Anweisungen',
 				tabMcp: 'MCP',
 				mcpDescription: 'Server des eingebauten DSH-MCP-Managers konfigurieren. Dieser Tab wird eigenständig gespeichert und wirkt sofort ohne Neustart; das Speichern anderer Tabs berührt diese Server nie.',
 				tabSkills: 'Skills',
@@ -3906,6 +3946,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Recorte de contexto',
 				tabGeneral: 'General',
 				saveConflictTabs: 'La configuración cambió en otro lugar: descarta primero los cambios sin guardar de todas las pestañas',
+				tabInstructions: 'Instrucciones',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configura los servidores del gestor MCP integrado de DSH. Esta pestaña se guarda por su cuenta y se aplica de inmediato sin reiniciar; guardar otras pestañas nunca afecta a estos servidores.',
 				tabSkills: 'Skills',
@@ -4358,6 +4399,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Rognage du contexte',
 				tabGeneral: 'Général',
 				saveConflictTabs: 'Les paramètres ont été modifiés ailleurs — abandonnez d’abord les modifications non enregistrées de tous les onglets',
+				tabInstructions: 'Instructions',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure les serveurs du gestionnaire MCP intégré de DSH. Cet onglet enregistre séparément et prend effet immédiatement, sans redémarrage ; enregistrer les autres onglets ne touche jamais ces serveurs.',
 				tabSkills: 'Compétences',
@@ -4810,6 +4852,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Riduzione del contesto',
 				tabGeneral: 'Generale',
 				saveConflictTabs: 'Le impostazioni sono state modificate altrove — scarta prima le modifiche non salvate di tutte le schede',
+				tabInstructions: 'Istruzioni',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configura i server del gestore MCP integrato di DSH. Questa scheda si salva da sola e ha effetto subito, senza riavvio; salvare le altre schede non tocca mai questi server.',
 				tabSkills: 'Skill',
@@ -5262,6 +5305,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Corte de contexto',
 				tabGeneral: 'Geral',
 				saveConflictTabs: 'As configurações foram alteradas em outro lugar — descarte primeiro as alterações não salvas de todas as abas',
+				tabInstructions: 'Instruções',
 				tabMcp: 'MCP',
 				mcpDescription: 'Configure os servidores do gerenciador MCP integrado do DSH. Esta aba é salva por conta própria e entra em vigor imediatamente, sem reiniciar; salvar as outras abas nunca afeta estes servidores.',
 				tabSkills: 'Skills',
@@ -5714,6 +5758,7 @@ window.__ModuleLoader__.load({
 				trimSectionTitle: 'Обрезка контекста',
 				tabGeneral: 'Общие',
 				saveConflictTabs: 'Настройки изменены в другом месте — сначала отмените несохранённые изменения во всех вкладках',
+				tabInstructions: 'Инструкции',
 				tabMcp: 'MCP',
 				mcpDescription: 'Настройка серверов встроенного MCP-менеджера DSH. Вкладка сохраняется отдельно и применяется сразу, без перезапуска; сохранение других вкладок никак не затрагивает эти серверы.',
 				tabSkills: 'Навыки',
@@ -9288,6 +9333,7 @@ window.__ModuleLoader__.load({
 		// Mirror the editable state for async save flows below (setState
 		// alone is too late inside stale closures).
 		const draftRef = React.useRef(null);
+		const instructionEditors = React.useRef({});
 		const savingRef = React.useRef(false);
 		const saveGeneration = React.useRef(0);
 		/** Values this page loaded — the optimistic-concurrency baseline the
@@ -9489,6 +9535,46 @@ window.__ModuleLoader__.load({
 				setFailed(false);
 			}
 
+			function insertInstructionMarkup(field, prefix, suffix = '') {
+				const area = instructionEditors.current[field];
+				if (!editable || !area) return;
+				const start = area.selectionStart;
+				const end = area.selectionEnd;
+				const text = area.value;
+				edit(field, text.slice(0, start) + prefix + text.slice(start, end) + suffix + text.slice(end));
+				requestAnimationFrame(() => {
+					area.focus();
+					area.setSelectionRange(start + prefix.length, end + prefix.length);
+				});
+			}
+
+			function instructionEditor(field, labelKey) {
+				const id = `${headingId}-instruction-${field}`;
+				const commands = [
+					['instructionsBold', 'B', '**', '**'],
+					['instructionsItalic', 'I', '*', '*'],
+					['instructionsHeading', 'H', '## ', ''],
+					['instructionsList', '•', '- ', ''],
+				];
+				return h('div', { key: field, style: { display: 'grid', gap: '6px', marginTop: '16px' } },
+					h('label', { htmlFor: id, style: STYLE.subheading }, t(labelKey)),
+					h('div', { role: 'group', 'aria-label': t(labelKey), style: { display: 'flex', gap: '5px' } },
+						...commands.map(([key, text, prefix, suffix]) => h('button', {
+							key, type: 'button', title: t(key), 'aria-label': t(key), disabled: !editable,
+							onMouseDown: (event) => event.preventDefault(),
+							onClick: () => insertInstructionMarkup(field, prefix, suffix),
+							style: { ...STYLE.iconButton, ...(!editable ? STYLE.buttonDisabled : null) },
+						}, text)),
+					),
+					h('textarea', {
+						id, ref: (node) => { instructionEditors.current[field] = node; },
+						value: values[field], disabled: !editable, spellCheck: false,
+						onChange: (event) => edit(field, event.target.value),
+						style: { ...MCP_STYLE.textarea, width: '100%', minHeight: '140px', boxSizing: 'border-box', fontFamily: 'monospace' },
+					}),
+				);
+			}
+
 			/** Number-input onChange: stage the raw text, commit only plain
 			 * numbers (integers or decimal fractions — the draft always holds
 			 * parseable values). */
@@ -9684,6 +9770,9 @@ window.__ModuleLoader__.load({
 				langConversation: values.langConversation.trim(),
 				langComments: values.langComments,
 				langDocs: values.langDocs,
+				instructionBeforeSystem: values.instructionBeforeSystem,
+				instructionAfterSystem: values.instructionAfterSystem,
+				instructionBeforeUser: values.instructionBeforeUser,
 				uiLocale: values.uiLocale,
 				...Object.fromEntries(
 					POOL_FIELDS.map(({ field }) => [
@@ -10810,6 +10899,23 @@ window.__ModuleLoader__.load({
 						),
 					),
 				),
+				),
+				h(
+					'div',
+					{
+						role: 'tabpanel',
+						id: `${headingId}-panel-instructions`,
+						'aria-labelledby': `${headingId}-tab-instructions`,
+						style: activeTab === 'instructions' ? STYLE.panel : STYLE.panelHidden,
+					},
+					h('section', { style: STYLE.section },
+						h('h3', { style: STYLE.heading }, t('instructionsTitle')),
+						h('p', { style: STYLE.description }, t('instructionsDescription')),
+						instructionEditor('instructionBeforeSystem', 'instructionsBeforeSystem'),
+						instructionEditor('instructionAfterSystem', 'instructionsAfterSystem'),
+						h('p', { style: STYLE.description }, t('instructionsWarning')),
+						instructionEditor('instructionBeforeUser', 'instructionsBeforeUser'),
+					),
 				),
 				h(
 					'div',

@@ -33,6 +33,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { isInstructionMessage } from "../instruction-message.js";
 
 /** Ladder-block probe, inlined to keep the state.js ⇄ view.js import graph
  * acyclic (state.js imports this module's estimators). A ladder block is
@@ -436,6 +437,7 @@ export function buildView(messages, ledger, options = {}) {
 		// wire would drop the prompt itself. Plain skip (not unlocated) so
 		// the ledgerIsStale epoch semantics stay untouched.
 		if (entry.firstIdx === 0 && messages[0]?.role === "system") continue;
+		if (messages.slice(entry.firstIdx, entry.lastIdx + 1).some(isInstructionMessage)) continue;
 		if (!rangeIsSegmentAligned(messages, entry.firstIdx, entry.lastIdx)) continue; // never split a tool pair (design §4)
 		for (let i = at; i < entry.firstIdx; i++) out.push(messages[i]);
 		out.push(summaryMessageOf(entry.block));

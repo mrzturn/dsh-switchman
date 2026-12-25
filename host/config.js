@@ -99,6 +99,11 @@ export const Config = z.object({
 	/** Language for documents the agent authors. Empty = follow langConversation. */
 	langDocs: z.string().default("").volatile(),
 
+	// Per-session instruction drafts; the runtime captures immutable snapshots.
+	instructionBeforeSystem: z.string().default("").volatile(),
+	instructionAfterSystem: z.string().default("").volatile(),
+	instructionBeforeUser: z.string().default("").volatile(),
+
 	// --- Phase 2: dispatch pools & model ranking ---------------------------
 	/** Candidate routes per cognitive lane. Empty lane = system default. */
 	poolEconomy: z.array(ModelRouteSchema).default([]).volatile(),

@@ -38,6 +38,7 @@
  */
 
 import { estimateTokensOf, isFoldSummaryMessage, refPositions, segmentBounds } from "./view.js";
+import { isInstructionMessage } from "../instruction-message.js";
 
 /** Hard minimum wall-clock interval between side-model folds. */
 export const FOLD_MIN_INTERVAL_MS = 60_000;
@@ -83,6 +84,13 @@ export function computeFoldableRange(messages, ledger, protectedTail, options = 
 	// system/message over exactly that node). Covers both the frontier-null
 	// first fold and any frontier-set fold that lands on the head.
 	if (messages[0]?.role === "system") startFrom = Math.max(startFrom, 1);
+	// Reserved instruction messages are protected independently of the
+	// user-configurable task-intent switch, including their whole segment.
+	for (const [start, end] of segmentBounds(messages)) {
+		for (let index = start; index <= end; index++) {
+			if (isInstructionMessage(messages[index])) startFrom = Math.max(startFrom, end + 1);
+		}
+	}
 	// Task-intent protection: the first user message states the task; the
 	// segment containing it is never folded (its summary would become the
 	// only carrier of the task for the rest of the session — the dominant

@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | **한국어** | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## 세션 지시사항
+
+설정 → dsh-switchman → **지시사항**의 Markdown 편집기에서 시스템 프롬프트 앞뒤의 내용을 설정합니다. 새 세션마다 값이 고정되므로 이후 설정 변경은 기존 세션에 영향을 주지 않습니다. 일반 프리셋에서는 두 내용이 시스템 계층에 들어가며, 뒤쪽 지시는 최초 조립과 재구성 시 마지막이지만 나중에 시스템 조각이 추가될 수 있습니다. 완전한 프롬프트 프리셋에서는 별도의 첫 사용자 메시지 앞 필드를 사용하며 기본 switchman 규칙도 시스템보다 우선순위가 낮은 사용자 계층에 들어갑니다. Switchman 접기는 이 사용자 메시지를 보호하지만 DSH 자체 압축은 이를 수정하거나 제거할 수 있습니다. 지시사항은 컨텍스트를 사용하며 스냅샷 저장소를 사용할 수 없거나 손상된 경우 세션이 시작 또는 계속되지 않을 수 있습니다.
+
 > **switchman 패밀리**, 같은 저자, 같은 디스패치 사상: [opencode-switchman](https://github.com/mrzturn/opencode-switchman)(OpenCode 원판) · [zcode-switchman](https://github.com/mrzturn/zcode-switchman)(ZCode 이식판) · **dsh-switchman**(이 저장소, DeepSeek Harness 버전).
 
 ![dsh-switchman — 컨텍스트 수위가 전철기를 돌려 태스크를 맞는 차선에 던져 넣는다](docs/assets/hero.svg)

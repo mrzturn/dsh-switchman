@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.15.0] — 2026-12-25
+
+### Added
+
+- **Session instructions**: the new Instructions tab provides Markdown editors for text before and after the system prompt, plus a separate user-level field for complete-prompt presets. Each new session freezes its settings; later edits do not change it. Ordinary presets put the first two fields into system sections; the after section is last on initial assembly and rebuild, although later system updates may follow. Complete-prompt presets instead receive the separate user-level instruction and the default switchman doctrine before the first user task, with system instructions taking precedence. Switchman folding protects that user message, but native DSH compaction can rewrite or remove it. Instructions consume context; an unavailable or corrupt snapshot store can prevent sessions from starting or continuing. The bundle retains zero preset overrides and zero runtime dependencies.
+- **会话指令**：新增「指令」页签，提供系统提示词前、后两个 Markdown 编辑框，以及完整提示词预设专用的用户层指令框。每个新会话固定当时的配置，后续修改不影响它。普通预设将前两项放入系统片段；后指令在首次装配和重建时位于末尾，后续系统更新仍可能追加在其后。完整提示词预设则在首条用户任务之前收到独立的用户层指令与默认 switchman 编排，系统指令优先。Switchman 折叠会保护该用户消息，但 DSH 原生压缩可能改写或移除它。指令消耗上下文；快照存储不可用或损坏时，会话可能无法启动或继续。插件仍不覆盖预设，也没有运行时依赖。
+
 ## [1.14.0] — 2026-12-24
 
 ### Added

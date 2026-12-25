@@ -205,14 +205,14 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	try {
 		await act(async () => { reactRoot.render(renderFn()); });
 		await settle();
-		assert.equal(tabs().length, 9, 'nine tabs: ' + tabs().join('/'));
+		assert.equal(tabs().length, 10, 'ten tabs: ' + tabs().join('/'));
 		assert.equal(visiblePanels(), 1, 'exactly one visible panel after mount');
 
 		// Every UI locale must keep the page mounted (the original bug blanked
 		// the page the moment a locale edit produced a draft).
 		for (const tag of ['en', 'ja', 'ko', 'ru', 'de', 'fr', 'es', 'it', 'pt', 'zh-TW', 'zh', 'auto']) {
 			await setVal(localeSelect(), tag);
-			assert.equal(tabs().length, 9, 'locale ' + tag + ': tabs still rendered');
+			assert.equal(tabs().length, 10, 'locale ' + tag + ': tabs still rendered');
 			assert.equal(visiblePanels(), 1, 'locale ' + tag + ': one visible panel');
 			assert.ok(rootEl.textContent.trim().length > 1000, 'locale ' + tag + ': panel has content');
 		}
@@ -384,6 +384,29 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	assert.equal(skillsEl().querySelector('[data-dsh-switchman-skills-details=fresh-skill]') !== null, true, 'the new skill opens with its details');
 	assert.equal(createForm.querySelector('input[id$=-new-name]').value, '', 'the form clears after creating');
 	assert.equal(shown(btn('保存|Save')), false, 'the page-level save bar stays hidden on the Skills tab');
+
+	// The instruction tab preserves Markdown and whitespace through a fenced save.
+	await click(q('[role=tab]').find((x) => /指令|Instructions/.test(x.textContent)));
+	const instructionPanel = q('[role=tabpanel]').find((x) => x.id.endsWith('-panel-instructions'));
+	assert.ok(shown(instructionPanel), 'the instruction panel is visible');
+	assert.match(instructionPanel.textContent, /native DSH compaction may rewrite or remove|原生压缩可能将它改写或移除/, 'the native compaction limitation is visible');
+	const beforeArea = instructionPanel.querySelector('textarea[id$=instructionBeforeSystem]');
+	const afterArea = instructionPanel.querySelector('textarea[id$=instructionAfterSystem]');
+	const userArea = instructionPanel.querySelector('textarea[id$=instructionBeforeUser]');
+	assert.equal(instructionPanel.querySelectorAll('[role=group]').length, 3, 'formatting buttons are labeled groups');
+	assert.equal(instructionPanel.querySelectorAll('[role=toolbar]').length, 0, 'formatting buttons do not claim toolbar keyboard navigation');
+	await setVal(beforeArea, '  original\n');
+	beforeArea.setSelectionRange(2, 10);
+	await click([...instructionPanel.querySelectorAll('button')].find((b) => /Bold|粗体/.test(b.getAttribute('aria-label'))));
+	assert.equal(beforeArea.value, '  **original**\n', 'the toolbar wraps the selected text');
+	await setVal(afterArea, '\n## After  \n');
+	await setVal(userArea, 'User instruction\n');
+	await click(q('button').find((b) => /保存|Save/.test(b.textContent.trim()) && shown(b)));
+	const instructionPost = posts.filter((p) => p.key === 'config').at(-1).body;
+	assert.equal(instructionPost.values.instructionBeforeSystem, '  **original**\n', 'the before instruction keeps Markdown whitespace');
+	assert.equal(instructionPost.values.instructionAfterSystem, '\n## After  \n', 'the after instruction keeps Markdown whitespace');
+	assert.equal(instructionPost.values.instructionBeforeUser, 'User instruction\n', 'the user-layer instruction is saved independently');
+	assert.equal(instructionPost.values.uiLocale, 'en', 'other tabs retain their saved values');
 		assert.deepEqual(renderErrors(), [], 'no render error overall');
 	} finally {
 		await act(async () => { reactRoot.unmount(); });

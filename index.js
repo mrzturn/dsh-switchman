@@ -82,6 +82,7 @@ import { applyLanguage } from "./host/lang.js";
 // Doctrine layer (static self-first orchestration section at order 10200;
 // replaces the persona-suffix extension the preset overrides used to carry).
 import { applyDoctrine } from "./host/doctrine.js";
+import { applyInstructions } from "./host/instructions.js";
 
 // Dispatch-pool layer (pools recommendation section + enforce gate).
 import { applyDispatch } from "./host/dispatch.js";
@@ -262,6 +263,7 @@ function apply(ctx, config) {
 	applyLanguage(ctx, config);
 	applyDispatch(ctx, config);
 	applyTeams(ctx, config);
+	applyInstructions(ctx, config);
 	applyPtcGuard(ctx);
 	applyPtcBindings(ctx);
 	applyContextWatch(ctx, config);

@@ -2,6 +2,10 @@
 
 [English](./README.md) | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | **Deutsch** | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## Sitzungsanweisungen
+
+Unter Einstellungen → dsh-switchman → **Anweisungen** legen die Markdown-Editoren Text vor und nach dem System-Prompt fest. Neue Sitzungen frieren diese Werte ein; spätere Änderungen wirken sich nicht auf bestehende Sitzungen aus. Bei normalen Presets stehen beide Texte in der Systemebene; der Nachtext steht beim ersten Zusammenbau und Wiederaufbau zuletzt, später können jedoch Systemabschnitte folgen. Presets mit vollständigem Prompt verwenden stattdessen das separate Feld vor der ersten Nutzernachricht; auch die standardmäßige switchman-Doktrin liegt dort auf der Nutzerebene und hat geringere Priorität als das System. Switchmans Faltung schützt diese Nachricht, die native DSH-Komprimierung kann sie aber umschreiben oder entfernen. Anweisungen verbrauchen Kontext; ein nicht verfügbarer oder beschädigter Snapshot-Speicher kann den Start oder die Fortsetzung einer Sitzung verhindern.
+
 > **Die Switchman-Familie**, gleicher Autor, gleiche Dispositions-Philosophie: [opencode-switchman](https://github.com/mrzturn/opencode-switchman) (das OpenCode-Original) · [zcode-switchman](https://github.com/mrzturn/zcode-switchman) (die ZCode-Portierung) · **dsh-switchman** (dieses Repo, die DeepSeek-Harness-Edition).
 
 ![dsh-switchman — der Kontext-Wasserstand stellt die Weichen und wirft jede Aufgabe in die richtige Spur](docs/assets/hero.svg)

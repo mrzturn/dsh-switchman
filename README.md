@@ -2,6 +2,10 @@
 
 **English** | [简体中文](./README.zh.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Français](./README.fr.md) | [Deutsch](./README.de.md) | [Italiano](./README.it.md) | [Português](./README.pt.md) | [Русский](./README.ru.md)
 
+## Session instructions
+
+In Settings → dsh-switchman → **Instructions**, use the Markdown editors to set text before and after the system prompt. New sessions freeze these values; changing the settings does not change an existing session. In ordinary presets the text is part of the system prompt; the after text is last on initial assembly and rebuild, but later system updates can follow it. Complete-prompt presets instead use the separate **before first user message** field and the default switchman doctrine as user-level instructions, below system priority. Switchman's folding protects that user message, but DSH's native compaction can rewrite or remove it. Instructions consume context, and an unavailable or damaged snapshot store can prevent a session from starting or continuing.
+
 > **The switchman family**, same author, same dispatch doctrine: [opencode-switchman](https://github.com/mrzturn/opencode-switchman) (the OpenCode original) · [zcode-switchman](https://github.com/mrzturn/zcode-switchman) (the ZCode port) · **dsh-switchman** (this repo, the DeepSeek Harness edition).
 
 ![dsh-switchman — the context watermark throws the switches and drops each task into the right lane](docs/assets/hero.svg)
@@ -26,7 +30,7 @@ dsh-switchman is a plugin for [DeepSeek Harness](https://github.com/deepseek-ai/
 
 **6. Language preferences: ask once, remember forever.** One dropdown each for replies, code comments, and documents; scope is global or per-project (`.switchman/lang.json`). Skipping is fine — on first use you're asked once in your DSH interface language, and every session obeys the answer afterwards.
 
-**7. Interface language: the plugin itself speaks your language.** In the **General** tab (the first of the settings page's seven tabs) sits the "Interface language" dropdown (setting key `uiLocale`): Auto (follows the DeepSeek Harness app language; factory default: Simplified Chinese), or any built-in interface language picked by hand — options always appear under the language's own endonym, never translated. It switches only the plugin's own interface (badge, home panel, settings page), never the DSH app language: selecting previews live with no restart, the choice is remembered after save and restored on the next launch, and any failure falls back to the app language; the dictionaries ship inline in the plugin bundle, nothing to download.
+**7. Interface language: the plugin itself speaks your language.** In the **General** tab sits the "Interface language" dropdown (setting key `uiLocale`): Auto (follows the DeepSeek Harness app language; factory default: Simplified Chinese), or any built-in interface language picked by hand — options always appear under the language's own endonym, never translated. It switches only the plugin's own interface (badge, home panel, settings page), never the DSH app language: selecting previews live with no restart, the choice is remembered after save and restored on the next launch, and any failure falls back to the app language; the dictionaries ship inline in the plugin bundle, nothing to download.
 
 **8. Tiered verification: every change gets checked.** Changes over 20 lines go to a tester; over 300 lines, or touching core / security / data-consistency logic, additionally to an independent reviewer. The review model is picked anchored on the model of "the agent that wrote the diff", avoiding it where possible; when the pool can't, the conclusion declares DOWNGRADED. Say "don't use the team" once and it drops back to solo instantly.
 
@@ -69,7 +73,7 @@ Worth installing even with a single model — automatic trimming, watermark cont
 
 2. **Restart DSH** — quit the app completely and reopen it (a page refresh doesn't count); only then does the client module table recognize the bundle.
 
-3. **Configure** — Settings → dsh-switchman, or "Switchman" in the home sidebar (labeled "Switchman 调度中心" in Chinese locales). The page is split into seven tabs — General, Dispatch, Intent, Constraints, Watermark, Trim, Teams — one functional group per tab, each with its own Save button in the bar pinned to the bottom (the tab list is pinned to the top). Walk the tabs left to right and you're done:
+3. **Configure** — Settings → dsh-switchman, or "Switchman" in the home sidebar (labeled "Switchman 调度中心" in Chinese locales). Settings are grouped by tab, including Instructions, MCP and Skills. Walk the tabs left to right and you're done:
 
    ![The dsh-switchman settings page (pre-tabs layout, showing the control shapes): interface language, language preferences, six dispatch pools, capability ranking and enforcement mode, team toggles, context watermark and commands](docs/assets/conf-interface-en.png)
 

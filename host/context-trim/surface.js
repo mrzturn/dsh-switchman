@@ -85,6 +85,7 @@
  */
 
 import { refOf, summaryMessageOf, isFoldSummaryMessage, FOLD_SUMMARY_ID_PREFIX } from "./view.js";
+import { isInstructionMessage } from "../instruction-message.js";
 
 /** Ladder-block probe (tier ≥ 2): a distillation whose surface material is
  * the REPLACEMENT NODES of its consumed blocks, not a raw ref range. */
@@ -637,6 +638,11 @@ export function createSurfaceFoldPass(deps = {}) {
 			if (!Array.isArray(nodes)) return false;
 			const live = [...new Set(seqs.filter((seq) => Number.isFinite(seq)))].filter((seq) => nodes.includes(seq));
 			if (live.length === 0) return true; // already consumed by a fold: nothing to undo
+			for (const seq of live) {
+				const event = typeof session.eventAt === "function" ? session.eventAt(seq) : undefined;
+				const message = event === undefined ? null : messageOfEvent(session, event);
+				if (message === null || message === undefined || isInstructionMessage(message)) return false;
+			}
 			if (live.includes(nodes[0])) {
 				let headEvent;
 				try {
@@ -731,6 +737,7 @@ export function createSurfaceFoldPass(deps = {}) {
 			const pairs = derivingPairsOf(session, nodes);
 			const located = locateOnSurface(pairs, block);
 			if (located === null) return false;
+			if (pairs.some((pair) => pair.nodeIndex >= located[0] && pair.nodeIndex <= located[1] && isInstructionMessage(pair.message))) return false;
 			let startIdx = located[0];
 			let endIdx = located[1];
 			// Head clamp at CAPTURE time: the stored range must never include
@@ -1201,6 +1208,18 @@ export function createSurfaceFoldPass(deps = {}) {
 				startSeq = nodes[startIdx];
 				endSeq = nodes[endIdx];
 				seqs = nodes.slice(startIdx, endIdx + 1);
+			}
+			// Never ship a summary produced from an instruction-bearing range,
+			// including persisted captures and spans expanded for tool closure.
+			if (nodeMessages.slice(startIdx, endIdx + 1).some(isInstructionMessage)) {
+				block.surfaceSkip = { reason: "session-instruction", contentGeneration: liveGeneration, at: Date.now() };
+				try {
+					store.persist(ledger);
+				} catch {
+					/* best effort */
+				}
+				skip(sessionId, "session-instruction", via, `block=${block.id}`);
+				continue;
 			}
 			// System head clamp (ship time, BOTH resolution paths): when the
 			// first surface node carries the system prompt, the v4 validator
