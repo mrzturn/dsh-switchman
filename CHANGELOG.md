@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.16.2] — 2026-12-25
+
+### Changed
+
+- **Every README shows the settings page tab by tab.** The single full-page settings screenshot — taken before the page had tabs — is replaced by ten captures, one per tab (General, Instructions, Dispatch, Intent, Constraints, Context watermark, Trim, Teams, MCP, Skills), each folded in the matching README under its localized tab name together with notes on what the tab does. The five tabs that had neither a screenshot nor notes before (Instructions, Constraints, Trim, MCP, Skills) are now covered, and the Dispatch notes match the shipped page: the pool cards are a single column, and the quoted summary line is the live one (`4/6 pools set · 14 ranked · mode Advice`). Each of the eleven READMEs (en, zh, zh-TW, ja, ko, de, es, fr, it, pt, ru) carries the captures rendered in its own language, and `screenshots.json` lists them for the plugin directory. The captures are rendered offline against a fully synthetic catalog and configuration — no account identifiers, tokens or local paths. The notes newly written in the ten non-English READMEs have not been reviewed by native speakers.
+- **所有 README 改为按页签展示设置页。** 原先那张整页设置截图（拍摄于设置页还没有页签之时）换成了十张截图，每个页签一张（通用、指令、派发、意图、约束、上下文水位、裁剪、团队、MCP、技能），在对应语言的 README 里以本地化页签名折叠呈现，并附上该页签作用的说明。此前既没有截图也没有说明的五个页签（指令、约束、裁剪、MCP、技能）现已补齐；派发页的说明与实际界面一致：池卡片为单列，引用的摘要行是界面上的真实文案（如英文界面为 `4/6 pools set · 14 ranked · mode Advice`）。十一份 README（en、zh、zh-TW、ja、ko、de、es、fr、it、pt、ru）各自使用以本语言渲染的截图，`screenshots.json` 为插件目录列出这些图片。截图离线渲染，模型目录与配置全部为合成数据——不含账号标识、令牌或本机路径。十种非英语 README 新写的说明未经母语审校。
+- **The translated READMEs state the self-first doctrine the way the English and Chinese ones have since 1.16.1.** Tiered verification no longer mentions a "20 lines" tester threshold, and the second pain point no longer says most work "belongs on a cheaper model": delegation happens for context hygiene or a second opinion, not because a task is heavy.
+- **各语言译文改为与 1.16.1 起英文与中文 README 的自优先规程表述一致。** 分级验证一条不再提「20 行」的 tester 门槛；第二个痛点不再说大部分工作「该交给便宜模型」——委派是为了上下文卫生或第二视角，而不是因为任务重。
+
+### Added
+
+- **The screenshot render kit is part of the repository (`docs/render-kit`).** `page.html` mounts the real client against a mock `fetch`, `mock.js` holds the synthetic catalog and configuration, and `render.cjs` (Playwright) walks every tab of every locale and writes one PNG per tab — 1000 px wide, @1x by default; `RENDER_SCALE` and `RENDER_OUT` change the scale and the output directory — plus `tab-labels.json` and `failures.json`. After a one-time `npm install` in that directory, `node render.cjs` re-renders all 110 captures, so a settings-page change costs one command. The kit ships with the repository only: `docs/` stays out of the npm package, and this release changes no plugin code.
+- **截图渲染套件随仓库提供（`docs/render-kit`）。** `page.html` 以 mock 的 `fetch` 挂载真实客户端，`mock.js` 保存合成的模型目录与配置，`render.cjs`（Playwright）遍历每种语言的每个页签，每个页签输出一张 PNG——宽 1000 px，默认 @1x，可用 `RENDER_SCALE` 与 `RENDER_OUT` 改变比例和输出目录——并写出 `tab-labels.json` 与 `failures.json`。在该目录一次性 `npm install` 后，`node render.cjs` 即可重渲全部 110 张截图，设置页改版只需一条命令。套件只随仓库提供：`docs/` 不进 npm 包，本次发布不涉及插件代码。
+
 ## [1.16.1] — 2026-12-25
 
 ### Changed
