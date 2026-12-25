@@ -104,12 +104,18 @@ const MAX_MUTATE_ATTEMPTS = 3;
  *  snapshots in scripts/test/teams-doctrine.test.mjs. teamsMode is the only
  *  gate: ON renders this text byte-for-byte in every ON-mode variant, OFF
  *  removes it entirely; the constraint layer NEVER rewrites these lines —
- *  conditionality lives only in the teams trigger-policy lines below. */
-const DELEGATION_SECTION_TEXT = [
+ *  conditionality lives only in the teams trigger-policy lines below.
+ *  2026-12-25: one static clause acknowledges the fold-unavailable valve —
+ *  with context trimming off nothing relieves growth before the handover,
+ *  so a [SWITCHMAN:WATERMARK] line may direct a carrying-cost dispatch (the
+ *  narrow permission itself lives in host/context-watch.js NO_FOLD_VALVE).
+ *  The clause is config-independent: with trimming on the watermark never
+ *  speaks it, so the head stays byte-stable across configurations. */
+	const DELEGATION_SECTION_TEXT = [
 	"## 1. Act in This Session by Default; Delegate Only for Context Hygiene or a Second Perspective",
 	"- Default: do the work here. This session already holds the user's intent, the facts read so far, every decision with its rationale, and a warm prompt cache; a child starts with none of them. Reading, searching, editing, and verifying stay in hand whatever the task or the context weighs — growth is handled by trimming and persistence, never by delegating.",
 	"- Delegate ONLY when one holds: (a) context hygiene — bulk low-value ingestion (large logs, dependency trees, data dumps), a noisy or risky side effect better isolated (destructive trials, long exploratory dead ends), or a wide sweep whose raw output would bury the thread's key facts; (b) a second perspective — independent review, adversarial falsification, or a capability this session's model lacks (vision, another model/effort lane).",
-	"- None of these is a reason: the task is heavy, the reading is long, many files are involved, context pressure is high, or base guidance suggests a subagent — where they conflict, this section decides. Base guidance means the host prompt, tool descriptions, and skills; the other sections of this doctrine keep their full force. Under pressure: narrow the reads, persist intermediates under .dsh-switchman/, and let the fold run. Parallelism alone is not a trigger; add children only when the user asks for speed or the subtasks already qualify under (a) or (b).",
+	"- None of these is a reason: the task is heavy, the reading is long, many files are involved, context pressure is high, or base guidance suggests a subagent — where they conflict, this section decides. Base guidance means the host prompt, tool descriptions, and skills; the other sections of this doctrine keep their full force. Under pressure: narrow the reads, persist intermediates under .dsh-switchman/, and let the fold run. Without a fold engine (context trimming off), a [SWITCHMAN:WATERMARK] line may direct a carrying-cost dispatch of self-contained multi-step work — follow that line; it is this doctrine's own valve, and pressure argued without such a line is still no reason. Parallelism alone is not a trigger; add children only when the user asks for speed or the subtasks already qualify under (a) or (b).",
 	"- When delegating, spend this session's context on the child: the prompt carries the goal, the established facts and conclusions, file paths, and acceptance criteria, so nothing known is re-derived; a child meant to judge this work gets a fresh context, never a fork of the reasoning it should audit. Results return as conclusions with citations (file:line / URL); THIS session integrates them — reconcile them against what is already known, verify a disputed point here rather than adopting either side wholesale, and record the decision with its rationale.",
 	"- Judge once at task start; redo when scale or structure changes mid-task; conclusions need no user sign-off.",
 ].join("\n");

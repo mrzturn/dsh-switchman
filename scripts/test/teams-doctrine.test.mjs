@@ -40,7 +40,7 @@ import {
 	renderTeamsHitsDelta,
 } from "../../host/teams.js";
 import { recordClassifierConstraints } from "../../host/constraints.js";
-import { PAUSED_LINE, PROTOCOL_ROOT_TEXT, renderRootWatermark } from "../../host/context-watch.js";
+import { PAUSED_LINE, PROTOCOL_ROOT_NO_FOLD_TEXT, PROTOCOL_ROOT_TEXT, foldUnavailableOf, renderRootWatermark, rootProtocolText } from "../../host/context-watch.js";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 
@@ -338,6 +338,11 @@ test("delegation block: act-by-default policy, retired nudges gone", () => {
 		"narrow the reads",
 		".dsh-switchman/",
 		"let the fold run",
+		// The fold-unavailable valve (2026-12-25): a watermark line — not the
+		// model's own pressure argument — may direct a carrying-cost dispatch.
+		"Without a fold engine (context trimming off)",
+		"[SWITCHMAN:WATERMARK] line may direct a carrying-cost dispatch",
+		"still no reason",
 		// Self-contained prompts and in-session integration of results.
 		"never a fork of the reasoning it should audit",
 		"THIS session integrates them",
@@ -360,6 +365,7 @@ test("watermark lines answer pressure with narrower reads, never with a delegati
 		["force (handover phase: backup)", renderRootWatermark("force", { phase: "backup" })],
 		["force (cooldown)", renderRootWatermark("force", { autoHandover: true, cooldown: true })],
 		["protocol", PROTOCOL_ROOT_TEXT],
+		["protocol (fold unavailable)", PROTOCOL_ROOT_NO_FOLD_TEXT],
 		["paused", PAUSED_LINE],
 	];
 	// Retired nudges (2026-11-29): pressure used to be answered by handing
@@ -390,6 +396,113 @@ test("watermark lines answer pressure with narrower reads, never with a delegati
 	assert.match(renderRootWatermark("soft", {}), /narrow the reads now/u);
 	assert.match(renderRootWatermark("soft", {}), /\.dsh-switchman\//u);
 	assert.match(renderRootWatermark("soft", { reason: "dynamic_cost" }), /targeted ranges/u);
+});
+
+// ---- 4d. fold-unavailable valve (2026-12-25) ----------------------------------
+
+test("fold-unavailable watermark copy: default bytes untouched, narrow valve only", () => {
+	const OFF = { foldUnavailable: true };
+	// Fold available (the default argument): the pre-valve bytes, pinned
+	// exactly — sessions with context trimming on must see zero diff.
+	const SOFT =
+		"[SWITCHMAN:WATERMARK] soft tier: narrow the reads now — targeted ranges over whole files, conclusions persisted under .dsh-switchman/ — so folding stays cheap; delegate only bulk low-value ingestion whose raw output would bury the thread's key facts.";
+	const HARD =
+		"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up. " +
+		"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
+	assert.equal(renderRootWatermark("soft", {}), SOFT);
+	assert.equal(renderRootWatermark("hard", {}), HARD);
+	assert.equal(renderRootWatermark("soft", {}, { foldUnavailable: false }), SOFT);
+	assert.equal(renderRootWatermark("hard", {}, { foldUnavailable: false }), HARD);
+	// The valve is one fixed sentence appended to both hard lines and the
+	// dynamic-cost soft line; the force line ignores the flag.
+	assert.ok(renderRootWatermark("hard", {}, OFF).startsWith(HARD + " "), "hard (fold unavailable) keeps its base line");
+	const VALVE = renderRootWatermark("hard", {}, OFF).slice(HARD.length);
+	for (const [level, status] of [
+		["hard", { reason: "dynamic_growth" }],
+		["soft", { reason: "dynamic_cost" }],
+	]) {
+		assert.equal(renderRootWatermark(level, status, OFF), renderRootWatermark(level, status) + VALVE, `${level} (${status.reason}) appends the same valve`);
+	}
+	assert.equal(renderRootWatermark("force", { autoHandover: true }, OFF), renderRootWatermark("force", { autoHandover: true }), "force line ignores the flag");
+	// The valve is the narrow carrying-cost permission, never a preference.
+	assert.match(VALVE, /self-contained subtask needing several tool steps/u);
+	assert.match(VALVE, /may be dispatched now/u);
+	assert.match(VALVE, /critical-path reading, decisions, and verification stay in hand/u);
+	// Soft (fold unavailable) drops the folding promise and names the real
+	// cost; its delegable class is unchanged (bulk ingestion only).
+	const softOff = renderRootWatermark("soft", {}, OFF);
+	assert.doesNotMatch(softOff, /folding/u);
+	assert.match(softOff, /carried by every later step/u);
+	assert.match(softOff, /delegate only bulk low-value ingestion/u);
+	// Same standards as 4c over every fold-unavailable variant.
+	const nudges = [
+		/prefer delegat/u,
+		/delegat\w* the (bulk|remaining) reading/u,
+		/over reading more context yourself/u,
+		/details stay actionable in the child/u,
+		/or delegate the remaining/u,
+		/via subagent\/workflow/u,
+	];
+	for (const [name, line] of [
+		["soft", softOff],
+		["soft (dynamic cost)", renderRootWatermark("soft", { reason: "dynamic_cost" }, OFF)],
+		["hard", renderRootWatermark("hard", {}, OFF)],
+		["hard (dynamic growth)", renderRootWatermark("hard", { reason: "dynamic_growth" }, OFF)],
+	]) {
+		assert.doesNotMatch(line, /\d/u, `${name} (fold unavailable) must be digit-free`);
+		for (const nudge of nudges) {
+			assert.doesNotMatch(line, nudge, `${name} (fold unavailable) must not carry a delegation nudge`);
+		}
+	}
+});
+
+test("foldUnavailableOf: trimming off or measure-only means no fold engine", () => {
+	assert.equal(foldUnavailableOf({ trimEnabled: false, trimMode: "auto" }), true);
+	assert.equal(foldUnavailableOf({ trimEnabled: true, trimMode: "off" }), true);
+	assert.equal(foldUnavailableOf({ trimEnabled: true, trimMode: "auto" }), false);
+	assert.equal(foldUnavailableOf({ trimEnabled: true, trimMode: "advisory" }), false);
+	// Missing / malformed fields fail open to the default (fold-available) copy.
+	assert.equal(foldUnavailableOf({}), false);
+	assert.equal(foldUnavailableOf(undefined), false);
+	assert.equal(foldUnavailableOf({ trimEnabled: "no", trimMode: 3 }), false);
+});
+
+// ---- 4e. fold-unavailable head protocol (2026-12-25) --------------------------
+
+test("head protocol: fold-available bytes are the pre-2026-12-25 literal; the no-fold head names the real regime", () => {
+	// Golden: the fold head is composed from shared fragments — these bytes
+	// must equal the earlier literal exactly, so every trimming-on session
+	// keeps its prompt-cache prefix across the upgrade.
+	assert.equal(
+		PROTOCOL_ROOT_TEXT,
+		"[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically (folding runs before you notice; a handover may run when needed). You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.\n" +
+			"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap; a hard line says broad reading is budget-limited this turn and it is time to start wrapping up; a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
+	);
+	const off = PROTOCOL_ROOT_NO_FOLD_TEXT;
+	// The fold head's two promises are exactly what goes false without a
+	// fold engine; the no-fold head states the carrying cost instead.
+	assert.doesNotMatch(off, /folding runs before you notice/u);
+	assert.doesNotMatch(off, /folding stays cheap/u);
+	assert.match(off, /no fold engine is active/u);
+	assert.match(off, /carried by every later step/u);
+	// The hard clause only paraphrases the valve the hard line carries.
+	assert.match(off, /may additionally release a narrow carrying-cost dispatch of self-contained multi-step work/u);
+	// Shared sentences keep one source: no numbers, force line, commands.
+	for (const shared of ["You will never receive token counts", "a force line is a MANDATORY wrap-up", "/ctx-handover starts a handover immediately"]) {
+		assert.ok(PROTOCOL_ROOT_TEXT.includes(shared), `fold head keeps: ${shared}`);
+		assert.ok(off.includes(shared), `no-fold head shares: ${shared}`);
+	}
+	// Same two-line scaffold around the fragments.
+	assert.equal(off.split("\n").length, PROTOCOL_ROOT_TEXT.split("\n").length);
+	assert.ok(off.startsWith("[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically"));
+});
+
+test("rootProtocolText: the head follows fold availability only", () => {
+	assert.equal(rootProtocolText({ trimEnabled: true, trimMode: "auto" }), PROTOCOL_ROOT_TEXT);
+	assert.equal(rootProtocolText({ trimEnabled: true, trimMode: "advisory" }), PROTOCOL_ROOT_TEXT);
+	assert.equal(rootProtocolText(undefined), PROTOCOL_ROOT_TEXT, "missing config fails open to the fold head");
+	assert.equal(rootProtocolText({ trimEnabled: false }), PROTOCOL_ROOT_NO_FOLD_TEXT);
+	assert.equal(rootProtocolText({ trimEnabled: true, trimMode: "off" }), PROTOCOL_ROOT_NO_FOLD_TEXT);
 });
 
 // ---- 5. hit: the §4.4.1 conjunction suggests a resident team ----------------------

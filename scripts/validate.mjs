@@ -334,6 +334,8 @@ for (const skillName of skillDirs) {
 
 const cw = await import(new URL("../host/context-watch.js", import.meta.url));
 for (const [name, text] of [
+	// Two static root heads (fold / no-fold, see rootProtocolText), sub, paused.
+	["PROTOCOL_ROOT_NO_FOLD_TEXT", cw.PROTOCOL_ROOT_NO_FOLD_TEXT],
 	["PROTOCOL_ROOT_TEXT", cw.PROTOCOL_ROOT_TEXT],
 	["PROTOCOL_SUB_TEXT", cw.PROTOCOL_SUB_TEXT],
 	["PAUSED_LINE", cw.PAUSED_LINE],

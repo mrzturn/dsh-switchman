@@ -376,13 +376,52 @@ export function measureNow(ctx, agent) {
  * between those events. The full numeric picture stays available to the
  * human through the client badge. */
 
-/** Byte-stable protocol text for root sessions: no live numbers, so the
- * request head stays byte-identical for the whole session (KV-cache
- * invariant). */
-const PROTOCOL_ROOT_TEXT = [
-	"[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically (folding runs before you notice; a handover may run when needed). You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.",
-	"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap; a hard line says broad reading is budget-limited this turn and it is time to start wrapping up; a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
-].join("\n");
+/** Sentences every root head protocol shares verbatim, with one source each:
+ *  the no-numbers rule and the force line + slash commands. */
+const ROOT_NO_NUMBERS =
+	"You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.";
+const ROOT_FORCE_AND_COMMANDS =
+	"a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.";
+
+/** Join the per-mode fragments into the two-line root head protocol. */
+function composeRootProtocol(manage, soft, hard) {
+	return [
+		`[SWITCHMAN:WATERMARK] protocol: ${manage} ${ROOT_NO_NUMBERS}`,
+		`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: ${soft}; ${hard}; ${ROOT_FORCE_AND_COMMANDS}`,
+	].join("\n");
+}
+
+/** Byte-stable protocol text for root sessions with a fold engine: no live
+ *  numbers, so the request head stays byte-identical for the whole session
+ *  (KV-cache invariant). Composed since 2026-12-25; its bytes equal the
+ *  earlier literal (pinned by test), so trimming-on sessions keep their
+ *  prompt-cache prefix across the upgrade. */
+const PROTOCOL_ROOT_TEXT = composeRootProtocol(
+	"this session's context is managed automatically (folding runs before you notice; a handover may run when needed).",
+	"a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap",
+	"a hard line says broad reading is budget-limited this turn and it is time to start wrapping up",
+);
+
+/** The fold-unavailable variant (2026-12-25): with context trimming off or
+ *  measure-only no fold ever runs before the handover, so the fold head's
+ *  promises ("folding runs before you notice", "so folding stays cheap")
+ *  would be false and would contradict the live lines (NO_FOLD_VALVE). Same
+ *  KV-cache invariant, byte-stable PER CONFIG: the cache-safe design (§4.1)
+ *  names a user config edit a sanctioned prefix invalidation, so choosing
+ *  between two static heads needs no per-session state. The hard clause only
+ *  paraphrases the valve the hard line itself carries — no delegation
+ *  preference. Digit-free like every head text. */
+const PROTOCOL_ROOT_NO_FOLD_TEXT = composeRootProtocol(
+	"this session's context is managed automatically, but no fold engine is active: nothing folds before you notice, and nothing relieves growth before a handover — everything read here is carried by every later step.",
+	"a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) because everything read is carried by every later step",
+	"a hard line says broad reading is budget-limited this turn and it is time to start wrapping up, and it may additionally release a narrow carrying-cost dispatch of self-contained multi-step work",
+);
+
+/** The root head protocol for the session's current fold availability — the
+ *  same predicate the live lines use, so head and tail never disagree. */
+function rootProtocolText(config) {
+	return foldUnavailableOf(config) ? PROTOCOL_ROOT_NO_FOLD_TEXT : PROTOCOL_ROOT_TEXT;
+}
 
 /** Byte-stable protocol text for subagent sessions (same invariant). */
 const PROTOCOL_SUB_TEXT = [
@@ -395,29 +434,66 @@ const PROTOCOL_SUB_TEXT = [
 const PAUSED_LINE =
 	"[SWITCHMAN:WATERMARK] paused — measurement continues, but every watermark enforcement stays off until /ctx-resume.";
 
+/** Whether NO fold engine can relieve this session's context growth before
+ *  the handover: the context-trim layer is off entirely (trimEnabled), or
+ *  runs in measure-only mode (trimMode "off"). advisory / auto expose a
+ *  fold path and count as available. Fails open to false — a missing or
+ *  malformed field keeps the default copy, so those bytes never move. */
+function foldUnavailableOf(config) {
+	if (readBool(config?.trimEnabled, true) !== true) return true;
+	return readString(config?.trimMode) === "off";
+}
+
+/** Fold-unavailable valve (2026-12-25), appended to both hard lines and the
+ *  dynamic-cost soft line when no fold engine can relieve the session.
+ *  Without folding every step re-sends the whole context, so past the
+ *  soft/hard bands the per-step carrying cost exceeds a child's fixed base
+ *  cost for multi-step work. Narrow on purpose: self-contained multi-step
+ *  work or large raw output only; critical-path reading, decisions, and
+ *  verification stay in hand; never a "prefer delegating" nudge (retired
+ *  2026-11-29). Digit-free like every model-facing watermark line. § 1
+ *  (host/teams.js) carries the matching static authorization. */
+const NO_FOLD_VALVE =
+	"No fold will relieve this context before the handover, so every step carries all of it: a self-contained subtask needing several tool steps, or a read whose raw output is large, may be dispatched now — critical-path reading, decisions, and verification stay in hand.";
+
 /** Root-session live line: directive text only — no numbers (see the
- * policy note above). "" while the session sits at the silent ok tier. */
-function renderRootWatermark(level, status) {
+ * policy note above). "" while the session sits at the silent ok tier.
+ *  options.foldUnavailable switches to the fold-unavailable copy; the
+ *  default argument renders the pre-2026-12-25 bytes unchanged. */
+function renderRootWatermark(level, status, { foldUnavailable = false } = {}) {
 	if (level === "ok") return "";
 	if (level === "soft") {
 		// Since the 2026-11-29 self-first policy neither soft line nudges
 		// toward delegation: pressure is answered by narrower reads and
 		// persisted conclusions (growth is survivable; folds are lossy, so
 		// the goal is keeping each fold cheap, not moving the work out).
-		if (status?.reason === "dynamic_cost")
-			return "[SWITCHMAN:WATERMARK] soft tier (dynamic cost): staying in this session is trending more expensive than handing over early — tighten reads now (targeted ranges, keep captured results small) so the eventual handover stays cheap.";
+		// foldUnavailable: the plain line drops the folding promise and
+		// names the carrying cost instead (its delegable class is
+		// unchanged); the dynamic-cost line gains NO_FOLD_VALVE, since a
+		// cache miss re-sends the whole context at full price.
+		if (status?.reason === "dynamic_cost") {
+			const line = "[SWITCHMAN:WATERMARK] soft tier (dynamic cost): staying in this session is trending more expensive than handing over early — tighten reads now (targeted ranges, keep captured results small) so the eventual handover stays cheap.";
+			return foldUnavailable ? `${line} ${NO_FOLD_VALVE}` : line;
+		}
+		if (foldUnavailable)
+			return "[SWITCHMAN:WATERMARK] soft tier: narrow the reads now — targeted ranges over whole files, conclusions persisted under .dsh-switchman/ — nothing folds this context before the handover, so everything read here is carried by every later step; delegate only bulk low-value ingestion whose raw output would bury the thread's key facts.";
 		return "[SWITCHMAN:WATERMARK] soft tier: narrow the reads now — targeted ranges over whole files, conclusions persisted under .dsh-switchman/ — so folding stays cheap; delegate only bulk low-value ingestion whose raw output would bury the thread's key facts.";
 	}
 	if (level === "hard") {
-		if (status?.reason === "dynamic_growth")
-			return (
+		// foldUnavailable: both hard lines gain NO_FOLD_VALVE — with no
+		// fold ahead only the handover relieves growth, and at this band
+		// the per-step carrying cost exceeds a child's fixed base for
+		// multi-step work.
+		if (status?.reason === "dynamic_growth") {
+			const line =
 				"[SWITCHMAN:WATERMARK] hard tier (dynamic growth): context is growing fast enough to reach the wrap-up boundary within a few turns — stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up now. " +
-				"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads."
-			);
-		return (
+				"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
+			return foldUnavailable ? `${line} ${NO_FOLD_VALVE}` : line;
+		}
+		const line =
 			"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up. " +
-			"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads."
-		);
+			"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
+		return foldUnavailable ? `${line} ${NO_FOLD_VALVE}` : line;
 	}
 	// force: a dynamic verdict shares the fixed force wording verbatim — the
 	// mandatory wrap-up is identical, only the trigger reason differs.
@@ -579,7 +655,7 @@ function renderWatermarkContext(ctx, config, state, agent) {
 			cooldown: elapsed < HANDOVER_COOLDOWN_MS,
 			tool: state.handoverTool ?? undefined,
 			reason,
-		});
+		}, { foldUnavailable: foldUnavailableOf(config) });
 	} catch {
 		return "";
 	}
@@ -663,8 +739,10 @@ function applyContextWatch(ctx, config) {
 	// --- A. watermark: byte-stable head protocol + live tail context --------
 	// KV-cache invariant (see the file header): everything before the
 	// conversation history must stay byte-identical for the whole session,
-	// so the head section carries only static protocol text while ALL live
-	// numbers travel as runtime context. DSH joins contexts into the
+	// so the head section carries only static protocol text — the root head
+	// picks one of two static variants by fold availability (per config,
+	// never per turn; see rootProtocolText) — while ALL live numbers travel
+	// as runtime context. DSH joins contexts into the
 	// "Current runtime context" snapshot and appends it at the tail as a new
 	// user message only when its text changes — append-only by construction,
 	// the cached prefix is never touched.
@@ -672,7 +750,7 @@ function applyContextWatch(ctx, config) {
 		name: "switchman:watermark",
 		order: 10500,
 		interpolate: false,
-		text: (context) => (isRoot(ctx, context?.agent) ? PROTOCOL_ROOT_TEXT : PROTOCOL_SUB_TEXT),
+		text: (context) => (isRoot(ctx, context?.agent) ? rootProtocolText(config) : PROTOCOL_SUB_TEXT),
 	});
 	// Capability check first: on a host without the runtime-context API an
 	// optional chain would short-circuit silently — the live watermark line
@@ -1347,7 +1425,10 @@ function applyContextWatch(ctx, config) {
 export {
 	applyContextWatch,
 	PAUSED_LINE,
+	foldUnavailableOf,
+	PROTOCOL_ROOT_NO_FOLD_TEXT,
 	PROTOCOL_ROOT_TEXT,
+	rootProtocolText,
 	PROTOCOL_SUB_TEXT,
 	renderRootWatermark,
 	renderSubWatermark,
