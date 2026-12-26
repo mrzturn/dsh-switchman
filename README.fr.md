@@ -175,9 +175,18 @@ Un seul modèle ? Ça vaut quand même l'installation — le trim automatique, l
 
     - **Mémoire** — les trois interrupteurs du haut (activer, écritures de l’agent, plafond de l’index) s’enregistrent avec la page ; le gestionnaire de mémoire ci-dessous liste les souvenirs d’un projet en trois vues (classés, à classer, corbeille) avec épingler / modifier / oublier, sélection et traitement par lot, un formulaire de création qu’ouvre **Nouveau souvenir** à côté des vues et qui se replie après un enregistrement (un souvenir créé là est classé d’emblée), et enregistre de lui-même.
 
-    </details>
+     </details>
 
-4. **Vérifier** — un badge ⚡ « délégation autonome » apparaît dans l'en-tête de session (avec à côté une puce ◇ montrant le modèle de la session en cours) ; ou demandez simplement au modèle « quel est le titre du dernier paragraphe de ton prompt système » — la réponse doit mentionner la doctrine dsh-switchman.
+     <details>
+     <summary>Dossiers du projet</summary>
+
+     ![La page de réglages de dsh-switchman, onglet Dossiers du projet](docs/assets/tabs/projects-fr.png)
+
+     - **Dossiers du projet** — l’interrupteur du haut s’enregistre avec la page ; le gestionnaire ci-dessous répertorie, pour chaque espace de travail, le répertoire principal, les dossiers associés et leur niveau d’accès (Lecture seule / Modifiable). Il permet d’ajouter un dossier à chaque espace via « Ajouter un dossier » (sélecteur de répertoire natif), puis de le gérer avec le menu de niveau et « Supprimer » ; les changements sont enregistrés immédiatement.
+
+     </details>
+
+ 4. **Vérifier** — un badge ⚡ « délégation autonome » apparaît dans l'en-tête de session (avec à côté une puce ◇ montrant le modèle de la session en cours) ; ou demandez simplement au modèle « quel est le titre du dernier paragraphe de ton prompt système » — la réponse doit mentionner la doctrine dsh-switchman.
 
 **Initialisation de db-query au premier usage** (les dépendances du script s'installent dans le répertoire du skill — votre projet reste propre) :
 
@@ -212,6 +221,17 @@ Voici l'ensemble complet des valeurs juste après une installation neuve (source
 Réglages → dsh-switchman → onglet **Mémoire** (activée par défaut : `memoryEnabled`) donne au modèle une mémoire durable fondée sur des fichiers. Les souvenirs sont des fichiers Markdown avec frontmatter YAML sous `<DSH_HOME>/.dsh-switchman/memory/` — `projects/global/` pour ce qui vaut partout et `projects/<key>/` par projet, la clé étant le nom du répertoire du dépôt plus un hash court de son répertoire common Git (les worktrees liés partagent un projet ; hors d’un dépôt, on utilise le répertoire de session). Chacun a un nom, un type (`user`, `feedback`, `project`, `reference`, `other`), une description sur une ligne et un contenu de 4 KB au plus. Tant que la fonction est active, chaque étape porte un index court des souvenirs du projet actuel et globaux — nom, description, type, origine et date, au plus `memoryInjectMax` lignes (par défaut `12`, `0` = aucun) — et le modèle lit ou écrit à la demande avec `sw_memory_get`, `sw_memory_list`, `sw_memory_save` et `sw_memory_forget` : au plus cinq enregistrements par session, et tout contenu ressemblant à un secret est refusé sur toute voie d’écriture. `memoryAgentWrite` désactivé, la mémoire est en lecture seule pour l’agent et seul cet onglet modifie.
 
 Le **gestionnaire de mémoire** de l’onglet liste les souvenirs d’un projet en trois vues — **Classés** (ce que le modèle voit), **À classer** (stocké mais non injecté : ce que le modèle écrit arrive ici et ne rejoint l’index qu’une fois classé depuis cet onglet, ou quand une session *ultérieure* enregistre à nouveau la même entrée — le réenregistrer dans la même session ne compte pas) et la **corbeille** — avec une case à cocher par ligne : cliquez sur un nom pour lire le contenu, **Épingler** / **Modifier** / **Oublier** depuis la ligne — oublier demande un second clic et déplace l’entrée vers la **corbeille**, où elle est restaurée ou supprimée définitivement — et créez-en de nouveaux avec **Nouveau souvenir** à côté des vues : le formulaire s’ouvre à la demande, se replie après un enregistrement, et un souvenir créé là est classé d’emblée (non épinglé). Cochez plusieurs lignes et la barre de lot les traite d’un coup — classer, déclasser, épingler, oublier, restaurer ou supprimer définitivement ; oublier et supprimer par lot demandent un second clic, et chaque requête porte le timbre de conflit de sa ligne. **Modifier** ouvre aussi l’historique conservé (les cinq dernières versions) ; un enregistrement qui a couru contre un autre rédacteur est refusé comme conflit au lieu d’écraser. Chaque changement s’enregistre de lui-même et ne salit jamais la sauvegarde de la page. Nouvelles routes sous `/api/dsh-switchman/memory` : `projects`, `trash` et `history` (`GET`), la collection et `status` (`POST`), `item` (`GET` / `PUT` / `DELETE`), `restore` et `purge` (`POST`).
+
+## Dossiers du projet
+
+Paramètres → dsh-switchman → onglet **Dossiers du projet** (activé par défaut : `projectFoldersEnabled`) permet au modèle de connaître les répertoires qu’un espace de travail couvre réellement. Un espace DSH possède un répertoire principal, mais un projet s’étend souvent sur plusieurs dépôts — le frontend ici, l’API là, un paquet partagé ailleurs. Associez ces dossiers à l’espace de travail et choisissez un niveau d’accès pour chacun :
+
+- **Lecture seule** — le modèle voit et peut lire le dossier dans chaque session ; `edit`, `write`, `apply_patch` et `ssh_download` y sont refusés, et les commandes ne peuvent pas l’utiliser comme répertoire de travail.
+- **Modifiable** — en plus de la lecture seule, l’écriture est autorisée : le dossier est enregistré comme racine inscriptible du bac à sable de la session (réenregistré après une reprise ou un fork) et les commandes peuvent être lancées depuis ce dossier (`workdir` de l’outil shell, répertoire de travail d’un nouveau terminal).
+
+Chaque session inclut ensuite une courte ligne `[SWITCHMAN:PROJECT-FOLDERS]` indiquant le répertoire principal et le niveau de chaque dossier ; les sous-agents en héritent aussi. L’interrupteur s’enregistre avec la page, tandis que la liste ci-dessous s’enregistre séparément — **Ajouter un dossier** ouvre le sélecteur de répertoire natif (un dossier identique au répertoire principal ou qui le contient est refusé), et le menu de niveau ainsi que **Supprimer** enregistrent immédiatement. Si un autre onglet a modifié la liste entre-temps, elle est rechargée plutôt que remplacée. Les dossiers que DSH a lui-même ajoutés à l’espace de travail (ressources d’environnement 0.4) sont indiqués comme **Modifiable** à titre informatif (DSH les attache lui-même ; leur niveau n’est pas modifié ici). La puce **Dossiers du projet · N** dans l’en-tête de session affiche les dossiers de la session ouverte (survol pour voir les chemins et niveaux) et ouvre cet onglet.
+
+Limites connues : les deux niveaux reposent sur les racines inscriptibles tout ou rien de DSH et sur les protections propres au plugin ; ils n’empêchent donc pas `cd <folder> && …` dans le texte d’une commande, une redirection du shell ou un `tee` vers le dossier, l’accès brut au système de fichiers depuis `cua_run_code` ni le confinement des processus Windows en **Lecture seule** ; les outils MCP ou de plugin inconnus échappent à la protection ; les sessions dont l’hôte impose son propre répertoire de travail ne reçoivent ni autorisations ni protections.
 
 ## Compétences
 

@@ -110,6 +110,8 @@ function fullValues(overrides = {}) {
 	memoryEnabled: false,
 	memoryAgentWrite: true,
 	memoryInjectMax: 12,
+	// Project folders (design: 2026-12-26-project-folders-design.md).
+	projectFoldersEnabled: true,
 	...overrides,
 };
 }

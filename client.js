@@ -459,6 +459,8 @@ window.__ModuleLoader__.load({
 		'memoryEnabled',
 		'memoryAgentWrite',
 		'memoryInjectMax',
+		// Project folders (design: 2026-12-26-project-folders-design.md).
+		'projectFoldersEnabled',
 	];
 
 		/** Settings-page tabs: each entry owns a disjoint slice of ALL_FIELDS.
@@ -585,6 +587,14 @@ window.__ModuleLoader__.load({
 			id: 'memory',
 			labelKey: 'tabMemory',
 			fields: ['memoryEnabled', 'memoryAgentWrite', 'memoryInjectMax'],
+		},
+		// Project folders: the switch goes through the page's own save cycle;
+		// the folder manager below it writes each change at once through its
+		// own routes (like the memory manager).
+		{
+			id: 'projects',
+			labelKey: 'tabProjects',
+			fields: ['projectFoldersEnabled'],
 		},
 	];
 		/** id -> tab spec, for the per-tab lookups in the page component. */
@@ -812,6 +822,7 @@ window.__ModuleLoader__.load({
 			// (decided 2026-12-26; design §7).
 			memoryEnabled: bool('memoryEnabled', true),
 			memoryAgentWrite: bool('memoryAgentWrite', true),
+			projectFoldersEnabled: bool('projectFoldersEnabled', true),
 			...Object.fromEntries(
 				MEMORY_NUMBER_FIELDS.map((spec) => [spec.field, number(spec)]),
 			),
@@ -921,6 +932,7 @@ window.__ModuleLoader__.load({
 			editFeedbackEnabled: values.editFeedbackEnabled,
 			memoryEnabled: values.memoryEnabled,
 			memoryAgentWrite: values.memoryAgentWrite,
+			projectFoldersEnabled: values.projectFoldersEnabled,
 		});
 			if (!keys) return full;
 			const plain = JSON.parse(full);
@@ -1388,6 +1400,26 @@ window.__ModuleLoader__.load({
 				tabTrim: '裁剪',
 				tabTeams: '团队',
 				tabMemory: '记忆',
+				tabProjects: '项目文件夹',
+				projectFoldersLabel: '启用项目文件夹',
+				projectFoldersHelp: '把前端、后端、移动端等相关目录关联到当前工作区：模型会在每个会话里看到这些目录及其访问级别（只读 / 可编辑）。关闭 = 不注入、不授权，下方的配置保留。',
+				projectFoldersOffNote: '功能已关闭：以下配置保留，但不会生效。',
+				projectFoldersEmpty: '还没有工作区。',
+				projectFoldersNone: '尚未关联文件夹。',
+				projectFoldersLoading: '正在加载…',
+				projectFoldersUnavailable: '当前宿主不提供项目文件夹。',
+				projectFoldersConflict: '项目配置已被另一处修改，已重新加载，请重试。',
+				projectFoldersPickFailed: '无法打开目录选择器。',
+				projectFoldersWriteFailed: '写入失败。',
+				projectFolderAdd: '添加文件夹',
+				projectFolderPicking: '请选择目录…',
+				projectFolderRemove: '移除',
+				projectFolderLevel: '访问级别',
+				projectLevelReadOnly: '只读',
+				projectLevelEditable: '可编辑',
+				projectFolderNative: '由 DSH 自带的项目设置添加',
+				projectFolderMain: '主目录',
+				projectChip: '项目文件夹',
 				memorySectionTitle: '记忆',
 				memoryEnabledLabel: '启用记忆',
 				memoryEnabledHelp:
@@ -1957,6 +1989,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Trim',
 				tabTeams: 'Teams',
 				tabMemory: 'Memory',
+				tabProjects: 'Project folders',
+				projectFoldersLabel: 'Enable project folders',
+				projectFoldersHelp: 'Associate related directories (frontend, backend, mobile…) with each workspace: the model sees them and their access level (read-only / editable) in every session. Off = nothing injected or granted; the settings below are kept.',
+				projectFoldersOffNote: 'The feature is off: the settings below are kept but have no effect.',
+				projectFoldersEmpty: 'No workspace yet.',
+				projectFoldersNone: 'No associated folders yet.',
+				projectFoldersLoading: 'Loading…',
+				projectFoldersUnavailable: 'Project folders are unavailable on this host.',
+				projectFoldersConflict: 'The project changed elsewhere; reloaded, please retry.',
+				projectFoldersPickFailed: 'The directory chooser is unavailable.',
+				projectFoldersWriteFailed: 'The write failed.',
+				projectFolderAdd: 'Add folder',
+				projectFolderPicking: 'Choose a directory…',
+				projectFolderRemove: 'Remove',
+				projectFolderLevel: 'Access level',
+				projectLevelReadOnly: 'Read-only',
+				projectLevelEditable: 'Editable',
+				projectFolderNative: 'Added through DSH\'s own project settings',
+				projectFolderMain: 'Main directory',
+				projectChip: 'Project folders',
 				memorySectionTitle: 'Memory',
 				memoryEnabledLabel: 'Enable memory',
 				memoryEnabledHelp:
@@ -2483,6 +2535,26 @@ window.__ModuleLoader__.load({
 				tabTrim: '裁剪',
 				tabTeams: '團隊',
 				tabMemory: '記憶',
+				tabProjects: '專案資料夾',
+				projectFoldersLabel: '啟用專案資料夾',
+				projectFoldersHelp: '把前端、後端、行動端等相關目錄關聯到目前工作區：模型會在每個工作階段看到這些目錄及其存取層級（唯讀 / 可編輯）。關閉 = 不注入、不授權，下方的設定保留。',
+				projectFoldersOffNote: '功能已關閉：以下設定保留，但不會生效。',
+				projectFoldersEmpty: '還沒有工作區。',
+				projectFoldersNone: '尚未關聯資料夾。',
+				projectFoldersLoading: '正在載入…',
+				projectFoldersUnavailable: '目前宿主不提供專案資料夾。',
+				projectFoldersConflict: '專案設定已被另一處修改，已重新載入，請重試。',
+				projectFoldersPickFailed: '無法開啟目錄選擇器。',
+				projectFoldersWriteFailed: '寫入失敗。',
+				projectFolderAdd: '新增資料夾',
+				projectFolderPicking: '請選擇目錄…',
+				projectFolderRemove: '移除',
+				projectFolderLevel: '存取層級',
+				projectLevelReadOnly: '唯讀',
+				projectLevelEditable: '可編輯',
+				projectFolderNative: '由 DSH 自帶的專案設定新增',
+				projectFolderMain: '主目錄',
+				projectChip: '專案資料夾',
 				memorySectionTitle: '記憶',
 				memoryEnabledLabel: '啟用記憶',
 				memoryEnabledHelp:
@@ -3030,6 +3102,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'トリム',
 				tabTeams: 'エージェントチーム',
 				tabMemory: 'メモリ',
+				tabProjects: 'プロジェクトフォルダー',
+				projectFoldersLabel: 'プロジェクトフォルダーを有効にする',
+				projectFoldersHelp: 'フロントエンド・バックエンド・モバイルなど関連ディレクトリを各ワークスペースに関連付けます。モデルは各セッションでこれらのディレクトリとアクセスレベル（読み取り専用 / 編集可）を認識します。オフ = 注入も許可もされません。下の設定は保持されます。',
+				projectFoldersOffNote: '機能はオフです。下の設定は保持されますが効果はありません。',
+				projectFoldersEmpty: 'ワークスペースがまだありません。',
+				projectFoldersNone: '関連付けられたフォルダーはありません。',
+				projectFoldersLoading: '読み込み中…',
+				projectFoldersUnavailable: 'このホストではプロジェクトフォルダーを利用できません。',
+				projectFoldersConflict: 'プロジェクト設定が別の場所で変更されたため再読み込みしました。もう一度お試しください。',
+				projectFoldersPickFailed: 'ディレクトリ選択を開けませんでした。',
+				projectFoldersWriteFailed: '書き込みに失敗しました。',
+				projectFolderAdd: 'フォルダーを追加',
+				projectFolderPicking: 'ディレクトリを選択…',
+				projectFolderRemove: '削除',
+				projectFolderLevel: 'アクセスレベル',
+				projectLevelReadOnly: '読み取り専用',
+				projectLevelEditable: '編集可',
+				projectFolderNative: 'DSH 自身のプロジェクト設定で追加',
+				projectFolderMain: 'メインディレクトリ',
+				projectChip: 'プロジェクトフォルダー',
 				memorySectionTitle: 'メモリ',
 				memoryEnabledLabel: 'メモリを有効化',
 				memoryEnabledHelp:
@@ -3572,6 +3664,26 @@ window.__ModuleLoader__.load({
 				tabTrim: '트림',
 				tabTeams: '에이전트 팀',
 				tabMemory: '메모리',
+				tabProjects: '프로젝트 폴더',
+				projectFoldersLabel: '프로젝트 폴더 사용',
+				projectFoldersHelp: '프런트엔드·백엔드·모바일 등 관련 디렉터리를 각 작업 공간에 연결합니다. 모델은 모든 세션에서 해당 디렉터리와 접근 수준(읽기 전용 / 편집 가능)을 봅니다. 끄면 주입·허가가 없으며 아래 설정은 유지됩니다.',
+				projectFoldersOffNote: '기능이 꺼져 있습니다. 아래 설정은 유지되지만 효과가 없습니다.',
+				projectFoldersEmpty: '아직 작업 공간이 없습니다.',
+				projectFoldersNone: '연결된 폴더가 없습니다.',
+				projectFoldersLoading: '불러오는 중…',
+				projectFoldersUnavailable: '이 호스트에서는 프로젝트 폴더를 사용할 수 없습니다.',
+				projectFoldersConflict: '프로젝트 설정이 다른 곳에서 변경되어 다시 불러왔습니다. 다시 시도하세요.',
+				projectFoldersPickFailed: '디렉터리 선택기를 열 수 없습니다.',
+				projectFoldersWriteFailed: '쓰기에 실패했습니다.',
+				projectFolderAdd: '폴더 추가',
+				projectFolderPicking: '디렉터리 선택 중…',
+				projectFolderRemove: '제거',
+				projectFolderLevel: '접근 수준',
+				projectLevelReadOnly: '읽기 전용',
+				projectLevelEditable: '편집 가능',
+				projectFolderNative: 'DSH 자체 프로젝트 설정에서 추가됨',
+				projectFolderMain: '기본 디렉터리',
+				projectChip: '프로젝트 폴더',
 				memorySectionTitle: '메모리',
 				memoryEnabledLabel: '메모리 사용',
 				memoryEnabledHelp:
@@ -4106,6 +4218,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Trim',
 				tabTeams: 'Agent-Teams',
 				tabMemory: 'Speicher',
+				tabProjects: 'Projektordner',
+				projectFoldersLabel: 'Projektordner aktivieren',
+				projectFoldersHelp: 'Verknüpfen Sie verwandte Verzeichnisse (Frontend, Backend, Mobile …) mit jedem Workspace: Das Modell sieht sie in jeder Sitzung mit ihrer Zugriffsstufe (schreibgeschützt / bearbeitbar). Aus = nichts wird injiziert oder gewährt; die Einstellungen unten bleiben erhalten.',
+				projectFoldersOffNote: 'Die Funktion ist aus: Die Einstellungen unten bleiben erhalten, haben aber keine Wirkung.',
+				projectFoldersEmpty: 'Noch kein Workspace.',
+				projectFoldersNone: 'Noch keine verknüpften Ordner.',
+				projectFoldersLoading: 'Wird geladen …',
+				projectFoldersUnavailable: 'Projektordner sind auf diesem Host nicht verfügbar.',
+				projectFoldersConflict: 'Das Projekt wurde anderswo geändert; neu geladen, bitte erneut versuchen.',
+				projectFoldersPickFailed: 'Die Verzeichnisauswahl ist nicht verfügbar.',
+				projectFoldersWriteFailed: 'Das Schreiben ist fehlgeschlagen.',
+				projectFolderAdd: 'Ordner hinzufügen',
+				projectFolderPicking: 'Verzeichnis wählen …',
+				projectFolderRemove: 'Entfernen',
+				projectFolderLevel: 'Zugriffsstufe',
+				projectLevelReadOnly: 'Schreibgeschützt',
+				projectLevelEditable: 'Bearbeitbar',
+				projectFolderNative: 'Über DSHs eigene Projekteinstellungen hinzugefügt',
+				projectFolderMain: 'Hauptverzeichnis',
+				projectChip: 'Projektordner',
 				memorySectionTitle: 'Speicher',
 				memoryEnabledLabel: 'Speicher aktivieren',
 				memoryEnabledHelp:
@@ -4643,6 +4775,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Recorte',
 				tabTeams: 'Equipos',
 				tabMemory: 'Memoria',
+				tabProjects: 'Carpetas del proyecto',
+				projectFoldersLabel: 'Activar carpetas del proyecto',
+				projectFoldersHelp: 'Asocia directorios relacionados (frontend, backend, móvil…) con cada espacio de trabajo: el modelo los ve en cada sesión con su nivel de acceso (solo lectura / editable). Desactivado = no se inyecta ni concede nada; la configuración de abajo se conserva.',
+				projectFoldersOffNote: 'La función está desactivada: la configuración de abajo se conserva, pero no tiene efecto.',
+				projectFoldersEmpty: 'Aún no hay espacios de trabajo.',
+				projectFoldersNone: 'Aún no hay carpetas asociadas.',
+				projectFoldersLoading: 'Cargando…',
+				projectFoldersUnavailable: 'Las carpetas del proyecto no están disponibles en este host.',
+				projectFoldersConflict: 'El proyecto cambió en otro lugar; se recargó, inténtalo de nuevo.',
+				projectFoldersPickFailed: 'No se pudo abrir el selector de directorios.',
+				projectFoldersWriteFailed: 'La escritura falló.',
+				projectFolderAdd: 'Añadir carpeta',
+				projectFolderPicking: 'Elige un directorio…',
+				projectFolderRemove: 'Quitar',
+				projectFolderLevel: 'Nivel de acceso',
+				projectLevelReadOnly: 'Solo lectura',
+				projectLevelEditable: 'Editable',
+				projectFolderNative: 'Añadida desde la configuración de proyecto propia de DSH',
+				projectFolderMain: 'Directorio principal',
+				projectChip: 'Carpetas del proyecto',
 				memorySectionTitle: 'Memoria',
 				memoryEnabledLabel: 'Activar memoria',
 				memoryEnabledHelp:
@@ -5181,6 +5333,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Élagage',
 				tabTeams: 'Agent Teams',
 				tabMemory: 'Mémoire',
+				tabProjects: 'Dossiers du projet',
+				projectFoldersLabel: 'Activer les dossiers du projet',
+				projectFoldersHelp: 'Associez les répertoires liés (frontend, backend, mobile…) à chaque espace de travail : le modèle les voit dans chaque session avec leur niveau d\'accès (lecture seule / modifiable). Désactivé = rien n\'est injecté ni accordé ; les réglages ci-dessous sont conservés.',
+				projectFoldersOffNote: 'La fonction est désactivée : les réglages ci-dessous sont conservés mais sans effet.',
+				projectFoldersEmpty: 'Aucun espace de travail pour l\'instant.',
+				projectFoldersNone: 'Aucun dossier associé pour l’instant.',
+				projectFoldersLoading: 'Chargement…',
+				projectFoldersUnavailable: 'Les dossiers du projet ne sont pas disponibles sur cet hôte.',
+				projectFoldersConflict: 'Le projet a été modifié ailleurs ; rechargé, veuillez réessayer.',
+				projectFoldersPickFailed: 'Impossible d’ouvrir le sélecteur de répertoire.',
+				projectFoldersWriteFailed: 'L\'écriture a échoué.',
+				projectFolderAdd: 'Ajouter un dossier',
+				projectFolderPicking: 'Choisir un répertoire…',
+				projectFolderRemove: 'Retirer',
+				projectFolderLevel: 'Niveau d\'accès',
+				projectLevelReadOnly: 'Lecture seule',
+				projectLevelEditable: 'Modifiable',
+				projectFolderNative: 'Ajouté via les réglages de projet natifs de DSH',
+				projectFolderMain: 'Répertoire principal',
+				projectChip: 'Dossiers du projet',
 				memorySectionTitle: 'Mémoire',
 				memoryEnabledLabel: 'Activer la mémoire',
 				memoryEnabledHelp:
@@ -5719,6 +5891,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Trim',
 				tabTeams: 'Agent Teams',
 				tabMemory: 'Memoria',
+				tabProjects: 'Cartelle del progetto',
+				projectFoldersLabel: 'Attiva le cartelle del progetto',
+				projectFoldersHelp: 'Associa le directory correlate (frontend, backend, mobile…) a ciascuno spazio di lavoro: il modello le vede in ogni sessione con il relativo livello di accesso (sola lettura / modificabile). Disattivato = nulla viene iniettato o concesso; le impostazioni qui sotto restano.',
+				projectFoldersOffNote: 'La funzione è disattivata: le impostazioni qui sotto restano ma non hanno effetto.',
+				projectFoldersEmpty: 'Ancora nessuno spazio di lavoro.',
+				projectFoldersNone: 'Ancora nessuna cartella associata.',
+				projectFoldersLoading: 'Caricamento…',
+				projectFoldersUnavailable: 'Le cartelle del progetto non sono disponibili su questo host.',
+				projectFoldersConflict: 'Il progetto è stato modificato altrove; ricaricato, riprova.',
+				projectFoldersPickFailed: 'Impossibile aprire il selettore di directory.',
+				projectFoldersWriteFailed: 'La scrittura non è riuscita.',
+				projectFolderAdd: 'Aggiungi cartella',
+				projectFolderPicking: 'Scegli una directory…',
+				projectFolderRemove: 'Rimuovi',
+				projectFolderLevel: 'Livello di accesso',
+				projectLevelReadOnly: 'Sola lettura',
+				projectLevelEditable: 'Modificabile',
+				projectFolderNative: 'Aggiunta tramite le impostazioni di progetto native di DSH',
+				projectFolderMain: 'Directory principale',
+				projectChip: 'Cartelle del progetto',
 				memorySectionTitle: 'Memoria',
 				memoryEnabledLabel: 'Attiva memoria',
 				memoryEnabledHelp:
@@ -6257,6 +6449,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Corte',
 				tabTeams: 'Agent Teams',
 				tabMemory: 'Memória',
+				tabProjects: 'Pastas do projeto',
+				projectFoldersLabel: 'Ativar pastas do projeto',
+				projectFoldersHelp: 'Associe diretórios relacionados (frontend, backend, mobile…) a cada espaço de trabalho: o modelo os vê em cada sessão com o nível de acesso (somente leitura / editável). Desativado = nada é injetado ou concedido; as configurações abaixo são mantidas.',
+				projectFoldersOffNote: 'O recurso está desativado: as configurações abaixo são mantidas, mas não têm efeito.',
+				projectFoldersEmpty: 'Ainda não há espaços de trabalho.',
+				projectFoldersNone: 'Ainda não há pastas associadas.',
+				projectFoldersLoading: 'Carregando…',
+				projectFoldersUnavailable: 'As pastas do projeto não estão disponíveis neste host.',
+				projectFoldersConflict: 'O projeto foi alterado em outro lugar; recarregado, tente novamente.',
+				projectFoldersPickFailed: 'Não foi possível abrir o seletor de diretórios.',
+				projectFoldersWriteFailed: 'A gravação falhou.',
+				projectFolderAdd: 'Adicionar pasta',
+				projectFolderPicking: 'Escolha um diretório…',
+				projectFolderRemove: 'Remover',
+				projectFolderLevel: 'Nível de acesso',
+				projectLevelReadOnly: 'Somente leitura',
+				projectLevelEditable: 'Editável',
+				projectFolderNative: 'Adicionada pelas configurações de projeto nativas do DSH',
+				projectFolderMain: 'Diretório principal',
+				projectChip: 'Pastas do projeto',
 				memorySectionTitle: 'Memória',
 				memoryEnabledLabel: 'Ativar memória',
 				memoryEnabledHelp:
@@ -6795,6 +7007,26 @@ window.__ModuleLoader__.load({
 				tabTrim: 'Обрезка',
 				tabTeams: 'Agent Teams',
 				tabMemory: 'Память',
+				tabProjects: 'Папки проекта',
+				projectFoldersLabel: 'Включить папки проекта',
+				projectFoldersHelp: 'Свяжите связанные каталоги (frontend, backend, mobile…) с каждым рабочим пространством: модель видит их в каждом сеансе вместе с уровнем доступа (только чтение / редактируемый). Выкл. = ничего не внедряется и не разрешается; настройки ниже сохраняются.',
+				projectFoldersOffNote: 'Функция выключена: настройки ниже сохраняются, но не действуют.',
+				projectFoldersEmpty: 'Рабочих пространств пока нет.',
+				projectFoldersNone: 'Связанных папок пока нет.',
+				projectFoldersLoading: 'Загрузка…',
+				projectFoldersUnavailable: 'Папки проекта недоступны на этом хосте.',
+				projectFoldersConflict: 'Проект изменён в другом месте; перезагружено, повторите попытку.',
+				projectFoldersPickFailed: 'Не удалось открыть выбор каталога.',
+				projectFoldersWriteFailed: 'Запись не удалась.',
+				projectFolderAdd: 'Добавить папку',
+				projectFolderPicking: 'Выберите каталог…',
+				projectFolderRemove: 'Убрать',
+				projectFolderLevel: 'Уровень доступа',
+				projectLevelReadOnly: 'Только чтение',
+				projectLevelEditable: 'Редактируемый',
+				projectFolderNative: 'Добавлено средствами проектов DSH',
+				projectFolderMain: 'Основной каталог',
+				projectChip: 'Папки проекта',
 				memorySectionTitle: 'Память',
 				memoryEnabledLabel: 'Включить память',
 				memoryEnabledHelp:
@@ -9672,7 +9904,313 @@ window.__ModuleLoader__.load({
 		 *  rides along so a stale edit is a 409 the user sees, not a silent
 		 *  overwrite. A batch sends its per-row requests one after another (the
 		 *  store has a single writer) and reports how many rows failed. */
-		function MemoryManager({ id, active, t }) {
+	/** Access levels of a project folder (host/project-folders/model.js `FOLDER_LEVELS`). */
+	const PROJECT_FOLDER_LEVELS = ['read-only', 'editable'];
+	const PROJECT_LEVEL_KEYS = {
+		'read-only': 'projectLevelReadOnly',
+		editable: 'projectLevelEditable',
+	};
+	const PROJECT_ROUTES = {
+		collection: 'projects',
+		pick: 'projects/pick',
+		folders: 'projects/folders',
+	};
+	// A tab the central panel should open on, asked for before or while the
+	// page is mounted (the session-header project chip). `version` changes on
+	// every request so the page re-renders and takes the pending value.
+	const panelTabRequest = { value: null, version: 0 };
+	const subscribePanelTabRequest = (listener) => {
+		const listeners = panelTabRequest.listeners ?? new Set();
+		panelTabRequest.listeners = listeners;
+		listeners.add(listener);
+		return () => listeners.delete(listener);
+	};
+	const requestPanelTab = (tab) => {
+		panelTabRequest.value = tab;
+		panelTabRequest.version += 1;
+		for (const listener of panelTabRequest.listeners ?? []) listener();
+	};
+
+	/**
+	 * Session-header chip: the open session's project (main directory plus
+	 * associated folders with their levels) in a tooltip, the folder count as
+	 * its text, and a click that opens the panel's Project folders tab.
+	 * Renders nothing while the feature is off, unready, or the session has
+	 * no workspace (the session route answers `project: null`).
+	 */
+	function ProjectFoldersChip({ sessionId, t, openProjects }) {
+		const [project, setProject] = React.useState(null);
+		React.useEffect(() => {
+			let cancelled = false;
+			setProject(null);
+			if (typeof sessionId !== 'string' || sessionId === '') return undefined;
+			void (async () => {
+				const reply = await api.get(
+					`projects/session?sessionId=${encodeURIComponent(sessionId)}`,
+				);
+				if (cancelled) return;
+				setProject(reply?.ok && reply.value?.project ? reply.value.project : null);
+			})();
+			return () => {
+				cancelled = true;
+			};
+		}, [sessionId]);
+		if (!project) return null;
+		const folders = Array.isArray(project.folders) ? project.folders : [];
+		const line = (folder) =>
+			`${folder.path} — ${t(PROJECT_LEVEL_KEYS[folder.level] ?? 'projectLevelReadOnly')}`;
+		return h(
+			'button',
+			{
+				type: 'button',
+				'data-dsh-switchman': 'project-folders',
+				title: [project.mainPath, ...folders.map(line)].join('\n'),
+				onClick: openProjects,
+				style: {
+					border: 'none',
+					borderRadius: 'var(--dsw-radius-xs)',
+					background: 'var(--dsw-alias-interactive-bg-hover, transparent)',
+					height: '22px',
+					color: 'var(--dsw-alias-label-tertiary)',
+					whiteSpace: 'nowrap',
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: '4px',
+					padding: '0 8px',
+					fontSize: '12px',
+					lineHeight: '22px',
+					flex: 'none',
+					cursor: 'pointer',
+				},
+			},
+			`${t('projectChip')} · ${folders.length}`,
+		);
+	}
+
+	/**
+	 * Project folders manager: every workspace with its associated folders and
+	 * access levels. Each change is written at once through the project routes
+	 * (like the memory manager); the `expected` stamp is the record's `updated`.
+	 * A native folder (0.4 environment resource) is listed but not editable here.
+	 */
+	function ProjectsPanel({ id, active, enabled, t }) {
+		const [rows, setRows] = React.useState([]);
+		const [loadState, setLoadState] = React.useState('idle');
+		const [error, setError] = React.useState('');
+		// `add:<workspaceId>` while a folder is being chosen or added for it;
+		// `row:<workspaceId>:<path>` while one folder's level or membership is written.
+		const [busy, setBusy] = React.useState({});
+		const alive = React.useRef(true);
+		React.useEffect(() => {
+			alive.current = true;
+			return () => {
+				alive.current = false;
+			};
+		}, []);
+
+		const load = React.useCallback(async () => {
+			setLoadState('loading');
+			const reply = await api.get(PROJECT_ROUTES.collection);
+			if (!alive.current) return;
+			if (!reply.ok || !Array.isArray(reply.value?.projects)) {
+				setLoadState('failed');
+				setError(t('projectFoldersUnavailable'));
+				return;
+			}
+			setError('');
+			setRows(reply.value.projects);
+			setLoadState('ready');
+		}, [t]);
+		React.useEffect(() => {
+			if (active && loadState === 'idle') void load();
+		}, [active, loadState, load]);
+
+		const setBusyKey = (key, on) =>
+			setBusy((previous) => {
+				const next = { ...previous };
+				if (on) next[key] = true;
+				else delete next[key];
+				return next;
+			});
+		const replace = (project) => {
+			if (!project) return;
+			setRows((previous) => previous.map((row) => (row.workspace.id === project.workspace.id ? project : row)));
+		};
+		const fail = (reply, fallback) => {
+			// The host routes answer `{ error, code }`; `message` is accepted
+			// for a reply from any other DSH layer.
+			const detail = reply?.value?.error ?? reply?.value?.message;
+			setError(
+				reply?.status === 409
+					? t('projectFoldersConflict')
+					: typeof detail === 'string' && detail !== ''
+						? detail
+						: fallback,
+			);
+			if (reply?.status === 409) void load();
+		};
+		const addFolder = async (project) => {
+			const key = `add:${project.workspace.id}`;
+			setBusyKey(key, true);
+			setError('');
+			try {
+const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.workspace.id });
+				if (!alive.current) return;
+				if (!picked.ok || typeof picked.value?.ticket !== 'string') {
+					fail(picked, t('projectFoldersPickFailed'));
+					return;
+				}
+				const added = await api.post(PROJECT_ROUTES.folders, {
+					workspaceId: project.workspace.id,
+					ticket: picked.value.ticket,
+					expected: project.updated,
+				});
+				if (!alive.current) return;
+				if (!added.ok || !added.value?.project) {
+					fail(added, t('projectFoldersWriteFailed'));
+					return;
+				}
+				replace(added.value.project);
+			} finally {
+				if (alive.current) setBusyKey(key, false);
+			}
+		};
+		const setLevel = async (project, folder, level) => {
+			const key = `row:${project.workspace.id}:${folder.path}`;
+			setBusyKey(key, true);
+			setError('');
+			try {
+				const reply = await api.put(PROJECT_ROUTES.folders, {
+					workspaceId: project.workspace.id,
+					path: folder.path,
+					level,
+					expected: project.updated,
+				});
+				if (!alive.current) return;
+				if (!reply.ok || !reply.value?.project) fail(reply, t('projectFoldersWriteFailed'));
+				else replace(reply.value.project);
+			} finally {
+				if (alive.current) setBusyKey(key, false);
+			}
+		};
+		const removeFolder = async (project, folder) => {
+			const key = `row:${project.workspace.id}:${folder.path}`;
+			setBusyKey(key, true);
+			setError('');
+			try {
+				const query = new URLSearchParams({
+					workspaceId: project.workspace.id,
+					path: folder.path,
+					expected: String(project.updated),
+				});
+				const reply = await api.delete(`${PROJECT_ROUTES.folders}?${query}`);
+				if (!alive.current) return;
+				if (!reply.ok || !reply.value?.project) fail(reply, t('projectFoldersWriteFailed'));
+				else replace(reply.value.project);
+			} finally {
+				if (alive.current) setBusyKey(key, false);
+			}
+		};
+
+		const muted = (text) => h('p', { key: text, style: { ...STYLE.rowHelp, margin: 0 } }, text);
+		const section = (projectId, children) =>
+			h(
+				'div',
+				{
+					key: projectId,
+					id: `${id}-${projectId}`,
+					style: { ...STYLE.poolCard, display: 'grid', gap: 8 },
+				},
+				...children,
+			);
+		const row = (project, folder, index) => {
+			const key = `row:${project.workspace.id}:${folder.path}`;
+			const locked = busy[key] === true;
+			const actions = folder.native
+				? [muted(t('projectFolderNative'))]
+				: [
+						h(
+							'select',
+							{
+								key: 'level',
+								'aria-label': t('projectFolderLevel'),
+								value: folder.level,
+								disabled: locked,
+								style: STYLE.effortSelect,
+								onChange: (event) => void setLevel(project, folder, event.target.value),
+							},
+							...PROJECT_FOLDER_LEVELS.map((level) =>
+								h('option', { key: level, value: level }, t(PROJECT_LEVEL_KEYS[level])),
+							),
+						),
+						h(
+							'button',
+							{
+								key: 'remove',
+								type: 'button',
+								disabled: locked,
+								style: STYLE.buttonSecondary,
+								onClick: () => void removeFolder(project, folder),
+							},
+							t('projectFolderRemove'),
+						),
+					];
+			return h(
+				'div',
+				{
+					key: `${key}:${index}`,
+					style: { ...STYLE.poolRow, gridTemplateColumns: '1fr auto' },
+				},
+				h('span', { key: 'path', style: STYLE.poolRowLabel, title: folder.path }, folder.path),
+				h('span', { key: 'actions', style: STYLE.poolRowActions }, ...actions),
+			);
+		};
+		const projectCard = (project) => {
+			const workspaceId = project.workspace.id;
+			const adding = busy[`add:${workspaceId}`] === true;
+			return section(workspaceId, [
+				h('h4', { key: 'title', style: STYLE.poolCardTitle }, project.workspace.title || workspaceId),
+				h(
+					'p',
+					{ key: 'main', style: STYLE.poolCardDesc, title: project.mainPath },
+					`${t('projectFolderMain')}: ${project.mainPath}`,
+				),
+				...(project.folders.length === 0 ? [muted(t('projectFoldersNone'))] : project.folders.map((folder, index) => row(project, folder, index))),
+				h(
+					'div',
+					{ key: 'actions', style: STYLE.poolActions },
+					h(
+						'button',
+						{
+							type: 'button',
+							disabled: adding,
+							style: adding ? STYLE.buttonDisabled : STYLE.buttonSecondary,
+							onClick: () => void addFolder(project),
+						},
+						adding ? t('projectFolderPicking') : t('projectFolderAdd'),
+					),
+				),
+			]);
+		};
+
+		return h(
+			'div',
+			{ id, style: { display: 'grid', gap: 10 } },
+			loadState === 'failed'
+				? h('p', { role: 'alert', style: STYLE.messageError }, error)
+				: loadState === 'loading' && rows.length === 0
+					? muted(t('projectFoldersLoading'))
+					: rows.length === 0
+						? muted(t('projectFoldersEmpty'))
+						: rows.map(projectCard),
+			!enabled && loadState === 'ready' ? muted(t('projectFoldersOffNote')) : null,
+			error !== '' && loadState !== 'failed'
+				? h('p', { role: 'alert', style: STYLE.messageError }, error)
+				: null,
+		);
+	}
+
+	function MemoryManager({ id, active, t }) {
 			const [projects, setProjects] = React.useState([]);
 			const [project, setProject] = React.useState('global');
 			const [rows, setRows] = React.useState([]);
@@ -10930,7 +11468,7 @@ window.__ModuleLoader__.load({
 		 * shipped settings pages' save/conflict model. Pool and ranking
 		 * candidates come from the live model catalog, refreshed whenever the
 		 * Host's adapter set changes. */
-		function SwitchmanSettingsPage({ t, locale, setUiLocale }) {
+	function SwitchmanSettingsPage({ t, locale, setUiLocale }) {
 		// Re-render on UI-language switches (drives t() and the suggestion).
 		React.useSyncExternalStore(
 			(fn) => locale.subscribe(fn),
@@ -10959,6 +11497,18 @@ window.__ModuleLoader__.load({
 		/** Active settings tab: in-memory only, never persisted (the
 		 * Host stores settings, not view state). */
 		const [activeTab, setActiveTab] = React.useState(TAB_GROUPS[0].id);
+		// A tab requested by the session-header project chip, taken once per
+		// request (the version subscription also covers an already-open page).
+		const tabRequestVersion = React.useSyncExternalStore(
+			subscribePanelTabRequest,
+			() => panelTabRequest.version,
+		);
+		React.useEffect(() => {
+			const requested = panelTabRequest.value;
+			if (requested === null) return;
+			panelTabRequest.value = null;
+			setActiveTab(requested);
+		}, [tabRequestVersion]);
 		// Dirty flag of the MCP tab, which owns its own draft (see McpPanel).
 		const [mcpDirty, setMcpDirty] = React.useState(false);
 		/** Last whitelist sync status from the Host config answer: null when
@@ -11528,6 +12078,7 @@ window.__ModuleLoader__.load({
 			editFeedbackEnabled: values.editFeedbackEnabled,
 			memoryEnabled: values.memoryEnabled,
 			memoryAgentWrite: values.memoryAgentWrite,
+			projectFoldersEnabled: values.projectFoldersEnabled,
 		};
 			// Per-tab save (scope B): only the ACTIVE tab's fields are written;
 			// every other field in the payload is the Host's own snapshot, so
@@ -13792,10 +14343,43 @@ window.__ModuleLoader__.load({
 				t,
 			}),
 		),
-			h(
-				'div',
-				{
-					// The MCP and Skills tabs save on their own, so while one
+		h(
+			'div',
+			{
+				role: 'tabpanel',
+				id: `${headingId}-panel-projects`,
+				'aria-labelledby': `${headingId}-tab-projects`,
+				style: activeTab === 'projects' ? STYLE.panel : STYLE.panelHidden,
+			},
+			h(SettingsRow, {
+				key: 'projectFoldersEnabled',
+				id: `${headingId}-projectFoldersEnabled`,
+				label: t('projectFoldersLabel'),
+				help: t('projectFoldersHelp'),
+				control: h('input', {
+					type: 'checkbox',
+					id: `${headingId}-projectFoldersEnabled`,
+					checked: values.projectFoldersEnabled,
+					onChange: () => {
+						edit('projectFoldersEnabled', !values.projectFoldersEnabled);
+					},
+					disabled: !editable,
+					style: STYLE.checkbox,
+				}),
+				lines: [],
+			}),
+			h(ProjectsPanel, {
+				key: 'projects-manager',
+				id: `${headingId}-projects-manager`,
+				active: activeTab === 'projects',
+				enabled: values.projectFoldersEnabled,
+				t,
+			}),
+		),
+		h(
+			'div',
+			{
+				// The MCP and Skills tabs save on their own, so while one
 					// is shown the page-level bar steps aside.
 					style: activeTab === 'mcp' || activeTab === 'skills' ? STYLE.panelHidden : STYLE.saveBar,
 				},
@@ -13852,7 +14436,7 @@ window.__ModuleLoader__.load({
 		}
 
 		return {
-			inject: ['slots', 'locale'],
+			inject: ['slots', 'locale', 'layout'],
 			apply(ctx) {
 				ctx.effect(() => ctx.locale.register(NS, DICTS));
 				const baseT = ctx.locale.bind(NS);
@@ -13931,6 +14515,24 @@ window.__ModuleLoader__.load({
 				// The session scope hands the badge the standard kit: the open
 				// session's id and its live projection face (the model line),
 				// plus the sessions service for the un-retained fallback.
+				ctx.slots.inject('conversation.session.header.actions', () =>
+					ctx.slots.register(
+						{
+							name: 'conversation.session.header.actions',
+							id: 'dsh-switchman-projects',
+							order: -10,
+						},
+						(kit) =>
+							h(ProjectFoldersChip, {
+								...kit,
+								t,
+								openProjects: () => {
+									requestPanelTab('projects');
+									ctx.layout.selectPanel('dsh-switchman');
+								},
+							}),
+					),
+				);
 				ctx.slots.inject('conversation.session.header.actions', () =>
 					ctx.slots.register(
 						{

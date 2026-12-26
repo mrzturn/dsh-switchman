@@ -146,6 +146,9 @@ import { applyToolArgsSanitize } from "./host/tool-args-sanitize.js";
 // Edit-tool feedback watcher (rewrites native edit-tool miss failures into
 // self-contained corrective feedback; diagnosis-only, fail-open).
 import { applyEditFeedback } from "./host/edit-feedback.js";
+// Project folders: related directories per workspace with an access level
+// each — sandbox grants, a pre-execute guard and a tail list for the model.
+import { applyProjectFolders } from "./host/project-folders/index.js";
 
 /** Cordis plugin name. */
 const name = "dsh-switchman";
@@ -312,6 +315,9 @@ function apply(ctx, config) {
 	// Edit-feedback watcher (post-execute; fires only on already-failing
 	// edit calls; fail-open passthrough when disabled or on internal errors).
 	applyEditFeedback(ctx, config);
+	// Project folders: store, grants + guard, tail list and routes. The
+	// routes stay up while projectFoldersEnabled is off, like the memory ones.
+	applyProjectFolders(ctx, config);
 }
 
 export { apply, inject, name };

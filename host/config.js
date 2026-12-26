@@ -414,6 +414,14 @@ export const Config = z.object({
 	 *  and global entries together). 0 injects no index; the tail line
 	 *  then only points at sw_memory_list. Uncalibrated default. */
 	memoryInjectMax: z.number().min(0).max(50).default(12).volatile(),
+	/** Project folders (design:
+	 *  docs/requirements-and-design/2026-12-26-project-folders-design.md):
+	 *  related directories per workspace, each with an access level
+	 *  (read-only / editable / full). ON mounts the sandbox grants, the
+	 *  pre-execute guard and the tail list of folders; OFF mounts none of
+	 *  them, while the settings page and its routes stay available so
+	 *  folders can be prepared before switching on. */
+	projectFoldersEnabled: z.boolean().default(true).volatile(),
 	// --- Context trim: fully-automatic conversation compression ------------
 	/** Master switch for the context-trim layer (design:
 	 *  docs/requirements-and-design/2026-11-02-context-trim-port-design.md). OFF disables

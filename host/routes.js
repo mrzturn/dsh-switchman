@@ -221,6 +221,8 @@ const BOOLEAN_FIELDS = [
 	// Memory switches (mirrors the memory group in host/config.js).
 	"memoryEnabled",
 	"memoryAgentWrite",
+	// Project folders (mirrors projectFoldersEnabled in host/config.js).
+	"projectFoldersEnabled",
 ];
 /** Intent numbers carry their own schema bounds (config.js), so a
  *  negative-only coercion is too loose — these validate against each
@@ -338,7 +340,7 @@ function isJsonContentType(request) {
 }
 
 /** Whether this request comes from this machine's own browser page. */
-function isLoopbackRequest(request) {
+export function isLoopbackRequest(request) {
 	const host = request.headers?.host;
 	if (typeof host !== "string" || host === "") return false;
 	let hostUrl;

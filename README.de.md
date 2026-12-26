@@ -175,9 +175,18 @@ Auch mit nur einem Modell lohnt sich die Installation — automatisches Trimming
 
     - **Speicher** — die drei Schalter oben (aktivieren, Agent schreibt, Index-Obergrenze) werden mit der Seite gespeichert; die Speicherverwaltung darunter listet die Einträge eines Projekts in drei Ansichten (Abgelegt, Noch abzulegen, Papierkorb) mit Anheften / Bearbeiten / Vergessen, Markieren und Stapelverarbeitung, einem Anlegeformular hinter **Neuer Eintrag** neben den Ansichten (es klappt nach dem Speichern wieder zu; ein dort angelegter Eintrag ist sofort abgelegt), und speichert für sich allein.
 
-    </details>
+     </details>
 
-4. **Prüfen** — in der Session-Kopfzeile erscheint das ⚡-Abzeichen „autonome Delegation“ (daneben ◇ mit dem Modell der Session); oder das Modell einfach fragen: „Wie lautet die Überschrift des letzten Abschnitts deines System-Prompts?“ — die Antwort sollte das dsh-switchman-Regelwerk nennen.
+     <details>
+     <summary>Projektordner</summary>
+
+     ![Die dsh-switchman-Einstellungsseite, Tab Projektordner](docs/assets/tabs/projects-de.png)
+
+     - **Projektordner** — der Schalter oben wird mit der Seite gespeichert. Die Verwaltung darunter listet für jeden Workspace das Hauptverzeichnis, zugehörige Ordner und deren jeweilige Zugriffsstufe (Schreibgeschützt / Bearbeitbar); über „Ordner hinzufügen“ (nativer Verzeichnisauswahldialog), das Stufenmenü und „Entfernen“ lassen sich Ordner verwalten. Änderungen werden sofort gespeichert.
+
+     </details>
+
+ 4. **Prüfen** — in der Session-Kopfzeile erscheint das ⚡-Abzeichen „autonome Delegation“ (daneben ◇ mit dem Modell der Session); oder das Modell einfach fragen: „Wie lautet die Überschrift des letzten Abschnitts deines System-Prompts?“ — die Antwort sollte das dsh-switchman-Regelwerk nennen.
 
 **Einmalige Initialisierung von db-query** (Skript-Abhängigkeiten landen im Skill-Verzeichnis und verschmutzen das Projekt nicht):
 
@@ -212,6 +221,17 @@ Alles Folgende sind die vollständigen Werte direkt nach der Neuinstallation (ma
 Einstellungen → dsh-switchman → Tab **Speicher** (standardmäßig an: `memoryEnabled`) gibt dem Modell einen dauerhaften, dateibasierten Speicher. Einträge sind Markdown-Dateien mit YAML-Frontmatter unter `<DSH_HOME>/.dsh-switchman/memory/` — `projects/global/` für das überall Gültige und `projects/<key>/` je Projekt, wobei der Schlüssel aus dem Verzeichnisnamen des Repositories plus einem kurzen Hash des Git-common-Verzeichnisses besteht (linked Worktrees teilen ein Projekt; außerhalb eines Repositories gilt das Sitzungsverzeichnis). Jeder Eintrag hat einen Namen, einen Typ (`user`, `feedback`, `project`, `reference`, `other`), eine einzeilige Beschreibung und höchstens 4 KB Text. Solange das Feature an ist, trägt jeder Schritt einen kurzen Index der Einträge des aktuellen Projekts und der globalen — Name, Beschreibung, Typ, Herkunft und Datum, höchstens `memoryInjectMax` Zeilen (Standard `12`, `0` = keine) — und das Modell liest oder schreibt bei Bedarf mit `sw_memory_get`, `sw_memory_list`, `sw_memory_save` und `sw_memory_forget`: höchstens fünf Speicherungen pro Sitzung, und Inhalt, der nach einem Geheimnis aussieht, wird auf jedem Schreibweg abgelehnt. Ist `memoryAgentWrite` aus, ist der Speicher für den Agenten schreibgeschützt und nur dieser Tab bearbeitet.
 
 Die **Speicherverwaltung** des Tabs listet die Einträge eines Projekts in drei Ansichten — **Abgelegt** (was das Modell sieht), **Noch abzulegen** (gespeichert, aber nicht injiziert: Was das Modell schreibt, landet hier und kommt erst in den Index, wenn es auf dieser Registerkarte abgelegt wird oder eine *spätere* Sitzung denselben Eintrag erneut speichert — erneutes Speichern in derselben Sitzung zählt nicht) und der **Papierkorb** — mit einer Checkbox je Zeile: Name anklicken zeigt den Text, **Anheften** / **Bearbeiten** / **Vergessen** in der Zeile — Vergessen braucht einen zweiten Klick und verschiebt den Eintrag in den **Papierkorb**, wo er wiederhergestellt oder endgültig gelöscht wird — und neue Einträge entstehen über **Neuer Eintrag** neben den Ansichten — das Formular öffnet sich auf Wunsch, klappt nach dem Speichern zu, und ein dort angelegter Eintrag ist sofort abgelegt (nicht angeheftet). Mehrere markierte Zeilen bearbeitet die Stapelleiste auf einmal — ablegen, das Ablegen aufheben, anheften, vergessen, wiederherstellen oder endgültig löschen; Vergessen und endgültiges Löschen verlangen einen zweiten Klick, und jede Anfrage trägt den Konfliktstempel ihrer Zeile. **Bearbeiten** öffnet auch den aufbewahrten Verlauf (die letzten fünf Versionen); eine Speicherung, die mit einem anderen Schreiber wettlaufte, wird als Konflikt abgelehnt statt zu überschreiben. Jede Änderung speichert für sich und macht die Seiten-Speichernleiste nicht dirty. Neue Routen unter `/api/dsh-switchman/memory`: `projects`, `trash` und `history` (`GET`), die Collection und `status` (`POST`), `item` (`GET` / `PUT` / `DELETE`), `restore` und `purge` (`POST`).
+
+## Projektordner
+
+Einstellungen → dsh-switchman → Tab **Projektordner** (standardmäßig an: `projectFoldersEnabled`) macht dem Modell die Verzeichnisse bewusst, aus denen ein Workspace tatsächlich besteht. Ein DSH-Workspace hat ein Hauptverzeichnis, aber ein Projekt erstreckt sich oft über mehrere Repositories — das Frontend hier, die API dort, ein gemeinsam genutztes Paket woanders. Ordne diese Ordner dem Workspace zu und lege für jeden eine Zugriffsstufe fest:
+
+- **Schreibgeschützt** — das Modell sieht und liest den Ordner in jeder Session; `edit`, `write`, `apply_patch` und `ssh_download` werden darin abgewiesen, und Befehle können ihn nicht als Arbeitsverzeichnis verwenden.
+- **Bearbeitbar** — zusätzlich zu schreibgeschützt ist Schreiben erlaubt: Der Ordner wird als beschreibbare Wurzel der Session-Sandbox registriert (nach Fortsetzung oder Fork erneut), und Befehle dürfen aus ihm ausgeführt werden (`workdir` des Shell-Tools und Arbeitsverzeichnis eines neuen Terminals).
+
+Jede Session enthält danach eine kurze `[SWITCHMAN:PROJECT-FOLDERS]`-Zeile mit dem Hauptverzeichnis und der Stufe jedes Ordners; Subagents übernehmen sie. Der Schalter wird mit der Seite gespeichert, die Liste darunter separat — **Ordner hinzufügen** öffnet den nativen Verzeichnisauswahldialog (ein Ordner, der dem Hauptverzeichnis entspricht oder es enthält, wird abgewiesen), Stufenmenü und **Entfernen** schreiben sofort. Hat ein anderer Tab gleichzeitig geändert, wird die Liste neu geladen statt überschrieben. Von DSH selbst an den Workspace angehängte Ordner (Umgebungsressourcen 0.4) erscheinen als **Bearbeitbar** und dienen nur der Wahrnehmung (DSH hängt sie selbst an; ihre Stufe wird hier nicht geändert). Das **Projektordner · N**-Abzeichen in der Session-Kopfzeile zeigt die Ordner der geöffneten Session (mit Pfaden und Stufen beim Überfahren) und öffnet diesen Tab.
+
+Bekannte Einschränkungen: Die zwei Stufen bauen auf DSHs Alles-oder-nichts-Schreibwurzeln und den eigenen Schutzmaßnahmen des Plugins auf. Daher werden `cd <folder> && …` in einem Befehlstext, eine Shell-Umleitung oder `tee` in den Ordner, roher Dateisystemzugriff aus `cua_run_code` und die Windows-Prozessisolation bei **Schreibgeschützt** nicht verhindert; unbekannte MCP- oder Plugin-Tools liegen außerhalb der Guards; Sessions, deren Host ein eigenes Arbeitsverzeichnis festlegt, erhalten weder Grants noch Guards.
 
 ## Skills
 

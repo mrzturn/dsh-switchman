@@ -483,10 +483,27 @@
 		'mcp-inventory': MCP_INVENTORY,
 		skills: SKILLS,
 		// Memory manager: one synthetic project beside global, two entries.
-		projects: {
+		// Keyed with the `memory/` prefix: the project-folders collection below
+		// also ends in `projects`, and the fetch mock keys by path suffix.
+		'memory/projects': {
 			projects: [
 				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '', global: true },
 				{ key: 'demo-project-0123456789abcdef', path: '/home/demo/project', lastCwd: '/home/demo/project', lastSeenAt: '2026-12-25T12:00:00+08:00', global: false },
+			],
+		},
+		// Project folders: the demo workspace with one editable related folder
+		// and one DSH-native (0.4) resource.
+		projects: {
+			projects: [
+				{
+					workspace: { id: 'ws-demo', title: 'demo-project' },
+					mainPath: '/home/demo/project',
+					folders: [
+						{ path: '/home/demo/api', level: 'editable', native: false },
+						{ path: '/home/demo/docs', level: 'editable', native: true },
+					],
+					updated: 1,
+				},
 			],
 		},
 		memory: {
@@ -497,10 +514,10 @@
 		},
 	};
 	window.fetch = async (url) => {
-		const resource = String(url)
-			.split('?')[0]
-			.split('/')
-			.pop();
+		const resourcePath = String(url).split('?')[0];
+		const resource = /\/memory\/projects$/.test(resourcePath)
+			? 'memory/projects'
+			: resourcePath.split('/').pop();
 		const own = Object.prototype.hasOwnProperty.call(ROUTES, resource);
 		const body = own ? ROUTES[resource] : {};
 		return { ok: true, status: 200, json: async () => body };

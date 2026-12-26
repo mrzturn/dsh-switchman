@@ -175,9 +175,18 @@ Só um modelo? Ainda vale a pena instalar — trim automático, controle do nív
 
     - **Memória** — os três interruptores no topo (ativar, gravação do agente, limite do índice) salvam com a página; o gerenciador de memória abaixo lista as memórias de um projeto em três vistas (arquivadas, para arquivar, lixeira) com fixar / editar / esquecer, seleção e processamento em lote, um formulário de criação que **Nova memória** abre ao lado das vistas e que se recolhe depois de salvar (uma memória criada ali é arquivada na hora), e salva por conta própria.
 
-    </details>
+     </details>
 
-4. **Verifique** — no cabeçalho da sessão aparece o badge ⚡ “Delegação autônoma” (ao lado, o ◇ mostra o modelo da sessão atual); ou pergunte direto ao modelo “qual é o título da última seção do seu system prompt?” — a resposta deve mencionar a doutrina dsh-switchman.
+     <details>
+     <summary>Pastas do projeto</summary>
+
+     ![A página de configurações do dsh-switchman, aba Pastas do projeto](docs/assets/tabs/projects-pt.png)
+
+     - **Pastas do projeto** — o interruptor no topo é salvo com a página; o gerenciador abaixo lista, para cada workspace, o diretório principal, as pastas associadas e o nível de acesso de cada uma (Somente leitura / Editável). É possível adicionar pastas por workspace com «Adicionar pasta» (seletor de diretório nativo) e gerenciá-las pelo menu de nível e «Remover»; as alterações são salvas na hora.
+
+     </details>
+
+ 4. **Verifique** — no cabeçalho da sessão aparece o badge ⚡ “Delegação autônoma” (ao lado, o ◇ mostra o modelo da sessão atual); ou pergunte direto ao modelo “qual é o título da última seção do seu system prompt?” — a resposta deve mencionar a doutrina dsh-switchman.
 
 **Inicialização do db-query no primeiro uso** (as dependências dos scripts vivem dentro do diretório da skill, sem sujar o projeto):
 
@@ -212,6 +221,17 @@ Estes são todos os valores logo depois de uma instalação nova (fonte autorita
 Configurações → dsh-switchman → aba **Memória** (ativada por padrão: `memoryEnabled`) dá ao modelo uma memória duradoura baseada em arquivos. As memórias são arquivos Markdown com frontmatter YAML sob `<DSH_HOME>/.dsh-switchman/memory/` — `projects/global/` para o que vale em todo lugar e `projects/<key>/` por projeto, sendo a chave o nome do diretório do repositório mais um hash curto do seu diretório common do Git (worktrees vinculados compartilham um projeto; fora de um repositório usa-se o diretório da sessão). Cada uma tem nome, tipo (`user`, `feedback`, `project`, `reference`, `other`), uma descrição de uma linha e um conteúdo de até 4 KB. Enquanto o recurso está ativado, cada passo leva um índice curto das memórias do projeto atual e globais — nome, descrição, tipo, origem e data, no máximo `memoryInjectMax` linhas (padrão `12`, `0` = nenhuma) — e o modelo lê ou grava sob demanda com `sw_memory_get`, `sw_memory_list`, `sw_memory_save` e `sw_memory_forget`: no máximo cinco gravações por sessão, e conteúdo com aparência de segredo é recusado em todo caminho de escrita. Com `memoryAgentWrite` desativado, a memória é somente leitura para o agente e só esta aba edita.
 
 O **gerenciador de memória** da aba lista as memórias de um projeto em três vistas — **Arquivadas** (o que o modelo vê), **Para arquivar** (guardado, mas não injetado: o que o modelo escreve chega aqui e só entra no índice quando é arquivado nesta aba, ou quando uma sessão *posterior* salva a mesma entrada de novo; salvar de novo na mesma sessão não conta) e a **lixeira** — com uma caixa de seleção por linha: clique num nome para ler o conteúdo, **Fixar** / **Editar** / **Esquecer** na linha — esquecer exige um segundo clique e move a entrada para a **lixeira**, onde é restaurada ou excluída definitivamente — e crie outras novas com **Nova memória** ao lado das vistas: o formulário abre quando pedido, recolhe depois de salvar e uma memória criada ali é arquivada na hora (sem fixar). Marque várias linhas e a barra de lote as trata de uma vez — arquivar, desarquivar, fixar, esquecer, restaurar ou excluir definitivamente; esquecer e excluir em lote pedem um segundo clique, e cada pedido leva o carimbo de conflito da própria linha. **Editar** também abre o histórico conservado (as últimas cinco versões); um salvamento que disputou com outro escritor é recusado como conflito em vez de sobrescrever. Cada alteração salva por si só e nunca suja o salvamento da página. Novas rotas sob `/api/dsh-switchman/memory`: `projects`, `trash` e `history` (`GET`), a coleção e `status` (`POST`), `item` (`GET` / `PUT` / `DELETE`), `restore` e `purge` (`POST`).
+
+## Pastas do projeto
+
+Configurações → dsh-switchman → aba **Pastas do projeto** (ativada por padrão: `projectFoldersEnabled`) informa ao modelo quais diretórios um workspace realmente abrange. Um workspace do DSH tem um diretório principal, mas um projeto costuma envolver vários repositórios — o frontend aqui, a API ali, um pacote compartilhado em outro lugar. Associe essas pastas ao workspace e defina um nível de acesso para cada uma:
+
+- **Somente leitura** — o modelo vê e pode ler a pasta em todas as sessões; `edit`, `write`, `apply_patch` e `ssh_download` são recusados dentro dela, e os comandos não podem usá-la como diretório de trabalho.
+- **Editável** — além de somente leitura, permite gravar: a pasta é registrada como raiz gravável do sandbox da sessão (registrada novamente após retomar ou bifurcar) e os comandos podem ser executados a partir dela (`workdir` da ferramenta shell e diretório de trabalho de um novo terminal).
+
+A partir daí, cada sessão inclui uma linha curta `[SWITCHMAN:PROJECT-FOLDERS]` com o diretório principal e o nível de cada pasta; os subagentes também a herdam. O interruptor é salvo com a página; a lista abaixo é salva separadamente — **Adicionar pasta** abre o seletor de diretório nativo (uma pasta igual ou que contenha o diretório principal é recusada), e o menu de nível e **Remover** gravam imediatamente. Se outra aba fizer uma alteração ao mesmo tempo, a lista é recarregada em vez de sobrescrita. Pastas anexadas ao workspace pelo próprio DSH (recursos de ambiente 0.4) aparecem como **Editável** apenas para conhecimento (o DSH as anexa por conta própria; o nível não é alterado aqui). O badge **Pastas do projeto · N** no cabeçalho da sessão mostra as pastas da sessão aberta (passe o cursor para ver caminhos e níveis) e abre esta aba.
+
+Limitações conhecidas: os dois níveis dependem das raízes graváveis de tudo ou nada do DSH e das proteções próprias do plugin; portanto, `cd <folder> && …` no texto de um comando, um redirecionamento do shell ou `tee` para dentro da pasta, o acesso bruto ao sistema de arquivos via `cua_run_code` e o confinamento de processos do Windows não são impedidos em **Somente leitura**; ferramentas MCP ou de plugin desconhecidas ficam fora da proteção; sessões cujo host define um diretório de trabalho próprio não recebem nem permissões nem proteções.
 
 ## Skills
 

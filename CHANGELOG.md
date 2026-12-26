@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.18.0] — 2026-12-26
+
+### Added
+
+- **Project folders: every workspace can list the related directories it really spans, each with an access level — read-only or editable — and the model sees them in every session.** A new **Project folders** tab (on by default: `projectFoldersEnabled`) shows each workspace with its main directory and its folders; **Add folder** opens the native directory chooser (a folder equal to or containing the main directory is refused; every pick is a one-time ticket bound to the real path), the level menu and **Remove** save on their own with a conflict stamp. `editable` registers the folder as a writable root of the session sandbox (commands may start in it), and a pre-execute guard refuses `edit` / `write` / `apply_patch` / `ssh_download` inside a read-only folder and a working directory inside one; subagents inherit the line, sessions with a host-pinned working directory are left untouched, and DSH-native resources (0.4) are listed as editable for awareness only. A **Project folders · N** chip in the session header shows the open session's folders and opens the tab. Routes: `GET/POST/PUT/DELETE /api/dsh-switchman/projects*` (mutations loopback-only and carrying the record's conflict stamp; a pick is bound to the workspace it was made for).
+- **项目文件夹：每个工作区都可以列出它真正覆盖的关联目录，并各自设置访问级别——只读或可编辑——模型在每个会话里都能看到。** 新增**项目文件夹**页签（默认开启：`projectFoldersEnabled`）按工作区列出主目录与关联文件夹；**添加文件夹**走原生目录选择器（等于或包含主目录的文件夹被拒绝；每次选择都是绑定真实路径的一次性票据），级别菜单与**移除**即时保存并带冲突戳。`可编辑`把文件夹注册为会话沙箱的可写根（命令可以它为工作目录）；执行前守卫拒绝在只读文件夹内使用 `edit` / `write` / `apply_patch` / `ssh_download`，以及把它用作工作目录；子代理继承该行，宿主自带工作目录的会话不受影响，DSH 原生资源（0.4）以可编辑列出、仅供感知。会话头的**项目文件夹 · N**徽标显示当前会话的文件夹并打开该页签。路由：`GET/POST/PUT/DELETE /api/dsh-switchman/projects*`（写操作仅限本机回环并须携带记录的冲突戳；目录选择票据绑定所选工作区）。
+
+### Changed
+
+- **The settings page walks twelve tabs and every README shows the Project folders tab.** The render kit pins `EXPECTED_TABS = 12` and captures `docs/assets/tabs/projects-<locale>.png`; the client plugin injects `layout` so the chip can open the panel.
+- **设置页遍历十二个页签，所有 README 新增项目文件夹页签截图。** 渲染套件固定 `EXPECTED_TABS = 12` 并截取 `docs/assets/tabs/projects-<locale>.png`；客户端插件注入 `layout`，徽标据此打开面板。
+
 ## [1.17.0] — 2026-12-25
 
 ### Added

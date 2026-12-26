@@ -10,7 +10,8 @@
     "teams": "团队",
     "mcp": "MCP",
     "skills": "技能",
-    "memory": "记忆"
+    "memory": "记忆",
+    "projects": "项目文件夹"
   },
   "en": {
     "general": "General",
@@ -23,7 +24,8 @@
     "teams": "Teams",
     "mcp": "MCP",
     "skills": "Skills",
-    "memory": "Memory"
+    "memory": "Memory",
+    "projects": "Project folders"
   },
   "zh-TW": {
     "general": "通用",
@@ -36,7 +38,8 @@
     "teams": "團隊",
     "mcp": "MCP",
     "skills": "技能",
-    "memory": "記憶"
+    "memory": "記憶",
+    "projects": "專案資料夾"
   },
   "ja": {
     "general": "一般",
@@ -49,7 +52,8 @@
     "teams": "エージェントチーム",
     "mcp": "MCP",
     "skills": "スキル",
-    "memory": "メモリ"
+    "memory": "メモリ",
+    "projects": "プロジェクトフォルダー"
   },
   "ko": {
     "general": "일반",
@@ -62,7 +66,8 @@
     "teams": "에이전트 팀",
     "mcp": "MCP",
     "skills": "스킬",
-    "memory": "메모리"
+    "memory": "메모리",
+    "projects": "프로젝트 폴더"
   },
   "de": {
     "general": "Allgemein",
@@ -75,7 +80,8 @@
     "teams": "Agent-Teams",
     "mcp": "MCP",
     "skills": "Skills",
-    "memory": "Speicher"
+    "memory": "Speicher",
+    "projects": "Projektordner"
   },
   "es": {
     "general": "General",
@@ -88,7 +94,8 @@
     "teams": "Equipos",
     "mcp": "MCP",
     "skills": "Skills",
-    "memory": "Memoria"
+    "memory": "Memoria",
+    "projects": "Carpetas del proyecto"
   },
   "fr": {
     "general": "Général",
@@ -101,7 +108,8 @@
     "teams": "Agent Teams",
     "mcp": "MCP",
     "skills": "Compétences",
-    "memory": "Mémoire"
+    "memory": "Mémoire",
+    "projects": "Dossiers du projet"
   },
   "it": {
     "general": "Generale",
@@ -114,7 +122,8 @@
     "teams": "Agent Teams",
     "mcp": "MCP",
     "skills": "Skill",
-    "memory": "Memoria"
+    "memory": "Memoria",
+    "projects": "Cartelle del progetto"
   },
   "pt": {
     "general": "Geral",
@@ -127,7 +136,8 @@
     "teams": "Agent Teams",
     "mcp": "MCP",
     "skills": "Skills",
-    "memory": "Memória"
+    "memory": "Memória",
+    "projects": "Pastas do projeto"
   },
   "ru": {
     "general": "Общие",
@@ -140,6 +150,7 @@
     "teams": "Agent Teams",
     "mcp": "MCP",
     "skills": "Навыки",
-    "memory": "Память"
+    "memory": "Память",
+    "projects": "Папки проекта"
   }
 }

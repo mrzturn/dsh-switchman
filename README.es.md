@@ -175,9 +175,18 @@ dsh-switchman es un plugin para [DeepSeek Harness](https://github.com/deepseek-a
 
     - **Memoria** — los tres interruptores de arriba (activar, escritura del agente, límite del índice) se guardan con la página; el gestor de memoria de abajo lista los recuerdos de un proyecto en tres vistas (archivados, por archivar, papelera) con fijar / editar / olvidar, selección y procesado por lotes, un formulario de creación que **Nuevo recuerdo** abre junto a las vistas y que se pliega tras guardar (un recuerdo creado ahí queda archivado de inmediato), y guarda por su cuenta.
 
-    </details>
+     </details>
 
-4. **Verificar** — en la cabecera de la sesión aparece la insignia ⚡ «delegación autónoma» (al lado, ◇ muestra el modelo de la sesión actual); o pregúntale directamente al modelo «¿cómo se titula la última sección de tu system prompt?» — debería mencionar el reglamento de dsh-switchman.
+     <details>
+     <summary>Carpetas del proyecto</summary>
+
+     ![La página de ajustes de dsh-switchman, pestaña Carpetas del proyecto](docs/assets/tabs/projects-es.png)
+
+     - **Carpetas del proyecto** — el interruptor superior se guarda con la página; el gestor de abajo enumera, para cada workspace, el directorio principal, las carpetas asociadas y el nivel de acceso de cada una (Solo lectura / Editable). Permite añadir carpetas por workspace con «Añadir carpeta» (el selector de directorios nativo) y gestionarlas con el menú de nivel y «Quitar»; los cambios se guardan al instante.
+
+     </details>
+
+ 4. **Verificar** — en la cabecera de la sesión aparece la insignia ⚡ «delegación autónoma» (al lado, ◇ muestra el modelo de la sesión actual); o pregúntale directamente al modelo «¿cómo se titula la última sección de tu system prompt?» — debería mencionar el reglamento de dsh-switchman.
 
 **Inicialización de db-query en el primer uso** (las dependencias del script se instalan dentro del directorio del skill y no ensucian el proyecto):
 
@@ -212,6 +221,17 @@ Esto es todo el conjunto de valores tras una instalación nueva (fuente autorita
 Ajustes → dsh-switchman → pestaña **Memoria** (activada por defecto: `memoryEnabled`) da al modelo una memoria duradera basada en archivos. Los recuerdos son archivos Markdown con frontmatter YAML bajo `<DSH_HOME>/.dsh-switchman/memory/` — `projects/global/` para lo que vale en todas partes y `projects/<key>/` por proyecto, siendo la clave el nombre del directorio del repositorio más un hash corto de su directorio common de Git (los worktrees enlazados comparten un proyecto; fuera de un repositorio se usa el directorio de la sesión). Cada uno tiene nombre, tipo (`user`, `feedback`, `project`, `reference`, `other`), una descripción de una línea y un contenido de hasta 4 KB. Mientras la función está activada, cada paso lleva un índice breve de los recuerdos del proyecto actual y globales — nombre, descripción, tipo, origen y fecha, como máximo `memoryInjectMax` líneas (por defecto `12`, `0` = ninguna) — y el modelo lee o escribe a demanda con `sw_memory_get`, `sw_memory_list`, `sw_memory_save` y `sw_memory_forget`: como máximo cinco guardados por sesión, y el contenido que parece un secreto se rechaza en toda ruta de escritura. Con `memoryAgentWrite` desactivado, la memoria es de solo lectura para el agente y solo esta pestaña edita.
 
 El **gestor de memoria** de la pestaña lista los recuerdos de un proyecto en tres vistas — **Archivados** (lo que ve el modelo), **Por archivar** (guardado pero no inyectado: lo que escribe el modelo aterriza aquí y solo entra en el índice cuando se archiva desde esta pestaña, o cuando una sesión *posterior* vuelve a guardar la misma entrada; volver a guardarla en la misma sesión no cuenta) y la **papelera** — con una casilla por fila: haz clic en un nombre para leer el contenido, **Fijar** / **Editar** / **Olvidar** desde la fila — olvidar exige un segundo clic y mueve la entrada a la **papelera**, donde se restaura o se elimina definitivamente — y crea otros nuevos con **Nuevo recuerdo** junto a las vistas: el formulario se abre al pedirlo, se pliega tras guardar y un recuerdo creado ahí queda archivado de inmediato (sin fijar). Marca varias filas y la barra de lote las trata a la vez — archivar, desarchivar, fijar, olvidar, restaurar o eliminar definitivamente; olvidar y eliminar por lote piden un segundo clic, y cada petición lleva el sello de conflicto de su fila. **Editar** también abre el historial conservado (las últimas cinco versiones); un guardado que compitió con otro escritor se rechaza como conflicto en lugar de sobrescribir. Cada cambio se guarda por sí solo y nunca ensucia el guardado de la página. Nuevas rutas bajo `/api/dsh-switchman/memory`: `projects`, `trash` e `history` (`GET`), la colección y `status` (`POST`), `item` (`GET` / `PUT` / `DELETE`), `restore` y `purge` (`POST`).
+
+## Carpetas del proyecto
+
+Ajustes → dsh-switchman → pestaña **Carpetas del proyecto** (activada por defecto: `projectFoldersEnabled`) permite que el modelo conozca los directorios que abarca realmente un workspace. Un workspace de DSH tiene un directorio principal, pero un proyecto suele abarcar varios repositorios: el frontend aquí, la API allí, un paquete compartido en otro sitio. Asocia esas carpetas al workspace y asigna un nivel de acceso a cada una:
+
+- **Solo lectura** — el modelo ve y puede leer la carpeta en todas las sesiones; se rechazan `edit`, `write`, `apply_patch` y `ssh_download` dentro de ella, y los comandos no pueden usarla como directorio de trabajo.
+- **Editable** — además de solo lectura, permite escribir: la carpeta se registra como raíz escribible del sandbox de la sesión (se vuelve a registrar tras reanudar o bifurcar) y los comandos pueden ejecutarse desde ella (`workdir` de la herramienta shell y directorio de trabajo de un terminal nuevo).
+
+Desde entonces, cada sesión incluye una breve línea `[SWITCHMAN:PROJECT-FOLDERS]` con el directorio principal y el nivel de cada carpeta; los subagentes también la heredan. El interruptor se guarda con la página; la lista inferior se guarda por separado: **Añadir carpeta** abre el selector de directorios nativo (se rechazan las carpetas iguales al directorio principal o que lo contengan), y el menú de nivel y **Quitar** escriben al instante. Si otra pestaña cambia algo a la vez, se vuelve a cargar en lugar de sobrescribirlo. Las carpetas que DSH adjunta por su cuenta al workspace (recursos de entorno 0.4) aparecen como **Editable** solo para conocimiento (DSH las adjunta por sí mismo; su nivel no se cambia aquí). La insignia **Carpetas del proyecto · N** de la cabecera muestra las carpetas de la sesión abierta (pasa el cursor para ver rutas y niveles) y abre esta pestaña.
+
+Limitaciones conocidas: los dos niveles se apoyan en las raíces escribibles de todo o nada de DSH y en las protecciones propias del plugin, por lo que no bloquean `cd <folder> && …` dentro del texto de un comando, una redirección del shell o un `tee` hacia la carpeta, el acceso directo al sistema de archivos desde `cua_run_code` ni el confinamiento de procesos de Windows en **Solo lectura**; las herramientas MCP o de plugin desconocidas quedan fuera de la protección; las sesiones cuyo host fija su propio directorio de trabajo no reciben ni permisos ni protecciones.
 
 ## Skills
 

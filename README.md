@@ -177,6 +177,15 @@ Worth installing even with a single model — automatic trimming, watermark cont
 
     </details>
 
+    <details>
+    <summary>Project folders</summary>
+
+   ![The dsh-switchman settings page, Project folders tab](docs/assets/tabs/projects-en.png)
+
+   - **Project folders** — the switch at the top saves with the page; the manager below lists every workspace with its main directory, its associated folders and the access level of each (read-only / editable), with **Add folder** (the native directory chooser) per workspace and a level menu plus **Remove** per folder, all saving on their own.
+
+    </details>
+
 4. **Verify** — the ⚡ "autonomous delegation" badge appears in the session header (with ◇ beside it showing the session's current model); or simply ask the model "what's the heading of the last section of your system prompt" — the answer should mention the dsh-switchman doctrine.
 
 **db-query one-time initialization** (script dependencies install inside the skill directory, nothing pollutes your project):
@@ -212,6 +221,17 @@ Everything below is the full set of defaults after a fresh install (authoritativ
 Settings → dsh-switchman → **Memory** tab (on by default: `memoryEnabled`) gives the model a durable, file-based memory. Memories are Markdown files with YAML frontmatter under `<DSH_HOME>/.dsh-switchman/memory/` — `projects/global/` for what is true everywhere and `projects/<key>/` per project, the key being the repository directory name plus a short hash of its Git common directory (linked worktrees share one project; outside a repository the session directory is used). Each has a name, a type (`user`, `feedback`, `project`, `reference`, `other`), a one-line description and a body of at most 4 KB. While the feature is on, every step carries a short index of the current project's and the global memories — name, description, type, origin and date, at most `memoryInjectMax` lines (default `12`, `0` = none) — and the model reads or writes on demand with `sw_memory_get`, `sw_memory_list`, `sw_memory_save` and `sw_memory_forget`: at most five saves per session, and content that looks like a secret is refused on every write path. With `memoryAgentWrite` off the agent's memory is read-only and only this tab edits.
 
 The tab's **memory manager** lists one project's memories in three views — **Filed** (the entries the model sees), **To file** (stored but not injected: what the model writes lands here and joins the index only once it is filed from this tab, or when a *later* session saves the same entry again — saving it again in the same session does not count; an agent rewrite of a filed entry sends it back here until it is filed again, and a status the user set is never overridden) and the **recycle bin** — one checkbox per row: click a name to read the body, **File** / **Unfile** to move an entry between the two live views, **Pin** / **Unpin** (Filed only: pinning orders the filed index, it never decides what is in it), **Edit** / **Forget** from the row — forget needs a second click and moves the entry to the **recycle bin**, where it is restored or deleted for good — and create new ones with **New memory** beside the views — the form opens on request, folds after a save, and a memory made there is filed at once, unpinned. Tick several rows and the batch bar handles them at once — file, unfile, pin, forget, restore or delete for good; the forget and delete batches ask for a second click, and every row's request carries its own conflict stamp. **Edit** also opens the kept history (the last five versions); a save that raced another writer is refused with a conflict instead of overwriting. Every change saves on its own and never dirties the page-level save. New routes under `/api/dsh-switchman/memory`: `projects`, `trash` and `history` (`GET`), the collection and `status` (`POST`), `item` (`GET` / `PUT` / `DELETE`), `restore` and `purge` (`POST`).
+
+## Project folders
+
+Settings → dsh-switchman → **Project folders** tab (on by default: `projectFoldersEnabled`) makes the model aware of the directories a workspace really spans. A DSH workspace has one main directory, but a project often lives across several repositories — the frontend here, the API there, a shared package somewhere else. Associate those folders with the workspace and give each one an access level:
+
+- **Read-only** — the model sees the folder in every session and may read it; `edit`, `write`, `apply_patch` and `ssh_download` are refused inside it, and commands cannot run with it as their working directory.
+- **Editable** — read-only plus write access: the folder is registered as a writable root of the session sandbox (re-registered after a resume or a fork) and commands may run from it (the `workdir` of the shell tool, the working directory of a new terminal).
+
+Every session then carries a short `[SWITCHMAN:PROJECT-FOLDERS]` line naming the main directory and each folder with its level, and subagents inherit it. The switch saves with the page; the list below saves on its own — **Add folder** opens the native directory chooser (a folder equal to or containing the main directory is refused), the level menu and **Remove** write at once, and a change raced by another tab is reloaded instead of overwritten. Folders that DSH itself attached to the workspace (0.4 environment resources) are listed as **editable** for awareness only (DSH attaches them itself, so their level is not changed here). In the session header, a **Project folders · N** chip shows the open session's folders (hover for the paths and levels) and opens this tab.
+
+Known limits: the two levels ride on DSH's all-or-nothing writable roots plus the plugin's own guards, so a `cd <folder> && …` inside a command text, a shell redirect or `tee` into the folder, raw filesystem access from `cua_run_code`, and the Windows process confinement are not stopped at **read-only**; unknown MCP or plugin tools are outside the guard; sessions whose host pins a working directory of their own get neither grants nor guards.
 
 ## Skills
 
