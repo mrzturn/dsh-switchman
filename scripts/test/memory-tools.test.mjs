@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GLOBAL_PROJECT, MemoryStore } from "../../host/memory/store.js";
+import { GLOBAL_PROJECT, MemoryStore, formatTimestamp } from "../../host/memory/store.js";
 import { MEMORY_AGENT_SAVES_PER_SESSION, TOOL_NAMES, applyMemoryTools, toolDefinitions } from "../../host/memory/tools.js";
 
 const configOf = ({ enabled = true, write = true } = {}) => ({
@@ -201,7 +201,12 @@ test("sw_memory_get goes project then global, renders the body, and records last
 		const get = tool(host, "sw_memory_get");
 
 		const globalHit = await get.execute({ name: "alpha" }, execAt("/repo-a"));
-		assert.equal(globalHit, "# alpha (global; type user, origin user, status filed, created 2026-01-01T08:00:00+08:00, updated 2026-01-01T08:00:00+08:00)\n\nKeep answers short.");
+		// Stamps are rendered in the process time zone: take them from the entry, never pin an offset.
+		const alpha = store.get(GLOBAL_PROJECT, "alpha");
+		assert.equal(
+			globalHit,
+			`# alpha (global; type user, origin user, status filed, created ${alpha.created}, updated ${alpha.updated})\n\nKeep answers short.`,
+		);
 		const projectWins = await get.execute({ name: "shared" }, execAt("/repo-a"));
 		assert.ok(projectWins.startsWith("# shared (project proj-a; "), projectWins);
 		const explicitGlobal = await get.execute({ name: "shared", project: "global" }, execAt("/repo-a"));
@@ -210,10 +215,11 @@ test("sw_memory_get goes project then global, renders the body, and records last
 		assert.ok(fromOutside.startsWith("# alpha (global; "), fromOutside);
 
 		clock = new Date("2026-01-03T00:00:00Z");
+		const beforeUse = store.get(GLOBAL_PROJECT, "shared");
 		await get.execute({ name: "shared", project: "global" }, execAt("/repo-a"));
 		const after = store.get(GLOBAL_PROJECT, "shared");
-		assert.equal(after.updated, "2026-01-01T08:00:00+08:00", "updated unchanged");
-		assert.equal(after.lastUsedAt, "2026-01-03T08:00:00+08:00", "lastUsedAt recorded");
+		assert.equal(after.updated, beforeUse.updated, "updated unchanged");
+		assert.equal(after.lastUsedAt, formatTimestamp(clock), "lastUsedAt recorded");
 
 		const missing = await get.execute({ name: "nope" }, execAt("/repo-a"));
 		assert.equal(missing, 'sw_memory_get: no memory named "nope" in project proj-a or global — sw_memory_list shows what exists.');
