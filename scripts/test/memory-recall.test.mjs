@@ -61,7 +61,7 @@ test("enabled with an empty store renders no payload", () => {
 test("index ranks pinned first, project before global, tags [global], caps and counts the cut", () => {
 	const root = tempRoot();
 	try {
-		let clock = new Date("2026-01-01T00:00:00Z");
+		let clock = new Date(2026, 0, 1, 12); // local noon: the rendered date stays on 2026-01-01 in every zone
 		const store = new MemoryStore({ root, now: () => clock });
 		const bump = (minutes) => { clock = new Date(clock.getTime() + minutes * 60_000); };
 		const save = (project, name, type, description, extra = {}) => {
@@ -92,7 +92,7 @@ test("index ranks pinned first, project before global, tags [global], caps and c
 test("an inbox entry is stored but never indexed; unfile empties the payload", () => {
 	const root = tempRoot();
 	try {
-		const store = new MemoryStore({ root, now: () => new Date("2026-01-01T00:00:00Z") });
+		const store = new MemoryStore({ root, now: () => new Date(2026, 0, 1, 12) });
 		store.save("proj-a", { name: "filed-note", type: "project", description: "filed by the user", body: "x", status: "filed" });
 		store.save("proj-a", { name: "agent-note", type: "project", description: "written by the agent", body: "x" });
 		store.save(GLOBAL_PROJECT, { name: "legacy-import", type: "reference", description: "imported, not yet reviewed", body: "x", origin: "import" });

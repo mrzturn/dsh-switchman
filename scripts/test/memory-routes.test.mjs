@@ -18,7 +18,8 @@ function makeStore() {
 	const root = mkdtempSync(join(tmpdir(), "sw-mem-routes-"));
 	// Noon UTC keeps the stamped date on 2026-12-25 in every time zone.
 	let seconds = 0;
-	const store = new MemoryStore({ root, now: () => new Date(Date.UTC(2026, 11, 25, 12, 0, 0) + seconds++ * 1000) });
+	// Local noon: the rendered date stays on 2026-12-25 in every process time zone.
+	const store = new MemoryStore({ root, now: () => new Date(new Date(2026, 11, 25, 12, 0, 0).getTime() + seconds++ * 1000) });
 	return { root, store };
 }
 

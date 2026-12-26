@@ -233,7 +233,8 @@ test("sw_memory_get goes project then global, renders the body, and records last
 test("sw_memory_list ranks project + global, filters by type and query, and scopes to an explicit project", async () => {
 	const root = tempRoot();
 	try {
-		const store = new MemoryStore({ root, now: () => new Date("2026-01-01T00:00:00Z") });
+		// Local noon keeps the rendered date on 2026-01-01 in every process time zone.
+		const store = new MemoryStore({ root, now: () => new Date(2026, 0, 1, 12) });
 		save(store, GLOBAL_PROJECT, "alpha", "user", "prefers concise answers");
 		save(store, "proj-a", "beta", "feedback", "always run the formatter");
 		save(store, "proj-b", "gamma", "project", "other project entry");
@@ -295,7 +296,7 @@ test("an agent save lands in the inbox, an update keeps the status, and an inbox
 test("sw_memory_list shows the filed index first and the inbox after it, newest first", async () => {
 	const root = tempRoot();
 	try {
-		let clock = new Date("2026-01-01T00:00:00Z");
+		let clock = new Date(2026, 0, 1, 12); // local noon: the rendered date stays on 2026-01-01 in every zone
 		const store = new MemoryStore({ root, now: () => clock });
 		const tick = () => {
 			clock = new Date(clock.getTime() + 60_000);
