@@ -67,9 +67,11 @@ Exit code is non-zero when any capture fails; details land in
 ## When you touch things
 
 - **New UI locale** — add the tag to `LOCALES` in `render.cjs` and its
-  output-language tag to `OUTPUT_LANGUAGE` in `mock.js`, add the output
-  paths to the root `screenshots.json`, and link them from the matching
-  README.
+  output-language tag to `OUTPUT_LANGUAGE` in `mock.js`, and link the new
+  captures from the matching README. Leave the root `screenshots.json`
+  alone: it is the plugin market's curated list, and the registry drops the
+  whole declaration above 8 images, so it stays a fixed set of six English
+  captures — never append a new locale's paths to it.
 - **New settings tab** — bump `EXPECTED_TABS`, and give the tab a
   `READY_TEXT` entry when its panel loads from a Host route (otherwise the
   shot can catch a loading state).

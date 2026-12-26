@@ -176,7 +176,9 @@ const REPO = path.resolve(KIT, '..', '..');
 const OUT = process.env.RENDER_OUT ? path.resolve(process.env.RENDER_OUT) : path.join(REPO, 'docs', 'assets', 'tabs');
 const SCALE = Number(process.env.RENDER_SCALE) || 1;
 
-// Interface locales, one capture set each — keep in sync with screenshots.json.
+// Interface locales, one capture set each — the READMEs link them. The root
+// screenshots.json is NOT kept in sync: it is the market's curated list
+// (registry cap of 8, fixed English subset).
 const LOCALES = ['zh', 'en', 'zh-TW', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'pt', 'ru'];
 // The settings page has this many tabs; a different count means the page
 // changed under the kit and every capture below is suspect.
