@@ -9,7 +9,8 @@
     "trim": "裁剪",
     "teams": "团队",
     "mcp": "MCP",
-    "skills": "技能"
+    "skills": "技能",
+    "memory": "记忆"
   },
   "en": {
     "general": "General",
@@ -21,7 +22,8 @@
     "trim": "Trim",
     "teams": "Teams",
     "mcp": "MCP",
-    "skills": "Skills"
+    "skills": "Skills",
+    "memory": "Memory"
   },
   "zh-TW": {
     "general": "通用",
@@ -33,7 +35,8 @@
     "trim": "裁剪",
     "teams": "團隊",
     "mcp": "MCP",
-    "skills": "技能"
+    "skills": "技能",
+    "memory": "記憶"
   },
   "ja": {
     "general": "一般",
@@ -45,7 +48,8 @@
     "trim": "トリム",
     "teams": "エージェントチーム",
     "mcp": "MCP",
-    "skills": "スキル"
+    "skills": "スキル",
+    "memory": "メモリ"
   },
   "ko": {
     "general": "일반",
@@ -57,7 +61,8 @@
     "trim": "트림",
     "teams": "에이전트 팀",
     "mcp": "MCP",
-    "skills": "스킬"
+    "skills": "스킬",
+    "memory": "메모리"
   },
   "de": {
     "general": "Allgemein",
@@ -69,7 +74,8 @@
     "trim": "Trim",
     "teams": "Agent-Teams",
     "mcp": "MCP",
-    "skills": "Skills"
+    "skills": "Skills",
+    "memory": "Speicher"
   },
   "es": {
     "general": "General",
@@ -81,7 +87,8 @@
     "trim": "Recorte",
     "teams": "Equipos",
     "mcp": "MCP",
-    "skills": "Skills"
+    "skills": "Skills",
+    "memory": "Memoria"
   },
   "fr": {
     "general": "Général",
@@ -93,7 +100,8 @@
     "trim": "Élagage",
     "teams": "Agent Teams",
     "mcp": "MCP",
-    "skills": "Compétences"
+    "skills": "Compétences",
+    "memory": "Mémoire"
   },
   "it": {
     "general": "Generale",
@@ -105,7 +113,8 @@
     "trim": "Trim",
     "teams": "Agent Teams",
     "mcp": "MCP",
-    "skills": "Skill"
+    "skills": "Skill",
+    "memory": "Memoria"
   },
   "pt": {
     "general": "Geral",
@@ -117,7 +126,8 @@
     "trim": "Corte",
     "teams": "Agent Teams",
     "mcp": "MCP",
-    "skills": "Skills"
+    "skills": "Skills",
+    "memory": "Memória"
   },
   "ru": {
     "general": "Общие",
@@ -129,6 +139,7 @@
     "trim": "Обрезка",
     "teams": "Agent Teams",
     "mcp": "MCP",
-    "skills": "Навыки"
+    "skills": "Навыки",
+    "memory": "Память"
   }
 }

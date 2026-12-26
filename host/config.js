@@ -398,6 +398,22 @@ export const Config = z.object({
 	 *  Promoted to ON 2026-11-21 (fail-open, error-path-only, maintainer
 	 *  profile). */
 	editFeedbackEnabled: z.boolean().default(true).volatile(),
+	// --- Memory (design:
+	//  docs/requirements-and-design/2026-12-25-memory-design.md) ------------
+	/** Master switch for the memory feature. OFF (the first-release
+	 *  default, decided 2026-12-26) mounts no protocol section, no tail
+	 *  index and no sw_memory_* tools. The settings page and its memory
+	 *  routes stay available either way, so memories can be prepared
+	 *  before the feature is switched on. */
+	memoryEnabled: z.boolean().default(true).volatile(),
+	/** Whether the agent may change memory through the write tools
+	 *  (sw_memory_save, sw_memory_forget). OFF = those tools answer
+	 *  "memory is read-only"; the settings page keeps full access. */
+	memoryAgentWrite: z.boolean().default(true).volatile(),
+	/** Maximum number of memory index lines injected per step (project
+	 *  and global entries together). 0 injects no index; the tail line
+	 *  then only points at sw_memory_list. Uncalibrated default. */
+	memoryInjectMax: z.number().min(0).max(50).default(12).volatile(),
 	// --- Context trim: fully-automatic conversation compression ------------
 	/** Master switch for the context-trim layer (design:
 	 *  docs/requirements-and-design/2026-11-02-context-trim-port-design.md). OFF disables

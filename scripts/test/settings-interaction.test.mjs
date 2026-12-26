@@ -205,14 +205,14 @@ test('settings page: tabs, locales, discard and tab-scoped save render without e
 	try {
 		await act(async () => { reactRoot.render(renderFn()); });
 		await settle();
-		assert.equal(tabs().length, 10, 'ten tabs: ' + tabs().join('/'));
+		assert.equal(tabs().length, 11, 'eleven tabs: ' + tabs().join('/'));
 		assert.equal(visiblePanels(), 1, 'exactly one visible panel after mount');
 
 		// Every UI locale must keep the page mounted (the original bug blanked
 		// the page the moment a locale edit produced a draft).
 		for (const tag of ['en', 'ja', 'ko', 'ru', 'de', 'fr', 'es', 'it', 'pt', 'zh-TW', 'zh', 'auto']) {
 			await setVal(localeSelect(), tag);
-			assert.equal(tabs().length, 10, 'locale ' + tag + ': tabs still rendered');
+			assert.equal(tabs().length, 11, 'locale ' + tag + ': tabs still rendered');
 			assert.equal(visiblePanels(), 1, 'locale ' + tag + ': one visible panel');
 			assert.ok(rootEl.textContent.trim().length > 1000, 'locale ' + tag + ': panel has content');
 		}

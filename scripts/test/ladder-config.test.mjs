@@ -105,9 +105,13 @@ function fullValues(overrides = {}) {
 		trimProtectTaskIntent: true,
 		trimCriticalRelief: true,
 	trimVerboseLog: false,
-		surfaceFold: true,
-		...overrides,
-	};
+	surfaceFold: true,
+	// Memory feature (design: 2026-12-25-memory-design.md §4.4).
+	memoryEnabled: false,
+	memoryAgentWrite: true,
+	memoryInjectMax: 12,
+	...overrides,
+};
 }
 
 test("coerceValues round-trips every trim field the client page sends", () => {

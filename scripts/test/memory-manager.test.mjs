@@ -1,0 +1,211 @@
+// Memory manager (client.js): dictionary coverage of every memory string,
+// the mount inside the memory tabpanel, and the write-path conventions the
+// UI relies on (two-click confirm, CAS stamp on PUT, no silent overwrite).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const source = readFileSync(join(ROOT, "client.js"), "utf8");
+const LOCALES = 11;
+
+/** The body of a top-level function / method named `name`, by brace balance. */
+function bodyOf(name) {
+	const at = source.indexOf(`function ${name}(`);
+	assert.notEqual(at, -1, `function ${name} exists`);
+	// Skip the parameter list: a destructured `({ a, b })` carries its own braces.
+	const open = source.indexOf(") {", at) + 2;
+	assert.ok(open > at, `function ${name} has a body`);
+	let depth = 0;
+	for (let i = open; i < source.length; i++) {
+		if (source[i] === "{") depth++;
+		else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
+	}
+	assert.fail(`function ${name} is not closed`);
+}
+
+test("every memory dictionary key used by the client exists in all 11 dictionaries", () => {
+	const used = new Set();
+	for (const match of source.matchAll(/\bt\('(memory[A-Za-z0-9]+)'/g)) used.add(match[1]);
+	for (const match of source.matchAll(/MEMORY_TYPE_KEYS[^;]*?\{\s*user: '(memoryTypeUser)'/g)) used.add(match[1]);
+	assert.ok(used.size >= 40, `expected the manager to use many keys, saw ${used.size}`);
+	const missing = [];
+	for (const key of used) {
+		const count = [...source.matchAll(new RegExp(`^\\s*${key}:`, "gm"))].length;
+		if (count !== LOCALES) missing.push(`${key}=${count}`);
+	}
+	assert.deepEqual(missing, [], `keys not present exactly ${LOCALES} times`);
+});
+
+test("the memory tabpanel mounts the manager and api can put and delete", () => {
+	const panelAt = source.indexOf("`${headingId}-panel-memory`");
+	assert.notEqual(panelAt, -1, "memory tabpanel id");
+	const panelEnd = source.indexOf("role: 'tabpanel'", panelAt + 10);
+	const panel = source.slice(panelAt, panelEnd === -1 ? source.length : panelEnd);
+	assert.match(panel, /h\(MemoryManager, \{/);
+	assert.match(panel, /activeTab === 'memory'/);
+	// The manager sits after the config rows, inside the same panel.
+	assert.ok(panel.indexOf("memoryNumberLines(spec)") < panel.indexOf("h(MemoryManager, {"));
+	assert.match(source, /put: \(resource, body\) => apiRequest\(resource, \{ method: 'PUT', body \}\),/);
+	assert.match(source, /delete: \(resource\) => apiRequest\(resource, \{ method: 'DELETE' \}\),/);
+});
+
+test("forget and purge need a second click on the same row", () => {
+	const manager = bodyOf("MemoryManager");
+	const forget = manager.slice(manager.indexOf("async function forget(row)"), manager.indexOf("async function create()"));
+	assert.match(forget, /if \(confirming !== arm\) \{\s*setConfirming\(arm\);\s*return;/);
+	assert.ok(forget.indexOf("api.delete(") > forget.indexOf("if (confirming !== arm)"), "the DELETE follows the guard");
+	const purge = manager.slice(manager.indexOf("async function purge(row)"), manager.indexOf("const button ="));
+	assert.match(purge, /if \(confirming !== arm\) \{\s*setConfirming\(arm\);\s*return;/);
+	assert.ok(purge.indexOf("memory/purge") > purge.indexOf("if (confirming !== arm)"), "the purge follows the guard");
+});
+
+test("every PUT and the DELETE carry the updated stamp the row was read at", () => {
+	const manager = bodyOf("MemoryManager");
+	const puts = [...manager.matchAll(/api\.put\('memory\/item', \{[^}]*expected: \{ updated: ([a-zA-Z.]+) \}/g)];
+	assert.equal(puts.length, 2, "pin toggle and edit save");
+	assert.equal(puts[0][1], "entry.updated", "pin uses the stamp of the entry it just read");
+	assert.equal(puts[1][1], "row.updated", "edit uses the stamp of the list row");
+	assert.match(manager, /api\.delete\(`\$\{itemUrl\(project, row\.name\)\}&expected=\$\{enc\(row\.updated\)\}/);
+});
+
+test("create refuses an existing name before posting", () => {
+	const manager = bodyOf("MemoryManager");
+	const create = manager.slice(manager.indexOf("async function create()"), manager.indexOf("async function purge(row)"));
+	const duplicate = create.indexOf("rows.some((row) => row.name === name)");
+	assert.ok(duplicate !== -1 && duplicate < create.indexOf("api.post('memory'"), "the duplicate check precedes the POST");
+	assert.match(create, /setFormError\(t\('memoryErrExists'\)\)/);
+	assert.match(create, /setFormError\(t\('memoryErrName'\)\)/);
+});
+
+test("the manager splits the list into three views and batches the ticked rows", () => {
+	const manager = bodyOf("MemoryManager");
+	// Views: filed = the rows the store injects, inbox = the stored rest,
+	// trash = the bin. A row that carries no status is filed, as the store
+	// reads it.
+	assert.match(manager, /const rowsOf = \(key\) => \(key === 'filed' \? rows\.filter\(\(row\) => row\.status === undefined \|\| row\.status === 'filed'\) : key === 'inbox' \? rows\.filter\(\(row\) => row\.status !== undefined && row\.status !== 'filed'\) : trash\)/);
+	assert.match(manager, /role: 'group', 'aria-label': t\('memoryManagerTitle'\)/);
+	// The render kit counts [role="tab"] for the page tabs: a view button is no tab.
+	assert.doesNotMatch(manager, /role: 'tab'/);
+	assert.match(manager, /'data-dsh-switchman': 'memory-batch'/);
+	// Only the destructive batches ask for a second click.
+	assert.match(manager, /runBatch\(forgetStep, 'batch:forget'\)/);
+	assert.match(manager, /runBatch\(purgeStep, 'batch:purge'\)/);
+	assert.match(manager, /runBatch\(restoreStep\)/);
+	// Filing and unfileding batch like the row buttons do; pin batches
+	// sit in Filed alone (a pin only orders the filed entries).
+	assert.match(manager, /runBatch\(pinStep\(false\)\)/);
+	assert.match(manager, /runBatch\(pinStep\(true\)\)/);
+	assert.match(manager, /runBatch\(statusStep\('filed'\)\)/);
+	assert.match(manager, /runBatch\(statusStep\('inbox'\)\)/);
+	const actions = manager.slice(manager.indexOf("const actions ="), manager.indexOf("const batchBar ="));
+	const inboxActions = actions.slice(actions.lastIndexOf(": ["));
+	assert.doesNotMatch(inboxActions.slice(0, inboxActions.indexOf("];")), /pinStep/, "a To-file row has no pin to batch");
+	const run = manager.slice(manager.indexOf("async function runBatch(step, arm)"), manager.indexOf("function switchView(key)"));
+	assert.match(run, /if \(arm !== undefined && confirming !== arm\) \{\s*setConfirming\(arm\);\s*return;/);
+	assert.match(run, /for \(const row of targets\) \{\s*const reply = await step\(row\)\.catch/, "requests run one after another");
+	assert.match(run, /failed \+= 1;/, "a failed row is counted");
+	assert.match(run, /await refresh\(\);/, "one reload after the batch");
+	assert.match(run, /setSelected\(new Set\(\)\);\s*await refresh\(\);/, "the ticks are cleared before the reload");
+	// Every batch step carries the same stamp as the single-row action.
+	const steps = manager.slice(manager.indexOf("const pinStep = (pinned) =>"), manager.indexOf("async function runBatch(step, arm)"));
+	assert.match(steps, /pinPut\(current\.value\.entry, pinned\)/, "batch pin reads the entry, then PUTs with its stamp");
+	assert.match(steps, /const statusStep = \(status\) => async \(row\) => api\.post\('memory\/status', \{ project, name: row\.name, status, expected: \{ updated: row\.updated \} \}\)/, "a batch file or unfile carries the stamp of its row");
+	assert.match(steps, /api\.delete\(`\$\{itemUrl\(project, row\.name\)\}&expected=\$\{enc\(row\.updated\)\}/);
+	assert.match(steps, /api\.post\('memory\/restore', \{ project, name: row\.name \}\)/);
+	assert.match(steps, /api\.post\('memory\/purge', \{ project, name: row\.name \}\)/);
+	// Switching view or project drops the ticks: they belong to the list left.
+	assert.match(manager.slice(manager.indexOf("function switchView(key)")), /setView\(key\);\s*setSelected\(new Set\(\)\);/);
+});
+
+test("a project switch or a newer stamp drops what the manager cached", () => {
+	const manager = bodyOf("MemoryManager");
+	// A body is cached with the stamp it was read at, and a list row stamped
+	// otherwise makes it stale: a saved entry is re-read, never re-saved from
+	// the body that was shown before the save.
+	assert.match(manager, /setBodies\(\(previous\) => \(\{ \.\.\.previous, \[row\.name\]: \{ updated: entry\.updated, body: entry\.body \} \}\)\)/);
+	const accept = manager.slice(manager.indexOf("function accept(sheet)"), manager.indexOf("function acceptTrash(sheet)"));
+	assert.match(accept, /stamps\.get\(name\) === cached\.updated/);
+	assert.ok(!manager.includes("[row.name]: reply.value.entry.body"));
+	assert.match(manager, /typeof bodies\[row\.name\]\?\.body !== 'string'/);
+	// Leaving a project drops the rows, the ticks, the open body and the edit
+	// form, and bumps the generation every loader compares against — a late
+	// reply of the project left is discarded, so it cannot repaint the list or
+	// seed a form with the body of a same-named entry of another project.
+	const at = manager.indexOf("function switchProject(key)");
+	assert.ok(at !== -1);
+	const switchProject = manager.slice(at, manager.indexOf("const button ="));
+	assert.match(switchProject, /generation\.current \+= 1;\s*setProject\(key\);\s*setRows\(\[\]\);\s*setTrash\(\[\]\);/);
+	for (const reset of ["setBodies({})", "setOpen(null)", "setEditing(null)", "setSelected(new Set())", "setConfirming(null)"]) assert.ok(switchProject.includes(reset), reset);
+	assert.ok(manager.includes("switchProject(event.target.value)"));
+	assert.ok(!manager.includes("setProject(event.target.value)"));
+	const guarded = manager.match(/generationAtStart === generation\.current/g) ?? [];
+	assert.ok(guarded.length >= 4, `generation guards: ${guarded.length}`);
+	for (const loader of ["async function refresh(key = project)", "async function loadTrash(key = project)", "async function itemOf(row)"]) {
+		const start = manager.indexOf(loader);
+		assert.ok(start !== -1, loader);
+		assert.match(manager.slice(start, start + 400), /const generationAtStart = generation\.current;/);
+	}
+	// Every row write locks its row: restore and purge use the row's own
+	// namespaced busy key, the one the row buttons test.
+	assert.match(manager, /api\.post\('memory\/restore', \{ project, name: row\.name \}\), rowBusy\(row\.name\), t\('memoryRestored'\)\)/);
+	assert.match(manager, /api\.post\('memory\/purge', \{ project, name: row\.name \}\), rowBusy\(row\.name\), t\('memoryPurged'\)\)/);
+	// Row keys are prefixed: a memory named "create" or "batch" shares no key
+	// with the fixed ones, and no bare name reaches the busy map.
+	assert.match(manager, /const rowBusy = \(name\) => "row:" \+ name;/);
+	assert.equal((manager.match(/isBusy\(row\.name\)/g) ?? []).length, 0);
+	assert.equal((manager.match(/\), row\.name, t\(/g) ?? []).length, 0);
+	assert.match(manager, /const locked = isBusy\('batch'\);/);
+	// The confirm arms keep their `purge:<name>` shape; no write passes one
+	// of them as the busy key.
+	assert.equal((manager.match(/\), `[a-z]+:\$\{row\.name\}`, t\(/g) ?? []).length, 0);
+	// A forget consumes the reason it carried, one row or a batch.
+	assert.match(manager, /if \(reply !== null && reply\.ok\) setReason\(''\);/);
+	assert.match(manager, /if \(reply\.ok\) setReason\(''\);\s*return reply;/);
+});
+
+
+test("file and unfile go through the status route and keep the pin apart", () => {
+	const manager = bodyOf("MemoryManager");
+	const setStatus = manager.slice(manager.indexOf("async function setStatus(row, status)"), manager.indexOf("async function saveEdit(row, fields)"));
+	assert.match(setStatus, /api\.post\('memory\/status', \{ project, name: row\.name, status, expected: \{ updated: row\.updated \} \}\)/);
+	assert.match(setStatus, /t\(status === 'filed' \? 'memoryFiled' : 'memoryUnfiled'\)/);
+	// The row left its view: its body and its form close with it.
+	assert.match(setStatus, /setOpen\(\(current\) => \(current === row\.name \? null : current\)\);\s*setEditing\(\(current\) => \(current === row\.name \? null : current\)\);/);
+	// A pin or an edit PUTs the status it read: neither write files or
+	// unfiles by omission.
+	assert.match(manager, /body: entry\.body, pinned, status: entry\.status, expected: \{ updated: entry\.updated \}/);
+	assert.match(manager, /\.\.\.fields, pinned: row\.pinned, status: row\.status, expected: \{ updated: row\.updated \}/);
+	// Row buttons: a Filed row unfiles and pins, a To-file row files; both
+	// edit and forget.
+	const liveRow = manager.slice(manager.indexOf("const liveRow = (row) =>"), manager.indexOf("const trashRow = (row) =>"));
+	assert.match(liveRow, /button\(t\('memoryBtnUnfile'\), \(\) => setStatus\(row, 'inbox'\)/);
+	assert.match(liveRow, /button\(t\('memoryBtnFile'\), \(\) => setStatus\(row, 'filed'\)/);
+	const unfileAt = liveRow.indexOf("button(t('memoryBtnUnfile')");
+	const pinAt = liveRow.indexOf("button(row.pinned ? t('memoryBtnUnpin')");
+	const fileAt = liveRow.indexOf("button(t('memoryBtnFile')");
+	assert.ok(unfileAt < pinAt && pinAt < fileAt, "unfile and pin belong to Filed, file to To file");
+});
+
+test("the create form opens on request, files the new memory and folds again", () => {
+	const manager = bodyOf("MemoryManager");
+	assert.match(manager, /const \[creating, setCreating\] = React\.useState\(false\);/);
+	// The button sits beside the view group, in the same row.
+	const row = manager.slice(manager.indexOf("'data-dsh-switchman': 'memory-views'"), manager.indexOf("'data-dsh-switchman': 'memory-create'"));
+	assert.match(row, /role: 'group', 'aria-label': t\('memoryManagerTitle'\), style: MEMORY_STYLE\.views \}[\s\S]*?\),\s*button\(t\('memoryCreateTitle'\), \(\) => \{/);
+	// Opening from the recycle bin lands on a live view first.
+	assert.match(row, /if \(!creating && view === 'trash'\) switchView\('filed'\);\s*setCreating\(!creating\);\s*setFormError\(''\);/);
+	assert.match(row, /\}, \{ primary: creating, pressed: creating, disabled: locked \}\)/);
+	// The form is rendered only while it is open.
+	assert.match(manager, /\tlive && creating\n\t+\? h\(\n\t+'div',\n\t+\{ style: MCP_STYLE\.form, 'data-dsh-switchman': 'memory-create' \},/);
+	assert.ok(!/\tlive\n\t+\? h\(\n\t+'div',\n\t+\{ style: MCP_STYLE\.form/.test(manager));
+	// A memory made by hand is filed at once: the store files a user
+	// write, so the POST passes neither a status nor a pin.
+	assert.match(manager, /api\.post\('memory', \{ project, name, type: draft\.type, description: draft\.description\.trim\(\), body: draft\.body \}\)/);
+	// A save folds the form and shows the entry in Filed; cancel folds it and
+	// keeps the typed draft.
+	assert.match(manager, /setDraft\(\{ name: '', type: 'project', description: '', body: '' \}\);\s*setCreating\(false\);\s*switchView\('filed'\);/);
+	assert.match(manager, /function cancelCreate\(\) \{\s*setCreating\(false\);\s*setFormError\(''\);\s*\}/);
+	assert.match(manager, /button\(t\('memoryBtnCancel'\), \(\) => cancelCreate\(\)\)/);
+});

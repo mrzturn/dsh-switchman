@@ -170,6 +170,8 @@ window.__ModuleLoader__.load({
 		const api = {
 			get: (resource, signal) => apiRequest(resource, signal === undefined ? undefined : { signal }),
 			post: (resource, body) => apiRequest(resource, { method: 'POST', body }),
+			put: (resource, body) => apiRequest(resource, { method: 'PUT', body }),
+			delete: (resource) => apiRequest(resource, { method: 'DELETE' }),
 		};
 
 		/** The three language fields, in display order. */
@@ -319,6 +321,20 @@ window.__ModuleLoader__.load({
 			{ field: 'compressBudgetRatio', min: 0.1, max: 0.9, def: 0.5 },
 		];
 
+		/** Memory numbers (design: 2026-12-25-memory-design.md §4.4). MUST
+		 *  mirror host/routes.js MEMORY_NUMBER_FIELDS bounds. */
+		const MEMORY_NUMBER_FIELDS = [
+			{ field: 'memoryInjectMax', min: 0, max: 50, def: 12 },
+		];
+
+		/** Dictionary keys per numeric memory row. */
+		const MEMORY_ROW_KEYS = {
+			memoryInjectMax: {
+				label: 'memoryInjectMaxLabel',
+				help: 'memoryInjectMaxHelp',
+			},
+		};
+
 		/** Dictionary keys per numeric trim row. */
 		const TRIM_ROW_KEYS = {
 			trimGrowthTokens: { label: 'trimGrowthLabel', help: 'trimGrowthHelp' },
@@ -436,10 +452,14 @@ window.__ModuleLoader__.load({
 			'dispatchStatsEnabled',
 			// Per-lane differentiation advice (guide §5 P2 ②).
 			'poolDifferentiationEnabled',
-			// Edit-tool feedback watcher (mirrors host/config.js
-			// editFeedbackEnabled).
-			'editFeedbackEnabled',
-		];
+		// Edit-tool feedback watcher (mirrors host/config.js
+		// editFeedbackEnabled).
+		'editFeedbackEnabled',
+		// Memory feature (design: 2026-12-25-memory-design.md §4.4).
+		'memoryEnabled',
+		'memoryAgentWrite',
+		'memoryInjectMax',
+	];
 
 		/** Settings-page tabs: each entry owns a disjoint slice of ALL_FIELDS.
 		 * The union MUST equal ALL_FIELDS with no key twice (asserted by
@@ -557,6 +577,14 @@ window.__ModuleLoader__.load({
 			id: 'skills',
 			labelKey: 'tabSkills',
 			fields: [],
+		},
+		// The Memory tab owns the three memory switches through the page's
+		// own load/draft/save cycle; the manager below the switches writes
+		// each change at once through its own routes (like Skills).
+		{
+			id: 'memory',
+			labelKey: 'tabMemory',
+			fields: ['memoryEnabled', 'memoryAgentWrite', 'memoryInjectMax'],
 		},
 	];
 		/** id -> tab spec, for the per-tab lookups in the page component. */
@@ -778,9 +806,16 @@ window.__ModuleLoader__.load({
 				skillRegistryDir: string('skillRegistryDir'),
 				poolFeedbackEnabled: bool('poolFeedbackEnabled', false),
 				dispatchStatsEnabled: bool('dispatchStatsEnabled', false),
-				poolDifferentiationEnabled: bool('poolDifferentiationEnabled', false),
-				editFeedbackEnabled: bool('editFeedbackEnabled', false),
-			};
+			poolDifferentiationEnabled: bool('poolDifferentiationEnabled', false),
+			editFeedbackEnabled: bool('editFeedbackEnabled', false),
+			// Memory feature: OFF by default, the agent write switch ON
+			// (decided 2026-12-26; design §7).
+			memoryEnabled: bool('memoryEnabled', true),
+			memoryAgentWrite: bool('memoryAgentWrite', true),
+			...Object.fromEntries(
+				MEMORY_NUMBER_FIELDS.map((spec) => [spec.field, number(spec)]),
+			),
+		};
 		}
 
 		/** Canonical serialization for equality: auto pools compare as sets
@@ -850,13 +885,16 @@ window.__ModuleLoader__.load({
 				surfaceFold: values.surfaceFold,
 				trimSideModel: `${routeKey(values.trimSideModel)}\0${values.trimSideModel.effort ?? ''}`,
 				trimFoldFallbackModel: `${routeKey(values.trimFoldFallbackModel)}\0${values.trimFoldFallbackModel.effort ?? ''}`,
-				trimStateDir: values.trimStateDir,
-				...Object.fromEntries(
-					TRIM_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
-				),
-				teamsMode: values.teamsMode,
-				syncWhitelist: values.syncWhitelist,
-				// Intent recognition: routes compare as route keys, the
+			trimStateDir: values.trimStateDir,
+			...Object.fromEntries(
+				TRIM_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
+			),
+			...Object.fromEntries(
+				MEMORY_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
+			),
+			teamsMode: values.teamsMode,
+			syncWhitelist: values.syncWhitelist,
+			// Intent recognition: routes compare as route keys, the
 				// candidate array as an ordered sequence (list order is the
 				// classifier's #1..#n numbering), everything else verbatim.
 				intentEnabled: values.intentEnabled,
@@ -879,9 +917,11 @@ window.__ModuleLoader__.load({
 				skillRegistryDir: values.skillRegistryDir,
 				poolFeedbackEnabled: values.poolFeedbackEnabled,
 				dispatchStatsEnabled: values.dispatchStatsEnabled,
-				poolDifferentiationEnabled: values.poolDifferentiationEnabled,
-				editFeedbackEnabled: values.editFeedbackEnabled,
-			});
+			poolDifferentiationEnabled: values.poolDifferentiationEnabled,
+			editFeedbackEnabled: values.editFeedbackEnabled,
+			memoryEnabled: values.memoryEnabled,
+			memoryAgentWrite: values.memoryAgentWrite,
+		});
 			if (!keys) return full;
 			const plain = JSON.parse(full);
 			return JSON.stringify(keys.map((key) => [key, plain[key]]));
@@ -1347,6 +1387,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: '水位',
 				tabTrim: '裁剪',
 				tabTeams: '团队',
+				tabMemory: '记忆',
+				memorySectionTitle: '记忆',
+				memoryEnabledLabel: '启用记忆',
+				memoryEnabledHelp:
+					'开启后，每个会话步骤会把当前项目与全局记忆的索引（名称 + 一行描述）注入上下文，模型可用 sw_memory_* 工具按需读取或保存全文。关闭 = 不注入、不注册工具。默认开启。',
+				memoryAgentWriteLabel: '允许代理写入记忆',
+				memoryAgentWriteHelp:
+					'开启后，模型可通过 sw_memory_save / sw_memory_forget 新增、更新或遗忘记忆（每个会话最多 5 次保存，含疑似密钥的内容会被拒绝）。关闭 = 对代理只读，仅本页可编辑。',
+				memoryInjectMaxLabel: '索引注入上限',
+				memoryInjectMaxHelp:
+					'每步最多注入多少条记忆索引（项目与全局合计）。0 = 不注入索引。超出部分以一行提示代替，模型可用 sw_memory_list 查看。',
+				memoryTypeUser: '用户',
+				memoryTypeFeedback: '反馈',
+				memoryTypeProject: '项目',
+				memoryTypeReference: '参考',
+				memoryTypeOther: '其他',
+				memoryErrNetwork: '无法连接到记忆存储。',
+				memoryEditHelp:
+					'保存会把上一版留在历史里。若该条目在你读取后已被改动，保存会被拒绝——请刷新后重试。',
+				memoryBtnSave: '保存',
+				memoryBtnCancel: '取消',
+				memoryHistoryTitle: '历史版本',
+				memoryHistoryEmpty: '没有保留更早的版本。',
+				memoryBtnUseVersion: '使用此版本',
+				memorySaved: '已保存。',
+				memoryManagerTitle: '记忆管理',
+				memoryManagerHelp:
+					'浏览、编辑、收纳或遗忘某一项目的记忆。已收纳的条目会注入模型；待收纳的已保存但不注入，收纳后生效，或后续会话再次保存同一记忆时自动收纳；遗忘的进「回收站」。勾选多条可批量处理。改动立即保存，不经页面级保存栏。',
+				memoryProjectLabel: '项目',
+				memoryProjectGlobal: '全局',
+				memoryBtnRefresh: '刷新',
+				memoryTrashTitle: '回收站',
+				memoryLoading: '正在加载记忆…',
+				memoryBtnUnpin: '取消置顶',
+				memoryBtnPin: '置顶',
+				memoryBtnEdit: '编辑',
+				memoryConfirmForget: '再点一次以遗忘',
+				memoryBtnForget: '遗忘',
+				memoryCreateTitle: '新建记忆',
+				memoryNameLabel: '名称',
+				memoryNameHelp: 'kebab-case，项目内唯一',
+				memoryTypeLabel: '类型',
+				memoryDescriptionLabel: '描述（一行，会进入索引）',
+				memoryBodyLabel: '正文',
+				memoryReasonLabel: '遗忘原因（可选）',
+				memoryReasonPlaceholder: '为什么丢弃这条记忆',
+				memoryErrName: '请先填写名称。',
+				memoryErrExists: '已有同名记忆；请打开它进行编辑。',
+				memoryBtnCreate: '创建',
+				memoryForgotten: '已移入回收站。',
+				memoryTrashEmpty: '回收站是空的。',
+				memoryBtnRestore: '恢复',
+				memoryRestored: '已恢复。',
+				memoryConfirmPurge: '再点一次以彻底删除',
+				memoryBtnPurge: '彻底删除',
+				memoryPurged: '已彻底删除。',
+				memoryTabFiled: '已收纳',
+				memoryBtnFile: '收纳',
+				memoryBtnUnfile: '取消收纳',
+				memoryBatchFile: '收纳选中',
+				memoryBatchUnfile: '取消收纳选中',
+				memoryFiled: '已收纳。',
+				memoryUnfiled: '已取消收纳。',
+				memoryTabInbox: '待收纳',
+				memoryFiledEmpty: '还没有已收纳的记忆。',
+				memoryInboxEmpty: '没有待收纳的记忆。',
+				memorySelectAll: '全选',
+				memoryClearSelection: '取消选择',
+				memorySelectRow: '选择这条记忆',
+				memoryBatchSelected: '已选 {n} 条',
+				memoryBatchPin: '置顶所选',
+				memoryBatchUnpin: '取消置顶所选',
+				memoryBatchForget: '遗忘所选',
+				memoryConfirmBatchForget: '再点一次以遗忘所选',
+				memoryBatchRestore: '恢复所选',
+				memoryBatchPurge: '彻底删除所选',
+				memoryConfirmBatchPurge: '再点一次以彻底删除所选',
+				memoryBatchDone: '已处理 {n} 条。',
+				memoryBatchFailed: '{n} 条未成功：',
 				tabUnsaved: '未保存',
 				tabsLabel: '配置分类',
 				savedUpToDate: '已是最新',
@@ -1837,6 +1956,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Watermark',
 				tabTrim: 'Trim',
 				tabTeams: 'Teams',
+				tabMemory: 'Memory',
+				memorySectionTitle: 'Memory',
+				memoryEnabledLabel: 'Enable memory',
+				memoryEnabledHelp:
+					'When on, every step injects an index of the current project\'s and the global memories (name + one-line description) into the context; the model reads or saves full text on demand with the sw_memory_* tools. Off = nothing injected, no tools registered. On by default.',
+				memoryAgentWriteLabel: 'Allow the agent to write memory',
+				memoryAgentWriteHelp:
+					'When on, the model may add, update or forget memories through sw_memory_save / sw_memory_forget (at most 5 saves per session; content that looks like a secret is refused). Off = read-only for the agent; only this page can edit.',
+				memoryInjectMaxLabel: 'Index injection cap',
+				memoryInjectMaxHelp:
+					'How many memory index lines (project and global together) may be injected per step. 0 = inject no index. Anything beyond the cap is replaced by a single pointer line; the model can call sw_memory_list.',
+				memoryTypeUser: 'User',
+				memoryTypeFeedback: 'Feedback',
+				memoryTypeProject: 'Project',
+				memoryTypeReference: 'Reference',
+				memoryTypeOther: 'Other',
+				memoryErrNetwork: 'The memory store could not be reached.',
+				memoryEditHelp:
+					'Saving keeps the previous version in the history. If the entry changed since it was read, the save is refused: reload and retry.',
+				memoryBtnSave: 'Save',
+				memoryBtnCancel: 'Cancel',
+				memoryHistoryTitle: 'History',
+				memoryHistoryEmpty: 'No earlier versions kept.',
+				memoryBtnUseVersion: 'Use this version',
+				memorySaved: 'Saved.',
+				memoryManagerTitle: 'Memory manager',
+				memoryManagerHelp:
+					'Browse, edit, file or forget the memories of one project. Filed entries are injected into the model; To file entries are stored but not injected until they are filed, or until a later session saves one of them again; forgotten ones sit in the Recycle bin. Tick several to handle them at once. Changes save at once; they do not go through the page-level save bar.',
+				memoryProjectLabel: 'Project',
+				memoryProjectGlobal: 'Global',
+				memoryBtnRefresh: 'Refresh',
+				memoryTrashTitle: 'Recycle bin',
+				memoryLoading: 'Loading memories…',
+				memoryBtnUnpin: 'Unpin',
+				memoryBtnPin: 'Pin',
+				memoryBtnEdit: 'Edit',
+				memoryConfirmForget: 'Click again to forget',
+				memoryBtnForget: 'Forget',
+				memoryCreateTitle: 'New memory',
+				memoryNameLabel: 'Name',
+				memoryNameHelp: 'kebab-case, unique per project',
+				memoryTypeLabel: 'Type',
+				memoryDescriptionLabel: 'Description (one line, shown in the index)',
+				memoryBodyLabel: 'Body',
+				memoryReasonLabel: 'Reason for forgetting (optional)',
+				memoryReasonPlaceholder: 'why this memory is dropped',
+				memoryErrName: 'Enter a name first.',
+				memoryErrExists: 'A memory with this name already exists; open it and edit instead.',
+				memoryBtnCreate: 'Create',
+				memoryForgotten: 'Moved to the recycle bin.',
+				memoryTrashEmpty: 'The recycle bin is empty.',
+				memoryBtnRestore: 'Restore',
+				memoryRestored: 'Restored.',
+				memoryConfirmPurge: 'Click again to delete for good',
+				memoryBtnPurge: 'Delete for good',
+				memoryPurged: 'Deleted for good.',
+				memoryTabFiled: 'Filed',
+				memoryBtnFile: 'File',
+				memoryBtnUnfile: 'Unfile',
+				memoryBatchFile: 'File selected',
+				memoryBatchUnfile: 'Unfile selected',
+				memoryFiled: 'Filed.',
+				memoryUnfiled: 'Unfiled.',
+				memoryTabInbox: 'To file',
+				memoryFiledEmpty: 'No filed memories yet.',
+				memoryInboxEmpty: 'Nothing left to file.',
+				memorySelectAll: 'Select all',
+				memoryClearSelection: 'Clear selection',
+				memorySelectRow: 'Select this memory',
+				memoryBatchSelected: '{n} selected',
+				memoryBatchPin: 'Pin selected',
+				memoryBatchUnpin: 'Unpin selected',
+				memoryBatchForget: 'Forget selected',
+				memoryConfirmBatchForget: 'Click again to forget the selection',
+				memoryBatchRestore: 'Restore selected',
+				memoryBatchPurge: 'Delete the selection for good',
+				memoryConfirmBatchPurge: 'Click again to delete the selection for good',
+				memoryBatchDone: '{n} done.',
+				memoryBatchFailed: '{n} failed: ',
 				tabUnsaved: 'Unsaved',
 				tabsLabel: 'Settings sections',
 				savedUpToDate: 'Up to date',
@@ -2284,6 +2482,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: '水位',
 				tabTrim: '裁剪',
 				tabTeams: '團隊',
+				tabMemory: '記憶',
+				memorySectionTitle: '記憶',
+				memoryEnabledLabel: '啟用記憶',
+				memoryEnabledHelp:
+					'開啟後，每個會話步驟會把目前專案與全域記憶的索引（名稱 + 一行描述）注入上下文，模型可用 sw_memory_* 工具按需讀取或儲存全文。關閉 = 不注入、不註冊工具。預設開啟。',
+				memoryAgentWriteLabel: '允許代理寫入記憶',
+				memoryAgentWriteHelp:
+					'開啟後，模型可透過 sw_memory_save / sw_memory_forget 新增、更新或遺忘記憶（每個會話最多 5 次儲存，含疑似密鑰的內容會被拒絕）。關閉 = 對代理唯讀，僅本頁可編輯。',
+				memoryInjectMaxLabel: '索引注入上限',
+				memoryInjectMaxHelp:
+					'每步最多注入多少條記憶索引（專案與全域合計）。0 = 不注入索引。超出部分以一行提示代替，模型可用 sw_memory_list 查看。',
+				memoryTypeUser: '用戶',
+				memoryTypeFeedback: '回饋',
+				memoryTypeProject: '專案',
+				memoryTypeReference: '參考',
+				memoryTypeOther: '其他',
+				memoryErrNetwork: '無法連線到記憶儲存。',
+				memoryEditHelp:
+					'儲存會把上一版留在歷史裡。若該條目在你讀取後已被改動，儲存會被拒絕——請重新整理後再試。',
+				memoryBtnSave: '儲存',
+				memoryBtnCancel: '取消',
+				memoryHistoryTitle: '歷史版本',
+				memoryHistoryEmpty: '沒有保留更早的版本。',
+				memoryBtnUseVersion: '使用此版本',
+				memorySaved: '已儲存。',
+				memoryManagerTitle: '記憶管理',
+				memoryManagerHelp:
+					'瀏覽、編輯、歸檔或遺忘某一專案的記憶。已歸檔的條目會注入模型；待歸檔的已儲存但不注入，歸檔後生效，或後續會話再次儲存同一記憶時自動歸檔；遺忘的進「回收站」。勾選多則可批次處理。改動立即儲存，不經頁面級儲存列。',
+				memoryProjectLabel: '專案',
+				memoryProjectGlobal: '全域',
+				memoryBtnRefresh: '重新整理',
+				memoryTrashTitle: '回收站',
+				memoryLoading: '正在載入記憶…',
+				memoryBtnUnpin: '取消置頂',
+				memoryBtnPin: '置頂',
+				memoryBtnEdit: '編輯',
+				memoryConfirmForget: '再點一次以遺忘',
+				memoryBtnForget: '遺忘',
+				memoryCreateTitle: '新增記憶',
+				memoryNameLabel: '名稱',
+				memoryNameHelp: 'kebab-case，專案內唯一',
+				memoryTypeLabel: '類型',
+				memoryDescriptionLabel: '描述（一行，會進入索引）',
+				memoryBodyLabel: '內文',
+				memoryReasonLabel: '遺忘原因（可選）',
+				memoryReasonPlaceholder: '為什麼捨棄這條記憶',
+				memoryErrName: '請先填寫名稱。',
+				memoryErrExists: '已有同名記憶；請開啟它進行編輯。',
+				memoryBtnCreate: '建立',
+				memoryForgotten: '已移入回收站。',
+				memoryTrashEmpty: '回收站是空的。',
+				memoryBtnRestore: '還原',
+				memoryRestored: '已還原。',
+				memoryConfirmPurge: '再點一次以永久刪除',
+				memoryBtnPurge: '永久刪除',
+				memoryPurged: '已永久刪除。',
+				memoryTabFiled: '已歸檔',
+				memoryBtnFile: '歸檔',
+				memoryBtnUnfile: '取消歸檔',
+				memoryBatchFile: '歸檔選取',
+				memoryBatchUnfile: '取消歸檔選取',
+				memoryFiled: '已歸檔。',
+				memoryUnfiled: '已取消歸檔。',
+				memoryTabInbox: '待歸檔',
+				memoryFiledEmpty: '還沒有已歸檔的記憶。',
+				memoryInboxEmpty: '沒有待歸檔的記憶。',
+				memorySelectAll: '全選',
+				memoryClearSelection: '取消選取',
+				memorySelectRow: '選取這則記憶',
+				memoryBatchSelected: '已選 {n} 則',
+				memoryBatchPin: '置頂所選',
+				memoryBatchUnpin: '取消置頂所選',
+				memoryBatchForget: '遺忘所選',
+				memoryConfirmBatchForget: '再點一次以遺忘所選',
+				memoryBatchRestore: '還原所選',
+				memoryBatchPurge: '永久刪除所選',
+				memoryConfirmBatchPurge: '再點一次以永久刪除所選',
+				memoryBatchDone: '已處理 {n} 則。',
+				memoryBatchFailed: '{n} 則未成功：',
 				tabUnsaved: '未儲存',
 				tabsLabel: '設定分類',
 				savedUpToDate: '已是最新',
@@ -2752,6 +3029,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: '水位',
 				tabTrim: 'トリム',
 				tabTeams: 'エージェントチーム',
+				tabMemory: 'メモリ',
+				memorySectionTitle: 'メモリ',
+				memoryEnabledLabel: 'メモリを有効化',
+				memoryEnabledHelp:
+					'オンにすると、各ステップで現在のプロジェクトとグローバルのメモリ索引（名前 + 1 行の説明）をコンテキストに注入し、モデルは sw_memory_* ツールで全文の読み取りや保存を必要に応じて行えます。オフ = 何も注入せず、ツールも登録しません。既定でオンです。',
+				memoryAgentWriteLabel: 'エージェントによるメモリ書き込みを許可',
+				memoryAgentWriteHelp:
+					'オンにすると、モデルは sw_memory_save / sw_memory_forget でメモリの追加・更新・忘却ができます（セッションごとに最大 5 件の保存。秘密鍵らしき内容は拒否されます）。オフ = エージェントには読み取り専用で、このページでのみ編集できます。',
+				memoryInjectMaxLabel: '索引注入の上限',
+				memoryInjectMaxHelp:
+					'1 ステップあたりに注入するメモリ索引の最大行数（プロジェクトとグローバルの合計）。0 = 索引を注入しません。上限を超えた分は 1 行の案内に置き換わり、モデルは sw_memory_list で確認できます。',
+				memoryTypeUser: 'ユーザー',
+				memoryTypeFeedback: 'フィードバック',
+				memoryTypeProject: 'プロジェクト',
+				memoryTypeReference: '参照',
+				memoryTypeOther: 'その他',
+				memoryErrNetwork: 'メモリストアに接続できません。',
+				memoryEditHelp:
+					'保存すると前の版が履歴に残ります。読み取り後に項目が変更されていた場合、保存は拒否されます。更新して再試行してください。',
+				memoryBtnSave: '保存',
+				memoryBtnCancel: 'キャンセル',
+				memoryHistoryTitle: '履歴',
+				memoryHistoryEmpty: '以前の版は保持されていません。',
+				memoryBtnUseVersion: 'この版を使用',
+				memorySaved: '保存しました。',
+				memoryManagerTitle: 'メモリ管理',
+				memoryManagerHelp:
+					'あるプロジェクトのメモリを閲覧・編集・整理・忘却します。整理済みの項目はモデルに注入されます。整理待ちの項目は保存されますが注入されず、整理するか、後のセッションで同じ項目が再度保存されると整理済みになります。忘却したものは「ゴミ箱」に入ります。複数選択して一括処理できます。変更は即時に保存され、ページ単位の保存バーは使いません。',
+				memoryProjectLabel: 'プロジェクト',
+				memoryProjectGlobal: 'グローバル',
+				memoryBtnRefresh: '更新',
+				memoryTrashTitle: 'ゴミ箱',
+				memoryLoading: 'メモリを読み込み中…',
+				memoryBtnUnpin: 'ピン留め解除',
+				memoryBtnPin: 'ピン留め',
+				memoryBtnEdit: '編集',
+				memoryConfirmForget: 'もう一度クリックで忘却',
+				memoryBtnForget: '忘却',
+				memoryCreateTitle: '新しいメモリ',
+				memoryNameLabel: '名前',
+				memoryNameHelp: 'kebab-case、プロジェクト内で一意',
+				memoryTypeLabel: '種類',
+				memoryDescriptionLabel: '説明（1 行、索引に表示）',
+				memoryBodyLabel: '本文',
+				memoryReasonLabel: '忘却の理由（任意）',
+				memoryReasonPlaceholder: 'なぜこのメモリを捨てるか',
+				memoryErrName: '先に名前を入力してください。',
+				memoryErrExists: '同じ名前のメモリが既にあります。開いて編集してください。',
+				memoryBtnCreate: '作成',
+				memoryForgotten: 'ゴミ箱へ移動しました。',
+				memoryTrashEmpty: 'ゴミ箱は空です。',
+				memoryBtnRestore: '復元',
+				memoryRestored: '復元しました。',
+				memoryConfirmPurge: 'もう一度クリックで完全削除',
+				memoryBtnPurge: '完全削除',
+				memoryPurged: '完全に削除しました。',
+				memoryTabFiled: '整理済み',
+				memoryBtnFile: '整理',
+				memoryBtnUnfile: '整理解除',
+				memoryBatchFile: '選択項目を整理',
+				memoryBatchUnfile: '選択項目の整理を解除',
+				memoryFiled: '整理しました。',
+				memoryUnfiled: '整理を解除しました。',
+				memoryTabInbox: '整理待ち',
+				memoryFiledEmpty: '整理済みのメモリはまだありません。',
+				memoryInboxEmpty: '整理待ちのメモリはありません。',
+				memorySelectAll: 'すべて選択',
+				memoryClearSelection: '選択を解除',
+				memorySelectRow: 'このメモリを選択',
+				memoryBatchSelected: '{n} 件を選択中',
+				memoryBatchPin: '選択項目をピン留め',
+				memoryBatchUnpin: '選択項目のピン留めを解除',
+				memoryBatchForget: '選択項目を忘却',
+				memoryConfirmBatchForget: 'もう一度クリックすると選択項目を忘却します',
+				memoryBatchRestore: '選択項目を復元',
+				memoryBatchPurge: '選択項目を完全削除',
+				memoryConfirmBatchPurge: 'もう一度クリックすると選択項目を完全削除します',
+				memoryBatchDone: '{n} 件を処理しました。',
+				memoryBatchFailed: '{n} 件が失敗しました：',
 				tabUnsaved: '未保存',
 				tabsLabel: '設定カテゴリ',
 				savedUpToDate: '最新の状態',
@@ -3215,6 +3571,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: '수위',
 				tabTrim: '트림',
 				tabTeams: '에이전트 팀',
+				tabMemory: '메모리',
+				memorySectionTitle: '메모리',
+				memoryEnabledLabel: '메모리 사용',
+				memoryEnabledHelp:
+					'켜면 매 단계마다 현재 프로젝트와 전역 메모리의 색인(이름 + 한 줄 설명)을 컨텍스트에 주입하고, 모델은 sw_memory_* 도구로 전문을 필요할 때 읽거나 저장합니다. 끔 = 주입 없음, 도구 미등록. 기본값이 켜짐입니다.',
+				memoryAgentWriteLabel: '에이전트 메모리 쓰기 허용',
+				memoryAgentWriteHelp:
+					'켜면 모델이 sw_memory_save / sw_memory_forget으로 메모리를 추가·갱신·삭제할 수 있습니다(세션당 최대 5회 저장, 비밀값으로 보이는 내용은 거부). 끔 = 에이전트는 읽기 전용, 이 페이지에서만 편집 가능.',
+				memoryInjectMaxLabel: '색인 주입 상한',
+				memoryInjectMaxHelp:
+					'한 단계에 주입할 메모리 색인 줄 수(프로젝트 + 전역 합계). 0 = 색인을 주입하지 않음. 상한을 넘는 항목은 안내 한 줄로 대체되며 모델은 sw_memory_list로 확인할 수 있습니다.',
+				memoryTypeUser: '사용자',
+				memoryTypeFeedback: '피드백',
+				memoryTypeProject: '프로젝트',
+				memoryTypeReference: '참조',
+				memoryTypeOther: '기타',
+				memoryErrNetwork: '메모리 저장소에 연결할 수 없습니다.',
+				memoryEditHelp:
+					'저장하면 이전 버전이 기록에 남습니다. 읽은 후 항목이 변경되었다면 저장이 거부됩니다. 새로고침 후 다시 시도하세요.',
+				memoryBtnSave: '저장',
+				memoryBtnCancel: '취소',
+				memoryHistoryTitle: '기록',
+				memoryHistoryEmpty: '보관된 이전 버전이 없습니다.',
+				memoryBtnUseVersion: '이 버전 사용',
+				memorySaved: '저장됨.',
+				memoryManagerTitle: '메모리 관리',
+				memoryManagerHelp:
+					'한 프로젝트의 메모리를 찾아보고, 편집하고, 보관하거나 잊습니다. 보관됨 항목은 모델에 주입됩니다. 보관 대기 항목은 저장되지만 주입되지 않으며, 보관하거나 이후 세션에서 같은 항목을 다시 저장하면 보관됨이 됩니다. 잊은 항목은 휴지통에 있습니다. 여러 개를 선택해 한 번에 처리할 수 있습니다. 변경은 즉시 저장되며 페이지 단위 저장 표시줄을 거치지 않습니다.',
+				memoryProjectLabel: '프로젝트',
+				memoryProjectGlobal: '전역',
+				memoryBtnRefresh: '새로고침',
+				memoryTrashTitle: '휴지통',
+				memoryLoading: '메모리 불러오는 중…',
+				memoryBtnUnpin: '고정 해제',
+				memoryBtnPin: '고정',
+				memoryBtnEdit: '편집',
+				memoryConfirmForget: '한 번 더 클릭하면 잊습니다',
+				memoryBtnForget: '잊기',
+				memoryCreateTitle: '새 메모리',
+				memoryNameLabel: '이름',
+				memoryNameHelp: 'kebab-case, 프로젝트 내 고유',
+				memoryTypeLabel: '유형',
+				memoryDescriptionLabel: '설명(한 줄, 색인에 표시)',
+				memoryBodyLabel: '본문',
+				memoryReasonLabel: '잊는 이유(선택)',
+				memoryReasonPlaceholder: '이 메모리를 버리는 이유',
+				memoryErrName: '먼저 이름을 입력하세요.',
+				memoryErrExists: '같은 이름의 메모리가 이미 있습니다. 열어서 편집하세요.',
+				memoryBtnCreate: '만들기',
+				memoryForgotten: '휴지통으로 이동했습니다.',
+				memoryTrashEmpty: '휴지통이 비어 있습니다.',
+				memoryBtnRestore: '복원',
+				memoryRestored: '복원됨.',
+				memoryConfirmPurge: '한 번 더 클릭하면 영구 삭제',
+				memoryBtnPurge: '영구 삭제',
+				memoryPurged: '영구 삭제했습니다.',
+				memoryTabFiled: '보관됨',
+				memoryBtnFile: '보관',
+				memoryBtnUnfile: '보관 취소',
+				memoryBatchFile: '선택 항목 보관',
+				memoryBatchUnfile: '선택 항목 보관 취소',
+				memoryFiled: '보관되었습니다.',
+				memoryUnfiled: '보관이 취소되었습니다.',
+				memoryTabInbox: '보관 대기',
+				memoryFiledEmpty: '보관된 메모리가 아직 없습니다.',
+				memoryInboxEmpty: '보관 대기 중인 메모리가 없습니다.',
+				memorySelectAll: '모두 선택',
+				memoryClearSelection: '선택 해제',
+				memorySelectRow: '이 메모리 선택',
+				memoryBatchSelected: '{n}개 선택됨',
+				memoryBatchPin: '선택 항목 고정',
+				memoryBatchUnpin: '선택 항목 고정 해제',
+				memoryBatchForget: '선택 항목 잊기',
+				memoryConfirmBatchForget: '한 번 더 클릭하면 선택 항목을 잊습니다',
+				memoryBatchRestore: '선택 항목 복원',
+				memoryBatchPurge: '선택 항목 영구 삭제',
+				memoryConfirmBatchPurge: '한 번 더 클릭하면 선택 항목이 영구 삭제됩니다',
+				memoryBatchDone: '{n}개를 처리했습니다.',
+				memoryBatchFailed: '{n}개 실패: ',
 				tabUnsaved: '저장 안 됨',
 				tabsLabel: '설정 분류',
 				savedUpToDate: '최신 상태',
@@ -3670,6 +4105,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Wasserstand',
 				tabTrim: 'Trim',
 				tabTeams: 'Agent-Teams',
+				tabMemory: 'Speicher',
+				memorySectionTitle: 'Speicher',
+				memoryEnabledLabel: 'Speicher aktivieren',
+				memoryEnabledHelp:
+					'Wenn aktiviert, wird in jedem Schritt ein Index der Gedächtniseinträge des aktuellen Projekts und des globalen Bereichs (Name + einzeilige Beschreibung) in den Kontext injiziert; das Modell liest oder speichert Volltexte bei Bedarf mit den sw_memory_*-Werkzeugen. Aus = nichts wird injiziert, keine Werkzeuge. Standardmäßig an.',
+				memoryAgentWriteLabel: 'Agent darf Speicher schreiben',
+				memoryAgentWriteHelp:
+					'Wenn aktiviert, darf das Modell über sw_memory_save / sw_memory_forget Einträge anlegen, aktualisieren oder vergessen (höchstens 5 Speicherungen pro Sitzung; Inhalte, die nach einem Geheimnis aussehen, werden abgelehnt). Aus = für den Agenten schreibgeschützt; nur diese Seite kann bearbeiten.',
+				memoryInjectMaxLabel: 'Obergrenze der Index-Injektion',
+				memoryInjectMaxHelp:
+					'Wie viele Indexzeilen (Projekt und global zusammen) pro Schritt injiziert werden dürfen. 0 = kein Index. Alles darüber wird durch eine einzelne Hinweiszeile ersetzt; das Modell kann sw_memory_list aufrufen.',
+				memoryTypeUser: 'Benutzer',
+				memoryTypeFeedback: 'Feedback',
+				memoryTypeProject: 'Projekt',
+				memoryTypeReference: 'Referenz',
+				memoryTypeOther: 'Sonstiges',
+				memoryErrNetwork: 'Der Speicher ist nicht erreichbar.',
+				memoryEditHelp:
+					'Beim Speichern bleibt die vorige Version im Verlauf. Wurde der Eintrag seit dem Lesen geändert, wird das Speichern verweigert: neu laden und erneut versuchen.',
+				memoryBtnSave: 'Speichern',
+				memoryBtnCancel: 'Abbrechen',
+				memoryHistoryTitle: 'Verlauf',
+				memoryHistoryEmpty: 'Keine früheren Versionen vorhanden.',
+				memoryBtnUseVersion: 'Diese Version übernehmen',
+				memorySaved: 'Gespeichert.',
+				memoryManagerTitle: 'Speicherverwaltung',
+				memoryManagerHelp:
+					'Einträge eines Projekts ansehen, bearbeiten, ablegen oder vergessen. Abgelegte Einträge werden dem Modell injiziert; Einträge unter Noch abzulegen sind gespeichert, werden aber erst injiziert, wenn man sie ablegt oder eine spätere Sitzung einen davon erneut speichert; vergessene liegen im Papierkorb. Mehrere Einträge markieren, um sie auf einmal zu bearbeiten. Änderungen werden sofort gespeichert, nicht über die Seiten-Speichernleiste.',
+				memoryProjectLabel: 'Projekt',
+				memoryProjectGlobal: 'Global',
+				memoryBtnRefresh: 'Aktualisieren',
+				memoryTrashTitle: 'Papierkorb',
+				memoryLoading: 'Speicher wird geladen…',
+				memoryBtnUnpin: 'Lösen',
+				memoryBtnPin: 'Anheften',
+				memoryBtnEdit: 'Bearbeiten',
+				memoryConfirmForget: 'Erneut klicken zum Vergessen',
+				memoryBtnForget: 'Vergessen',
+				memoryCreateTitle: 'Neuer Eintrag',
+				memoryNameLabel: 'Name',
+				memoryNameHelp: 'kebab-case, eindeutig pro Projekt',
+				memoryTypeLabel: 'Typ',
+				memoryDescriptionLabel: 'Beschreibung (eine Zeile, erscheint im Index)',
+				memoryBodyLabel: 'Text',
+				memoryReasonLabel: 'Grund fürs Vergessen (optional)',
+				memoryReasonPlaceholder: 'warum dieser Eintrag entfernt wird',
+				memoryErrName: 'Zuerst einen Namen eingeben.',
+				memoryErrExists: 'Ein Eintrag mit diesem Namen existiert bereits; öffnen und bearbeiten.',
+				memoryBtnCreate: 'Anlegen',
+				memoryForgotten: 'In den Papierkorb verschoben.',
+				memoryTrashEmpty: 'Der Papierkorb ist leer.',
+				memoryBtnRestore: 'Wiederherstellen',
+				memoryRestored: 'Wiederhergestellt.',
+				memoryConfirmPurge: 'Erneut klicken zum endgültigen Löschen',
+				memoryBtnPurge: 'Endgültig löschen',
+				memoryPurged: 'Endgültig gelöscht.',
+				memoryTabFiled: 'Abgelegt',
+				memoryBtnFile: 'Ablegen',
+				memoryBtnUnfile: 'Ablegen aufheben',
+				memoryBatchFile: 'Ausgewählte ablegen',
+				memoryBatchUnfile: 'Ablegen für Ausgewählte aufheben',
+				memoryFiled: 'Abgelegt.',
+				memoryUnfiled: 'Ablegen aufgehoben.',
+				memoryTabInbox: 'Noch abzulegen',
+				memoryFiledEmpty: 'Noch keine abgelegten Einträge.',
+				memoryInboxEmpty: 'Nichts mehr abzulegen.',
+				memorySelectAll: 'Alle auswählen',
+				memoryClearSelection: 'Auswahl aufheben',
+				memorySelectRow: 'Diesen Eintrag auswählen',
+				memoryBatchSelected: '{n} ausgewählt',
+				memoryBatchPin: 'Auswahl anheften',
+				memoryBatchUnpin: 'Auswahl lösen',
+				memoryBatchForget: 'Auswahl vergessen',
+				memoryConfirmBatchForget: 'Erneut klicken, um die Auswahl zu vergessen',
+				memoryBatchRestore: 'Auswahl wiederherstellen',
+				memoryBatchPurge: 'Auswahl endgültig löschen',
+				memoryConfirmBatchPurge: 'Erneut klicken, um die Auswahl endgültig zu löschen',
+				memoryBatchDone: '{n} erledigt.',
+				memoryBatchFailed: '{n} fehlgeschlagen: ',
 				tabUnsaved: 'Ungespeichert',
 				tabsLabel: 'Einstellungsbereiche',
 				savedUpToDate: 'Aktuell',
@@ -4128,6 +4642,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Nivel',
 				tabTrim: 'Recorte',
 				tabTeams: 'Equipos',
+				tabMemory: 'Memoria',
+				memorySectionTitle: 'Memoria',
+				memoryEnabledLabel: 'Activar memoria',
+				memoryEnabledHelp:
+					'Cuando está activado, cada paso inyecta un índice de los recuerdos del proyecto actual y globales (nombre + descripción de una línea) en el contexto; el modelo lee o guarda el texto completo cuando lo necesita con las herramientas sw_memory_*. Desactivado = no se inyecta nada ni se registran herramientas. Activado por defecto.',
+				memoryAgentWriteLabel: 'Permitir que el agente escriba en la memoria',
+				memoryAgentWriteHelp:
+					'Cuando está activado, el modelo puede crear, actualizar u olvidar recuerdos mediante sw_memory_save / sw_memory_forget (como máximo 5 guardados por sesión; el contenido que parece un secreto se rechaza). Desactivado = solo lectura para el agente; solo esta página puede editar.',
+				memoryInjectMaxLabel: 'Límite de inyección del índice',
+				memoryInjectMaxHelp:
+					'Cuántas líneas de índice de recuerdos (proyecto y global juntos) pueden inyectarse por paso. 0 = no inyectar índice. Lo que supere el límite se sustituye por una única línea de aviso; el modelo puede llamar a sw_memory_list.',
+				memoryTypeUser: 'Usuario',
+				memoryTypeFeedback: 'Comentarios',
+				memoryTypeProject: 'Proyecto',
+				memoryTypeReference: 'Referencia',
+				memoryTypeOther: 'Otros',
+				memoryErrNetwork: 'No se puede acceder al almacén de memoria.',
+				memoryEditHelp:
+					'Al guardar, la versión anterior queda en el historial. Si la entrada cambió desde que se leyó, el guardado se rechaza: recarga y reintenta.',
+				memoryBtnSave: 'Guardar',
+				memoryBtnCancel: 'Cancelar',
+				memoryHistoryTitle: 'Historial',
+				memoryHistoryEmpty: 'No hay versiones anteriores conservadas.',
+				memoryBtnUseVersion: 'Usar esta versión',
+				memorySaved: 'Guardado.',
+				memoryManagerTitle: 'Gestor de memoria',
+				memoryManagerHelp:
+					'Explora, edita, archiva u olvida los recuerdos de un proyecto. Los archivados se inyectan en el modelo; los de Por archivar están guardados pero no se inyectan hasta archivarlos o hasta que una sesión posterior guarde uno de nuevo; los olvidados están en la Papelera. Marca varios para tratarlos a la vez. Los cambios se guardan de inmediato, sin pasar por la barra de guardado de la página.',
+				memoryProjectLabel: 'Proyecto',
+				memoryProjectGlobal: 'Global',
+				memoryBtnRefresh: 'Actualizar',
+				memoryTrashTitle: 'Papelera',
+				memoryLoading: 'Cargando recuerdos…',
+				memoryBtnUnpin: 'Quitar fijador',
+				memoryBtnPin: 'Fijar',
+				memoryBtnEdit: 'Editar',
+				memoryConfirmForget: 'Haz clic de nuevo para olvidar',
+				memoryBtnForget: 'Olvidar',
+				memoryCreateTitle: 'Nuevo recuerdo',
+				memoryNameLabel: 'Nombre',
+				memoryNameHelp: 'kebab-case, único por proyecto',
+				memoryTypeLabel: 'Tipo',
+				memoryDescriptionLabel: 'Descripción (una línea, aparece en el índice)',
+				memoryBodyLabel: 'Contenido',
+				memoryReasonLabel: 'Motivo del olvido (opcional)',
+				memoryReasonPlaceholder: 'por qué se descarta este recuerdo',
+				memoryErrName: 'Introduce primero un nombre.',
+				memoryErrExists: 'Ya existe un recuerdo con este nombre; ábrelo y edítalo.',
+				memoryBtnCreate: 'Crear',
+				memoryForgotten: 'Movido a la papelera.',
+				memoryTrashEmpty: 'La papelera está vacía.',
+				memoryBtnRestore: 'Restaurar',
+				memoryRestored: 'Restaurado.',
+				memoryConfirmPurge: 'Haz clic de nuevo para eliminar definitivamente',
+				memoryBtnPurge: 'Eliminar definitivamente',
+				memoryPurged: 'Eliminado definitivamente.',
+				memoryTabFiled: 'Archivados',
+				memoryBtnFile: 'Archivar',
+				memoryBtnUnfile: 'Desarchivar',
+				memoryBatchFile: 'Archivar seleccionados',
+				memoryBatchUnfile: 'Desarchivar seleccionados',
+				memoryFiled: 'Archivado.',
+				memoryUnfiled: 'Desarchivado.',
+				memoryTabInbox: 'Por archivar',
+				memoryFiledEmpty: 'Aún no hay recuerdos archivados.',
+				memoryInboxEmpty: 'No hay recuerdos pendientes de archivar.',
+				memorySelectAll: 'Seleccionar todo',
+				memoryClearSelection: 'Quitar selección',
+				memorySelectRow: 'Seleccionar este recuerdo',
+				memoryBatchSelected: '{n} seleccionados',
+				memoryBatchPin: 'Fijar selección',
+				memoryBatchUnpin: 'Quitar fijador a la selección',
+				memoryBatchForget: 'Olvidar selección',
+				memoryConfirmBatchForget: 'Haz clic de nuevo para olvidar la selección',
+				memoryBatchRestore: 'Restaurar selección',
+				memoryBatchPurge: 'Eliminar selección definitivamente',
+				memoryConfirmBatchPurge: 'Haz clic de nuevo para eliminar la selección definitivamente',
+				memoryBatchDone: '{n} procesados.',
+				memoryBatchFailed: '{n} fallaron: ',
 				tabUnsaved: 'Sin guardar',
 				tabsLabel: 'Secciones de ajustes',
 				savedUpToDate: 'Actualizado',
@@ -4587,6 +5180,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Niveau d’eau',
 				tabTrim: 'Élagage',
 				tabTeams: 'Agent Teams',
+				tabMemory: 'Mémoire',
+				memorySectionTitle: 'Mémoire',
+				memoryEnabledLabel: 'Activer la mémoire',
+				memoryEnabledHelp:
+					'Une fois activé, chaque étape injecte dans le contexte un index des souvenirs du projet actuel et globaux (nom + description sur une ligne) ; le modèle lit ou enregistre le texte complet à la demande avec les outils sw_memory_*. Désactivé = rien n\'est injecté, aucun outil n\'est enregistré. Activé par défaut.',
+				memoryAgentWriteLabel: 'Autoriser l\'agent à écrire dans la mémoire',
+				memoryAgentWriteHelp:
+					'Une fois activé, le modèle peut créer, mettre à jour ou oublier des souvenirs via sw_memory_save / sw_memory_forget (5 enregistrements maximum par session ; tout contenu ressemblant à un secret est refusé). Désactivé = lecture seule pour l\'agent ; seule cette page peut modifier.',
+				memoryInjectMaxLabel: 'Plafond d\'injection de l\'index',
+				memoryInjectMaxHelp:
+					'Nombre maximal de lignes d\'index de souvenirs (projet et global confondus) injectées par étape. 0 = aucun index injecté. Le surplus est remplacé par une unique ligne de renvoi ; le modèle peut appeler sw_memory_list.',
+				memoryTypeUser: 'Utilisateur',
+				memoryTypeFeedback: 'Retour',
+				memoryTypeProject: 'Projet',
+				memoryTypeReference: 'Référence',
+				memoryTypeOther: 'Autre',
+				memoryErrNetwork: 'Le magasin de mémoire est injoignable.',
+				memoryEditHelp:
+					'L’enregistrement conserve la version précédente dans l’historique. Si l’entrée a changé depuis sa lecture, l’enregistrement est refusé : rechargez et réessayez.',
+				memoryBtnSave: 'Enregistrer',
+				memoryBtnCancel: 'Annuler',
+				memoryHistoryTitle: 'Historique',
+				memoryHistoryEmpty: 'Aucune version antérieure conservée.',
+				memoryBtnUseVersion: 'Utiliser cette version',
+				memorySaved: 'Enregistré.',
+				memoryManagerTitle: 'Gestionnaire de mémoire',
+				memoryManagerHelp:
+					'Parcourir, modifier, classer ou oublier les souvenirs d’un projet. Les souvenirs classés sont injectés au modèle ; ceux d’À classer sont enregistrés sans être injectés, jusqu’à ce que vous les classiez ou qu’une session ultérieure en enregistre un de nouveau ; les oubliés sont dans la Corbeille. Cochez-en plusieurs pour les traiter d’un coup. Les changements sont enregistrés immédiatement, sans passer par la barre de sauvegarde de la page.',
+				memoryProjectLabel: 'Projet',
+				memoryProjectGlobal: 'Global',
+				memoryBtnRefresh: 'Actualiser',
+				memoryTrashTitle: 'Corbeille',
+				memoryLoading: 'Chargement des souvenirs…',
+				memoryBtnUnpin: 'Désépingler',
+				memoryBtnPin: 'Épingler',
+				memoryBtnEdit: 'Modifier',
+				memoryConfirmForget: 'Cliquez à nouveau pour oublier',
+				memoryBtnForget: 'Oublier',
+				memoryCreateTitle: 'Nouveau souvenir',
+				memoryNameLabel: 'Nom',
+				memoryNameHelp: 'kebab-case, unique par projet',
+				memoryTypeLabel: 'Type',
+				memoryDescriptionLabel: 'Description (une ligne, affichée dans l’index)',
+				memoryBodyLabel: 'Contenu',
+				memoryReasonLabel: 'Raison de l’oubli (facultatif)',
+				memoryReasonPlaceholder: 'pourquoi ce souvenir est abandonné',
+				memoryErrName: 'Saisissez d’abord un nom.',
+				memoryErrExists: 'Un souvenir de ce nom existe déjà ; ouvrez-le et modifiez-le.',
+				memoryBtnCreate: 'Créer',
+				memoryForgotten: 'Déplacé vers la corbeille.',
+				memoryTrashEmpty: 'La corbeille est vide.',
+				memoryBtnRestore: 'Restaurer',
+				memoryRestored: 'Restauré.',
+				memoryConfirmPurge: 'Cliquez à nouveau pour supprimer définitivement',
+				memoryBtnPurge: 'Supprimer définitivement',
+				memoryPurged: 'Supprimé définitivement.',
+				memoryTabFiled: 'Classés',
+				memoryBtnFile: 'Classer',
+				memoryBtnUnfile: 'Déclasser',
+				memoryBatchFile: 'Classer la sélection',
+				memoryBatchUnfile: 'Déclasser la sélection',
+				memoryFiled: 'Classé.',
+				memoryUnfiled: 'Déclassé.',
+				memoryTabInbox: 'À classer',
+				memoryFiledEmpty: 'Aucun souvenir classé pour l’instant.',
+				memoryInboxEmpty: 'Rien à classer.',
+				memorySelectAll: 'Tout sélectionner',
+				memoryClearSelection: 'Vider la sélection',
+				memorySelectRow: 'Sélectionner ce souvenir',
+				memoryBatchSelected: '{n} sélectionnés',
+				memoryBatchPin: 'Épingler la sélection',
+				memoryBatchUnpin: 'Désépingler la sélection',
+				memoryBatchForget: 'Oublier la sélection',
+				memoryConfirmBatchForget: 'Cliquez à nouveau pour oublier la sélection',
+				memoryBatchRestore: 'Restaurer la sélection',
+				memoryBatchPurge: 'Supprimer définitivement la sélection',
+				memoryConfirmBatchPurge: 'Cliquez à nouveau pour supprimer définitivement la sélection',
+				memoryBatchDone: '{n} traités.',
+				memoryBatchFailed: '{n} en échec : ',
 				tabUnsaved: 'Non enregistré',
 				tabsLabel: 'Catégories de paramètres',
 				savedUpToDate: 'À jour',
@@ -5046,6 +5718,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Livello',
 				tabTrim: 'Trim',
 				tabTeams: 'Agent Teams',
+				tabMemory: 'Memoria',
+				memorySectionTitle: 'Memoria',
+				memoryEnabledLabel: 'Attiva memoria',
+				memoryEnabledHelp:
+					'Quando attivo, a ogni passo viene iniettato nel contesto un indice dei ricordi del progetto corrente e globali (nome + descrizione su una riga); il modello legge o salva il testo completo su richiesta con gli strumenti sw_memory_*. Disattivato = nessuna iniezione, nessuno strumento registrato. Attivato per impostazione predefinita.',
+				memoryAgentWriteLabel: 'Consenti all\'agente di scrivere in memoria',
+				memoryAgentWriteHelp:
+					'Quando attivo, il modello può creare, aggiornare o dimenticare ricordi tramite sw_memory_save / sw_memory_forget (al massimo 5 salvataggi per sessione; i contenuti che sembrano segreti vengono rifiutati). Disattivato = sola lettura per l\'agente; solo questa pagina può modificare.',
+				memoryInjectMaxLabel: 'Limite di iniezione dell\'indice',
+				memoryInjectMaxHelp:
+					'Quante righe di indice dei ricordi (progetto e globale insieme) possono essere iniettate per passo. 0 = nessun indice iniettato. Ciò che supera il limite è sostituito da una singola riga di rinvio; il modello può chiamare sw_memory_list.',
+				memoryTypeUser: 'Utente',
+				memoryTypeFeedback: 'Feedback',
+				memoryTypeProject: 'Progetto',
+				memoryTypeReference: 'Riferimento',
+				memoryTypeOther: 'Altro',
+				memoryErrNetwork: 'L’archivio della memoria non è raggiungibile.',
+				memoryEditHelp:
+					'Il salvataggio conserva la versione precedente nella cronologia. Se la voce è cambiata dopo la lettura, il salvataggio viene rifiutato: ricarica e riprova.',
+				memoryBtnSave: 'Salva',
+				memoryBtnCancel: 'Annulla',
+				memoryHistoryTitle: 'Cronologia',
+				memoryHistoryEmpty: 'Nessuna versione precedente conservata.',
+				memoryBtnUseVersion: 'Usa questa versione',
+				memorySaved: 'Salvato.',
+				memoryManagerTitle: 'Gestione memoria',
+				memoryManagerHelp:
+					'Sfoglia, modifica, archivia o dimentica i ricordi di un progetto. I ricordi archiviati sono iniettati nel modello; quelli da archiviare sono salvati ma non iniettati finché non li archivi o una sessione successiva non ne salva di nuovo uno; i dimenticati stanno nel Cestino. Selezionane più di uno per gestirli insieme. Le modifiche si salvano subito, senza passare dalla barra di salvataggio della pagina.',
+				memoryProjectLabel: 'Progetto',
+				memoryProjectGlobal: 'Globale',
+				memoryBtnRefresh: 'Aggiorna',
+				memoryTrashTitle: 'Cestino',
+				memoryLoading: 'Caricamento ricordi…',
+				memoryBtnUnpin: 'Sblocca',
+				memoryBtnPin: 'Fissa',
+				memoryBtnEdit: 'Modifica',
+				memoryConfirmForget: 'Clicca di nuovo per dimenticare',
+				memoryBtnForget: 'Dimentica',
+				memoryCreateTitle: 'Nuovo ricordo',
+				memoryNameLabel: 'Nome',
+				memoryNameHelp: 'kebab-case, univoco per progetto',
+				memoryTypeLabel: 'Tipo',
+				memoryDescriptionLabel: 'Descrizione (una riga, mostrata nell’indice)',
+				memoryBodyLabel: 'Contenuto',
+				memoryReasonLabel: 'Motivo dell’oblio (facoltativo)',
+				memoryReasonPlaceholder: 'perché questo ricordo viene scartato',
+				memoryErrName: 'Inserisci prima un nome.',
+				memoryErrExists: 'Esiste già un ricordo con questo nome; aprilo e modificalo.',
+				memoryBtnCreate: 'Crea',
+				memoryForgotten: 'Spostato nel cestino.',
+				memoryTrashEmpty: 'Il cestino è vuoto.',
+				memoryBtnRestore: 'Ripristina',
+				memoryRestored: 'Ripristinato.',
+				memoryConfirmPurge: 'Clicca di nuovo per eliminare definitivamente',
+				memoryBtnPurge: 'Elimina definitivamente',
+				memoryPurged: 'Eliminato definitivamente.',
+				memoryTabFiled: 'Archiviati',
+				memoryBtnFile: 'Archivia',
+				memoryBtnUnfile: 'Disarchivia',
+				memoryBatchFile: 'Archivia selezionati',
+				memoryBatchUnfile: 'Disarchivia selezionati',
+				memoryFiled: 'Archiviato.',
+				memoryUnfiled: 'Disarchiviato.',
+				memoryTabInbox: 'Da archiviare',
+				memoryFiledEmpty: 'Ancora nessun ricordo archiviato.',
+				memoryInboxEmpty: 'Nessun ricordo da archiviare.',
+				memorySelectAll: 'Seleziona tutto',
+				memoryClearSelection: 'Cancella selezione',
+				memorySelectRow: 'Seleziona questo ricordo',
+				memoryBatchSelected: '{n} selezionati',
+				memoryBatchPin: 'Fissa la selezione',
+				memoryBatchUnpin: 'Sblocca la selezione',
+				memoryBatchForget: 'Dimentica la selezione',
+				memoryConfirmBatchForget: 'Clicca di nuovo per dimenticare la selezione',
+				memoryBatchRestore: 'Ripristina la selezione',
+				memoryBatchPurge: 'Elimina definitivamente la selezione',
+				memoryConfirmBatchPurge: 'Clicca di nuovo per eliminare definitivamente la selezione',
+				memoryBatchDone: '{n} completati.',
+				memoryBatchFailed: '{n} non riusciti: ',
 				tabUnsaved: 'Non salvato',
 				tabsLabel: 'Sezioni delle impostazioni',
 				savedUpToDate: 'Aggiornato',
@@ -5505,6 +6256,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Nível',
 				tabTrim: 'Corte',
 				tabTeams: 'Agent Teams',
+				tabMemory: 'Memória',
+				memorySectionTitle: 'Memória',
+				memoryEnabledLabel: 'Ativar memória',
+				memoryEnabledHelp:
+					'Quando ativada, cada passo injeta no contexto um índice das memórias do projeto atual e globais (nome + descrição de uma linha); o modelo lê ou salva o texto completo sob demanda com as ferramentas sw_memory_*. Desativada = nada é injetado e nenhuma ferramenta é registrada. Ativada por padrão.',
+				memoryAgentWriteLabel: 'Permitir que o agente grave na memória',
+				memoryAgentWriteHelp:
+					'Quando ativada, o modelo pode criar, atualizar ou esquecer memórias por meio de sw_memory_save / sw_memory_forget (no máximo 5 gravações por sessão; conteúdo com aparência de segredo é recusado). Desativada = somente leitura para o agente; só esta página pode editar.',
+				memoryInjectMaxLabel: 'Limite de injeção do índice',
+				memoryInjectMaxHelp:
+					'Quantas linhas de índice de memórias (projeto e global juntos) podem ser injetadas por passo. 0 = não injetar índice. O que exceder o limite é substituído por uma única linha de aviso; o modelo pode chamar sw_memory_list.',
+				memoryTypeUser: 'Usuário',
+				memoryTypeFeedback: 'Feedback',
+				memoryTypeProject: 'Projeto',
+				memoryTypeReference: 'Referência',
+				memoryTypeOther: 'Outros',
+				memoryErrNetwork: 'Não foi possível acessar o armazenamento de memória.',
+				memoryEditHelp:
+					'Ao salvar, a versão anterior fica no histórico. Se a entrada mudou desde a leitura, o salvamento é recusado: recarregue e tente de novo.',
+				memoryBtnSave: 'Salvar',
+				memoryBtnCancel: 'Cancelar',
+				memoryHistoryTitle: 'Histórico',
+				memoryHistoryEmpty: 'Nenhuma versão anterior conservada.',
+				memoryBtnUseVersion: 'Usar esta versão',
+				memorySaved: 'Salvo.',
+				memoryManagerTitle: 'Gerenciador de memória',
+				memoryManagerHelp:
+					'Explore, edite, arquive ou esqueça as memórias de um projeto. As arquivadas são injetadas no modelo; as de Para arquivar estão salvas, mas não são injetadas até você arquivá-las ou uma sessão posterior salvar uma delas de novo; as esquecidas estão na Lixeira. Marque várias para tratar de uma vez. As alterações salvam imediatamente, sem passar pela barra de salvar da página.',
+				memoryProjectLabel: 'Projeto',
+				memoryProjectGlobal: 'Global',
+				memoryBtnRefresh: 'Atualizar',
+				memoryTrashTitle: 'Lixeira',
+				memoryLoading: 'Carregando memórias…',
+				memoryBtnUnpin: 'Desafixar',
+				memoryBtnPin: 'Fixar',
+				memoryBtnEdit: 'Editar',
+				memoryConfirmForget: 'Clique de novo para esquecer',
+				memoryBtnForget: 'Esquecer',
+				memoryCreateTitle: 'Nova memória',
+				memoryNameLabel: 'Nome',
+				memoryNameHelp: 'kebab-case, único por projeto',
+				memoryTypeLabel: 'Tipo',
+				memoryDescriptionLabel: 'Descrição (uma linha, aparece no índice)',
+				memoryBodyLabel: 'Conteúdo',
+				memoryReasonLabel: 'Motivo do esquecimento (opcional)',
+				memoryReasonPlaceholder: 'por que esta memória é descartada',
+				memoryErrName: 'Informe um nome primeiro.',
+				memoryErrExists: 'Já existe uma memória com este nome; abra-a e edite.',
+				memoryBtnCreate: 'Criar',
+				memoryForgotten: 'Movido para a lixeira.',
+				memoryTrashEmpty: 'A lixeira está vazia.',
+				memoryBtnRestore: 'Restaurar',
+				memoryRestored: 'Restaurado.',
+				memoryConfirmPurge: 'Clique de novo para excluir definitivamente',
+				memoryBtnPurge: 'Excluir definitivamente',
+				memoryPurged: 'Excluído definitivamente.',
+				memoryTabFiled: 'Arquivadas',
+				memoryBtnFile: 'Arquivar',
+				memoryBtnUnfile: 'Desarquivar',
+				memoryBatchFile: 'Arquivar selecionadas',
+				memoryBatchUnfile: 'Desarquivar selecionadas',
+				memoryFiled: 'Arquivada.',
+				memoryUnfiled: 'Desarquivada.',
+				memoryTabInbox: 'Para arquivar',
+				memoryFiledEmpty: 'Ainda não há memórias arquivadas.',
+				memoryInboxEmpty: 'Nenhuma memória para arquivar.',
+				memorySelectAll: 'Selecionar tudo',
+				memoryClearSelection: 'Limpar seleção',
+				memorySelectRow: 'Selecionar esta memória',
+				memoryBatchSelected: '{n} selecionadas',
+				memoryBatchPin: 'Fixar selecionadas',
+				memoryBatchUnpin: 'Desafixar selecionadas',
+				memoryBatchForget: 'Esquecer selecionadas',
+				memoryConfirmBatchForget: 'Clique de novo para esquecer as selecionadas',
+				memoryBatchRestore: 'Restaurar selecionadas',
+				memoryBatchPurge: 'Excluir selecionadas definitivamente',
+				memoryConfirmBatchPurge: 'Clique de novo para excluir as selecionadas definitivamente',
+				memoryBatchDone: '{n} concluídas.',
+				memoryBatchFailed: '{n} falharam: ',
 				tabUnsaved: 'Não salvo',
 				tabsLabel: 'Seções de configurações',
 				savedUpToDate: 'Atualizado',
@@ -5964,6 +6794,85 @@ window.__ModuleLoader__.load({
 				tabWatermark: 'Уровень воды',
 				tabTrim: 'Обрезка',
 				tabTeams: 'Agent Teams',
+				tabMemory: 'Память',
+				memorySectionTitle: 'Память',
+				memoryEnabledLabel: 'Включить память',
+				memoryEnabledHelp:
+					'Когда включено, на каждом шаге в контекст добавляется индекс записей памяти текущего проекта и глобальных (имя + описание в одну строку); модель читает или сохраняет полный текст по необходимости инструментами sw_memory_*. Выкл = ничего не добавляется, инструменты не регистрируются. По умолчанию включено.',
+				memoryAgentWriteLabel: 'Разрешить агенту записывать в память',
+				memoryAgentWriteHelp:
+					'Когда включено, модель может создавать, обновлять или забывать записи через sw_memory_save / sw_memory_forget (не более 5 сохранений за сессию; содержимое, похожее на секрет, отклоняется). Выкл = для агента доступ только для чтения; редактировать можно только на этой странице.',
+				memoryInjectMaxLabel: 'Лимит добавления индекса',
+				memoryInjectMaxHelp:
+					'Сколько строк индекса памяти (проект и глобальные вместе) может добавляться за один шаг. 0 = индекс не добавляется. Всё сверх лимита заменяется одной строкой-подсказкой; модель может вызвать sw_memory_list.',
+				memoryTypeUser: 'Пользователь',
+				memoryTypeFeedback: 'Отзыв',
+				memoryTypeProject: 'Проект',
+				memoryTypeReference: 'Справка',
+				memoryTypeOther: 'Другое',
+				memoryErrNetwork: 'Хранилище памяти недоступно.',
+				memoryEditHelp:
+					'При сохранении предыдущая версия остаётся в истории. Если запись изменилась после чтения, сохранение отклоняется: обновите и повторите.',
+				memoryBtnSave: 'Сохранить',
+				memoryBtnCancel: 'Отмена',
+				memoryHistoryTitle: 'История',
+				memoryHistoryEmpty: 'Более ранних версий нет.',
+				memoryBtnUseVersion: 'Использовать эту версию',
+				memorySaved: 'Сохранено.',
+				memoryManagerTitle: 'Управление памятью',
+				memoryManagerHelp:
+					'Просматривайте, редактируйте, раскладывайте или забывайте записи памяти одного проекта. Записи «В архиве» внедряются в модель; записи «Во входящих» сохранены, но не внедряются, пока вы не перенесёте их в архив или пока поздняя сессия не сохранит одну из них снова; забытые — в корзине. Отметьте несколько, чтобы обработать их разом. Изменения сохраняются сразу, минуя панель сохранения страницы.',
+				memoryProjectLabel: 'Проект',
+				memoryProjectGlobal: 'Глобальные',
+				memoryBtnRefresh: 'Обновить',
+				memoryTrashTitle: 'Корзина',
+				memoryLoading: 'Загрузка памяти…',
+				memoryBtnUnpin: 'Открепить',
+				memoryBtnPin: 'Закрепить',
+				memoryBtnEdit: 'Изменить',
+				memoryConfirmForget: 'Нажмите ещё раз, чтобы забыть',
+				memoryBtnForget: 'Забыть',
+				memoryCreateTitle: 'Новая запись',
+				memoryNameLabel: 'Имя',
+				memoryNameHelp: 'kebab-case, уникально в проекте',
+				memoryTypeLabel: 'Тип',
+				memoryDescriptionLabel: 'Описание (одна строка, попадает в индекс)',
+				memoryBodyLabel: 'Текст',
+				memoryReasonLabel: 'Причина забытия (необязательно)',
+				memoryReasonPlaceholder: 'почему эта запись отбрасывается',
+				memoryErrName: 'Сначала введите имя.',
+				memoryErrExists: 'Запись с таким именем уже есть; откройте её и измените.',
+				memoryBtnCreate: 'Создать',
+				memoryForgotten: 'Перемещено в корзину.',
+				memoryTrashEmpty: 'Корзина пуста.',
+				memoryBtnRestore: 'Восстановить',
+				memoryRestored: 'Восстановлено.',
+				memoryConfirmPurge: 'Нажмите ещё раз, чтобы удалить навсегда',
+				memoryBtnPurge: 'Удалить навсегда',
+				memoryPurged: 'Удалено навсегда.',
+				memoryTabFiled: 'В архиве',
+				memoryBtnFile: 'В архив',
+				memoryBtnUnfile: 'Во входящие',
+				memoryBatchFile: 'В архив выбранные',
+				memoryBatchUnfile: 'Во входящие выбранные',
+				memoryFiled: 'Перенесено в архив.',
+				memoryUnfiled: 'Перенесено во входящие.',
+				memoryTabInbox: 'Входящие',
+				memoryFiledEmpty: 'В архиве пока нет записей.',
+				memoryInboxEmpty: 'Во входящих ничего нет.',
+				memorySelectAll: 'Выбрать все',
+				memoryClearSelection: 'Снять выделение',
+				memorySelectRow: 'Выбрать эту запись',
+				memoryBatchSelected: 'Выбрано: {n}',
+				memoryBatchPin: 'Закрепить выбранное',
+				memoryBatchUnpin: 'Открепить выбранное',
+				memoryBatchForget: 'Забыть выбранное',
+				memoryConfirmBatchForget: 'Нажмите ещё раз, чтобы забыть выбранное',
+				memoryBatchRestore: 'Восстановить выбранное',
+				memoryBatchPurge: 'Удалить выбранное навсегда',
+				memoryConfirmBatchPurge: 'Нажмите ещё раз, чтобы удалить выбранное навсегда',
+				memoryBatchDone: 'Обработано: {n}.',
+				memoryBatchFailed: 'Не удалось: {n}. ',
 				tabUnsaved: 'Не сохранено',
 				tabsLabel: 'Разделы настроек',
 				savedUpToDate: 'Актуально',
@@ -8628,6 +9537,663 @@ window.__ModuleLoader__.load({
 		 * list, so the tab owns no switchman field and never dirties the page.
 		 * Built-in switchman skills are marked and can be switched off but not
 		 * deleted. */
+		/** Memory type labels (dictionary keys), in the store's order. */
+		const MEMORY_TYPE_KEYS = Object.freeze({
+			user: 'memoryTypeUser',
+			feedback: 'memoryTypeFeedback',
+			project: 'memoryTypeProject',
+			reference: 'memoryTypeReference',
+			other: 'memoryTypeOther',
+		});
+		const MEMORY_TYPE_ORDER = Object.keys(MEMORY_TYPE_KEYS);
+		const memoryTypeText = (type, t) => t(MEMORY_TYPE_KEYS[type] ?? 'memoryTypeOther');
+		const memoryFailText = (reply, t) =>
+			reply.status === 0
+				? t('memoryErrNetwork')
+				: reply.value !== null && typeof reply.value === 'object' && typeof reply.value.error === 'string'
+					? reply.value.error
+					: `HTTP ${reply.status}`;
+		const MEMORY_STYLE = {
+			manager: { marginTop: '24px' },
+			row: { display: 'grid', gap: '6px', padding: '10px 0', borderTop: '1px solid var(--dsw-alias-separator-primary)' },
+			nameButton: { ...STYLE.buttonBase, ...STYLE.buttonSecondary, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 },
+			actions: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' },
+			body: { ...STYLE.pre, maxHeight: '240px', overflow: 'auto' },
+			tabs: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap', marginTop: '12px' },
+			views: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' },
+		batch: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '8px 0' },
+		tick: { flex: 'none', margin: 0 },
+		pick: { display: 'inline-flex', alignItems: 'center', gap: '6px', flex: 'none', margin: 0 },
+		reason: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' },
+			version: { display: 'grid', gap: '4px', padding: '8px 0' },
+		};
+
+		/** The edit form of one memory: type, description and body; its
+		 *  history lists the kept previous versions read-only, and one can be
+		 *  copied into the form. Saves through PUT with the stamp it read. */
+		function MemoryEditForm({ row, project, body, t, busy, onSubmit, onCancel }) {
+			const [type, setType] = React.useState(row.type);
+			const [description, setDescription] = React.useState(row.description ?? '');
+			const [text, setText] = React.useState(body ?? '');
+			const [error, setError] = React.useState('');
+			const [versions, setVersions] = React.useState(null);
+			const [historyBusy, setHistoryBusy] = React.useState(false);
+			const [historyError, setHistoryError] = React.useState('');
+			const alive = React.useRef(true);
+			React.useEffect(() => {
+				alive.current = true;
+				return () => {
+					alive.current = false;
+				};
+			}, []);
+			async function toggleHistory() {
+				if (versions !== null) {
+					setVersions(null);
+					return;
+				}
+				setHistoryBusy(true);
+				const reply = await api.get(`memory/history?project=${encodeURIComponent(project)}&name=${encodeURIComponent(row.name)}`);
+				if (!alive.current) return;
+				setHistoryBusy(false);
+				if (!reply.ok) {
+					setHistoryError(memoryFailText(reply, t));
+					return;
+				}
+				setHistoryError('');
+				setVersions(Array.isArray(reply.value?.versions) ? reply.value.versions : []);
+			}
+			return h(
+				'div',
+				{ style: MCP_STYLE.form, 'data-dsh-switchman': 'memory-edit' },
+				h(
+					'div',
+					{ style: MCP_STYLE.addRow },
+					h(
+						'label',
+						{ style: MCP_STYLE.label },
+						t('memoryTypeLabel'),
+						h(
+							'select',
+							{ value: type, onChange: (event) => setType(event.target.value), style: STYLE.control },
+							MEMORY_TYPE_ORDER.map((key) => h('option', { key: key, value: key }, memoryTypeText(key, t))),
+						),
+					),
+				),
+				h('label', { style: MCP_STYLE.label }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: description, maxLength: 200, onChange: (event) => setDescription(event.target.value) })),
+				h('label', { style: MCP_STYLE.label }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: text, onChange: (event) => setText(event.target.value) })),
+				h('p', { style: MCP_STYLE.badge }, t('memoryEditHelp')),
+				error === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, error),
+				h(
+					'div',
+					{ style: MEMORY_STYLE.actions },
+					h('button', { type: 'button', style: { ...STYLE.buttonBase, ...STYLE.buttonPrimary, ...(busy ? STYLE.buttonDisabled : {}) }, disabled: busy, onClick: () => onSubmit({ type, description: description.trim(), body: text }).then((problem) => setError(problem ?? '')) }, t('memoryBtnSave')),
+					h('button', { type: 'button', style: { ...STYLE.buttonBase, ...STYLE.buttonSecondary }, onClick: onCancel }, t('memoryBtnCancel')),
+					h('button', { type: 'button', style: { ...STYLE.buttonBase, ...STYLE.buttonSecondary, ...(historyBusy ? STYLE.buttonDisabled : {}) }, disabled: historyBusy, onClick: toggleHistory }, t('memoryHistoryTitle')),
+				),
+				historyError === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, historyError),
+				versions === null
+					? null
+					: versions.length === 0
+						? h('p', { style: MCP_STYLE.badge }, t('memoryHistoryEmpty'))
+						: h(
+								'div',
+								{ 'data-dsh-switchman': 'memory-history' },
+								versions.map((version) =>
+									h(
+										'div',
+										{ key: version.file, style: MEMORY_STYLE.version },
+										h('span', { style: MCP_STYLE.badge }, `${memoryTypeText(version.type, t)} · ${version.updated || version.at}`),
+										version.description === '' ? null : h('span', { style: MCP_STYLE.badge }, version.description),
+										h('pre', { style: MEMORY_STYLE.body }, version.body),
+										h(
+											'button',
+											{
+												type: 'button',
+												style: { ...STYLE.buttonBase, ...STYLE.buttonSecondary },
+												onClick: () => {
+													setType(MEMORY_TYPE_KEYS[version.type] ? version.type : 'other');
+													setDescription(version.description);
+													setText(version.body);
+												},
+											},
+											t('memoryBtnUseVersion'),
+										),
+									),
+								),
+						  ),
+			);
+		}
+
+		/** Memory manager (design §4.4): project picker, three views — Filed
+		 *  (status `filed`), To file (status `inbox`) and the Recycle bin (the
+		 *  forgotten ones) — each with row checkboxes and a batch bar, plus a
+		 *  create form. Every change saves on its own through the memory routes
+		 *  and never dirties the page-level save; the row's `updated` stamp
+		 *  rides along so a stale edit is a 409 the user sees, not a silent
+		 *  overwrite. A batch sends its per-row requests one after another (the
+		 *  store has a single writer) and reports how many rows failed. */
+		function MemoryManager({ id, active, t }) {
+			const [projects, setProjects] = React.useState([]);
+			const [project, setProject] = React.useState('global');
+			const [rows, setRows] = React.useState([]);
+			const [loadState, setLoadState] = React.useState('idle');
+			const [loadError, setLoadError] = React.useState('');
+			// Names with a write in flight; their buttons wait. The key `batch`
+			// marks a running batch, which locks every row button.
+			const [busy, setBusy] = React.useState({});
+			const [notice, setNotice] = React.useState(null);
+			// The row whose body is open, and the row whose edit form is open.
+			const [open, setOpen] = React.useState(null);
+			const [editing, setEditing] = React.useState(null);
+			// `${kind}:${name}` armed for a second click: forget, purge;
+			// `batch:forget` / `batch:purge` arm the matching batch button.
+			const [confirming, setConfirming] = React.useState(null);
+			const [reason, setReason] = React.useState('');
+			// Bodies read in full, by name, each with the stamp it was read at:
+			// a list row stamped otherwise makes the cached body stale.
+			const [bodies, setBodies] = React.useState({});
+			const [draft, setDraft] = React.useState({ name: '', type: 'project', description: '', body: '' });
+			const [formError, setFormError] = React.useState('');
+			// The create form stays folded until "New memory" beside the views is
+			// clicked, and folds again after a save.
+			const [creating, setCreating] = React.useState(false);
+			// The view shown (`filed`, `inbox` or `trash`) and the names ticked in it.
+			const [view, setView] = React.useState('inbox');
+			const [selected, setSelected] = React.useState(() => new Set());
+			const [trash, setTrash] = React.useState([]);
+			const alive = React.useRef(true);
+			// Bumped by every project switch; a reply requested under an older
+			// value describes a project the picker no longer shows.
+			const generation = React.useRef(0);
+			React.useEffect(() => {
+				alive.current = true;
+				return () => {
+					alive.current = false;
+				};
+			}, []);
+
+			const enc = encodeURIComponent;
+			const itemUrl = (key, name) => `memory/item?project=${enc(key)}&name=${enc(name)}`;
+			/** The rows of a view: the two live views split the list by `status`
+			 *  (a row that carries none is filed, as the store reads it). */
+			const rowsOf = (key) => (key === 'filed' ? rows.filter((row) => row.status === undefined || row.status === 'filed') : key === 'inbox' ? rows.filter((row) => row.status !== undefined && row.status !== 'filed') : trash);
+			/** Adopt a list sheet; a row that vanished closes. */
+			function accept(sheet) {
+				const next = Array.isArray(sheet?.entries) ? sheet.entries.filter((row) => row !== null && typeof row === 'object' && typeof row.name === 'string') : [];
+				const names = new Set(next.map((row) => row.name));
+				setRows(next);
+				const stamps = new Map(next.map((row) => [row.name, row.updated]));
+				setBodies((previous) => {
+					const keep = Object.entries(previous).filter(([name, cached]) => stamps.get(name) === cached.updated);
+					return keep.length === Object.keys(previous).length ? previous : Object.fromEntries(keep);
+				});
+				setOpen((current) => (current !== null && names.has(current) ? current : null));
+				setEditing((current) => (current !== null && names.has(current) ? current : null));
+				// Only a forget arm refers to a live row; a purge arm waits on trash.
+				setConfirming((current) => (current === null || !current.startsWith('forget:') || names.has(current.slice(7)) ? current : null));
+			}
+			/** Adopt a trash sheet. */
+			function acceptTrash(sheet) {
+				setTrash(Array.isArray(sheet?.entries) ? sheet.entries.filter((row) => row !== null && typeof row === 'object' && typeof row.name === 'string') : []);
+			}
+			// Load the project list once, the first time the tab is shown.
+			React.useEffect(() => {
+				if (!active || loadState !== 'idle') return;
+				setLoadState('loading');
+				api.get('memory/projects').then((reply) => {
+					if (!alive.current) return;
+					if (!reply.ok) {
+						setLoadError(memoryFailText(reply, t));
+						setLoadState('failed');
+						return;
+					}
+					setProjects(Array.isArray(reply.value?.projects) ? reply.value.projects.filter((row) => row && typeof row.key === 'string') : []);
+					setLoadState('ready');
+				});
+			}, [active, loadState]);
+			/** Reload the entries and the bin of `key`; a failed reload is reported. */
+			async function refresh(key = project) {
+				const generationAtStart = generation.current;
+				const reply = await api.get(`memory?project=${enc(key)}`);
+				if (alive.current && generationAtStart === generation.current && reply.ok) accept(reply.value);
+				if (alive.current && generationAtStart === generation.current) loadTrash(key);
+				return reply;
+			}
+			React.useEffect(() => {
+				if (active && loadState === 'ready') refresh(project);
+			}, [active, loadState, project]);
+			async function loadTrash(key = project) {
+				const generationAtStart = generation.current;
+				const reply = await api.get(`memory/trash?project=${enc(key)}`);
+				if (alive.current && generationAtStart === generation.current) {
+					if (reply.ok) acceptTrash(reply.value);
+					else setNotice({ kind: 'error', text: memoryFailText(reply, t) });
+				}
+				return reply;
+			}
+
+			/** One write; on success the sheet is reloaded and `done` shown. */
+			async function write(request, busyKey, done) {
+				if (busyKey !== undefined) setBusy((previous) => ({ ...previous, [busyKey]: true }));
+				const reply = await request.catch(() => ({ ok: false, status: 0 }));
+				if (!alive.current) return null;
+				if (busyKey !== undefined) setBusy((previous) => withoutKey(previous, busyKey));
+				if (reply.ok) {
+					setNotice({ kind: 'ok', text: done });
+					await refresh();
+				} else {
+					setNotice({ kind: 'error', text: memoryFailText(reply, t) });
+				}
+				return reply;
+			}
+			/** The full entry of a list row (the list leaves the body out). */
+			async function itemOf(row) {
+				const generationAtStart = generation.current;
+				const reply = await api.get(itemUrl(project, row.name));
+				const entry = reply.value?.entry;
+				if (alive.current && generationAtStart === generation.current && reply.ok && typeof entry?.body === 'string') {
+					setBodies((previous) => ({ ...previous, [row.name]: { updated: entry.updated, body: entry.body } }));
+				}
+				return reply;
+			}
+			/** Show (or hide) a row's body. */
+			async function toggleOpen(row) {
+				if (open === row.name) {
+					setOpen(null);
+					return;
+				}
+				setOpen(row.name);
+				if (typeof bodies[row.name]?.body !== 'string') {
+					const reply = await itemOf(row);
+					if (alive.current && !reply.ok) setNotice({ kind: 'error', text: memoryFailText(reply, t) });
+				}
+			}
+			/** PUT `entry` — just read in full — with its pin set to `pinned`; the
+			 *  stamp of that read rides along, and so does its status. */
+			const pinPut = (entry, pinned) => api.put('memory/item', { project, name: entry.name, type: entry.type, description: entry.description, body: entry.body, pinned, status: entry.status, expected: { updated: entry.updated } });
+			/** Pin or unpin through PUT with the stamp the row was read at. */
+			async function togglePin(row) {
+				const current = await itemOf(row);
+				if (!alive.current) return;
+				if (!current.ok) {
+					setNotice({ kind: 'error', text: memoryFailText(current, t) });
+					return;
+				}
+				const entry = current.value.entry;
+				await write(pinPut(entry, !entry.pinned), rowBusy(row.name), t('memorySaved'));
+			}
+			/** File or unfile through the status route: it stamps the row like
+			 *  any other write and leaves its pin alone. */
+			async function setStatus(row, status) {
+				const reply = await write(api.post('memory/status', { project, name: row.name, status, expected: { updated: row.updated } }), rowBusy(row.name), t(status === 'filed' ? 'memoryFiled' : 'memoryUnfiled'));
+				// The row left this view; its body and form go with it.
+				if (reply !== null && reply.ok) {
+					setOpen((current) => (current === row.name ? null : current));
+					setEditing((current) => (current === row.name ? null : current));
+				}
+			}
+			/** Save the open edit form; a rejected save keeps the form open. */
+			async function saveEdit(row, fields) {
+				const reply = await write(api.put('memory/item', { project, name: row.name, ...fields, pinned: row.pinned, status: row.status, expected: { updated: row.updated } }), rowBusy(row.name), t('memorySaved'));
+				if (reply === null) return '';
+				if (reply.ok) {
+					setEditing(null);
+					return '';
+				}
+				return memoryFailText(reply, t);
+			}
+			/** The `reason` query of a forget: empty until one is typed. */
+			const reasonQuery = () => (reason.trim() === '' ? '' : `&reason=${enc(reason.trim())}`);
+			/** Forget asks for a second click on the same row. */
+			async function forget(row) {
+				const arm = `forget:${row.name}`;
+				if (confirming !== arm) {
+					setConfirming(arm);
+					return;
+				}
+				setConfirming(null);
+				const reply = await write(api.delete(`${itemUrl(project, row.name)}&expected=${enc(row.updated)}${reasonQuery()}`), rowBusy(row.name), t('memoryForgotten'));
+				// The reason went with that request; the next forget types its own.
+				if (reply !== null && reply.ok) setReason('');
+			}
+			/** Fold the create form; the typed draft waits for its next opening. */
+			function cancelCreate() {
+				setCreating(false);
+				setFormError('');
+			}
+
+			/** Create from the form; an existing name is refused here, before the
+			 *  create-only POST refuses it with a 409. */
+			async function create() {
+				const name = draft.name.trim();
+				if (name === '') {
+					setFormError(t('memoryErrName'));
+					return;
+				}
+				if (rows.some((row) => row.name === name)) {
+					setFormError(t('memoryErrExists'));
+					return;
+				}
+				// Made by hand = filed at once and left unpinned: the store files a
+				// user write, which a save from the settings page is.
+				const reply = await write(api.post('memory', { project, name, type: draft.type, description: draft.description.trim(), body: draft.body }), 'create', t('memorySaved'));
+				if (reply === null) return;
+				if (reply.ok) {
+					setFormError('');
+					setDraft({ name: '', type: 'project', description: '', body: '' });
+					setCreating(false);
+					switchView('filed');
+				} else {
+					setFormError(memoryFailText(reply, t));
+				}
+			}
+			/** Purge asks for a second click on the same row. */
+			async function purge(row) {
+				const arm = `purge:${row.name}`;
+				if (confirming !== arm) {
+					setConfirming(arm);
+					return;
+				}
+				setConfirming(null);
+				await write(api.post('memory/purge', { project, name: row.name }), rowBusy(row.name), t('memoryPurged'));
+			}
+
+			// Batch steps: the request of the single-row action they repeat,
+			// stamped the same way; each resolves to the api reply.
+			const pinStep = (pinned) => async (row) => {
+				const current = await api.get(itemUrl(project, row.name));
+				return current.ok && current.value?.entry ? pinPut(current.value.entry, pinned) : current;
+			};
+			const statusStep = (status) => async (row) => api.post('memory/status', { project, name: row.name, status, expected: { updated: row.updated } });
+			const forgetStep = async (row) => {
+				const reply = await api.delete(`${itemUrl(project, row.name)}&expected=${enc(row.updated)}${reasonQuery()}`);
+				if (reply.ok) setReason('');
+				return reply;
+			};
+			const restoreStep = (row) => api.post('memory/restore', { project, name: row.name });
+			const purgeStep = (row) => api.post('memory/purge', { project, name: row.name });
+			/** Run `step` over the ticked rows of the current view one after
+			 *  another, then reload once and report. `arm`, when given, is the
+			 *  second click a destructive batch asks for first. */
+			async function runBatch(step, arm) {
+				if (arm !== undefined && confirming !== arm) {
+					setConfirming(arm);
+					return;
+				}
+				setConfirming(null);
+				const targets = rowsOf(view).filter((row) => selected.has(row.name));
+				if (targets.length === 0) return;
+				setBusy((previous) => ({ ...previous, batch: true }));
+				let failed = 0;
+				let firstError = '';
+				for (const row of targets) {
+					const reply = await step(row).catch(() => ({ ok: false, status: 0 }));
+					if (!alive.current) return;
+					if (reply.ok) continue;
+					failed += 1;
+					if (firstError === '') firstError = memoryFailText(reply, t);
+				}
+				setBusy((previous) => withoutKey(previous, 'batch'));
+				setSelected(new Set());
+				await refresh();
+				if (!alive.current) return;
+				setNotice(failed === 0 ? { kind: 'ok', text: t('memoryBatchDone', { n: targets.length }) } : { kind: 'error', text: `${t('memoryBatchFailed', { n: failed })} ${firstError}` });
+			}
+			/** Another view: the ticks belong to the one left. */
+			function switchView(key) {
+				if (key === view) return;
+				setView(key);
+				setSelected(new Set());
+				setConfirming(null);
+			}
+			/** Another project: the rows, the ticks, the open body and the edit
+			 *  form all belonged to the one left; its late replies are dropped. */
+			function switchProject(key) {
+				if (key === project) return;
+				generation.current += 1;
+				setProject(key);
+				setRows([]);
+				setTrash([]);
+				setBodies({});
+				setOpen(null);
+				setEditing(null);
+				setSelected(new Set());
+				setConfirming(null);
+				setNotice(null);
+			}
+
+			const button = (label, onClick, { disabled = false, primary = false, armed = false, pressed } = {}) =>
+				h(
+					'button',
+					{
+						type: 'button',
+						style: { ...STYLE.buttonBase, ...(armed || primary ? STYLE.buttonPrimary : STYLE.buttonSecondary), ...(disabled ? STYLE.buttonDisabled : {}) },
+						disabled,
+						onClick,
+						...(pressed === undefined ? {} : { 'aria-pressed': pressed }),
+					},
+					label,
+				);
+			// Row keys carry a prefix: a memory named "create" or "batch" must never share
+			// a busy key with the fixed ones in the same map.
+			const rowBusy = (name) => "row:" + name;
+			const isBusy = (key) => busy[key] === true;
+
+			const locked = isBusy('batch');
+			const live = view !== 'trash';
+			const shown = rowsOf(view);
+			const chosen = shown.filter((row) => selected.has(row.name)).length;
+			const views = [
+				['filed', t('memoryTabFiled')],
+				['inbox', t('memoryTabInbox')],
+				['trash', t('memoryTrashTitle')],
+			];
+			/** The checkbox of one row of the current view. */
+			const tick = (row) =>
+				h('input', {
+					type: 'checkbox',
+					checked: selected.has(row.name),
+					disabled: locked || isBusy(rowBusy(row.name)),
+					'aria-label': t('memorySelectRow'),
+					style: MEMORY_STYLE.tick,
+					onChange: (event) => {
+						const on = event.target.checked;
+						const name = row.name;
+						setSelected((current) => {
+							const next = new Set(current);
+							if (on) next.add(name);
+							else next.delete(name);
+							return next;
+						});
+					},
+				});
+			const liveRow = (row) =>
+				h(
+					'div',
+					{ key: row.name, style: MEMORY_STYLE.row, 'data-dsh-switchman': 'memory-row' },
+					h(
+						'div',
+						{ style: MCP_STYLE.head },
+						tick(row),
+						h('button', { type: 'button', style: MEMORY_STYLE.nameButton, onClick: () => toggleOpen(row), 'aria-expanded': open === row.name }, row.name),
+						h('span', { style: MCP_STYLE.badge }, `${memoryTypeText(row.type, t)} · ${row.origin} · ${String(row.updated ?? '').slice(0, 10)}`),
+						h('span', { style: MCP_STYLE.fill }),
+						h(
+							'span',
+							{ style: MEMORY_STYLE.actions },
+							...(view === 'filed'
+								? [
+									button(t('memoryBtnUnfile'), () => setStatus(row, 'inbox'), { disabled: locked || isBusy(rowBusy(row.name)) }),
+									button(row.pinned ? t('memoryBtnUnpin') : t('memoryBtnPin'), () => togglePin(row), { disabled: locked || isBusy(rowBusy(row.name)) }),
+								]
+								: [button(t('memoryBtnFile'), () => setStatus(row, 'filed'), { disabled: locked || isBusy(rowBusy(row.name)) })]),
+							button(t('memoryBtnEdit'), () => setEditing(editing === row.name ? null : row.name), { disabled: locked || isBusy(rowBusy(row.name)) }),
+							button(confirming === `forget:${row.name}` ? t('memoryConfirmForget') : t('memoryBtnForget'), () => forget(row), { disabled: locked || isBusy(rowBusy(row.name)), armed: confirming === `forget:${row.name}` }),
+						),
+					),
+					h('div', { style: MCP_STYLE.badge }, row.description),
+					open === row.name ? h('pre', { style: MEMORY_STYLE.body }, bodies[row.name]?.body ?? '') : null,
+					editing === row.name
+						? h(MemoryEditForm, {
+								row,
+								project,
+								body: bodies[row.name]?.body ?? '',
+								t,
+								busy: isBusy(rowBusy(row.name)),
+								onSubmit: (fields) => saveEdit(row, fields),
+								onCancel: () => setEditing(null),
+							})
+						: null,
+				);
+			const trashRow = (row) =>
+				h(
+					'div',
+					{ key: row.name, style: MEMORY_STYLE.row, 'data-dsh-switchman': 'memory-row' },
+					h(
+						'div',
+						{ style: MCP_STYLE.head },
+						tick(row),
+						h('span', { style: MCP_STYLE.name }, row.name),
+						h('span', { style: MCP_STYLE.badge }, `${memoryTypeText(row.type, t)} · ${String(row.forgottenAt ?? '').slice(0, 10)}`),
+						row.forgottenReason ? h('span', { style: MCP_STYLE.badge }, row.forgottenReason) : null,
+						h('span', { style: MCP_STYLE.fill }),
+						h(
+							'span',
+							{ style: MEMORY_STYLE.actions },
+							button(t('memoryBtnRestore'), () => write(api.post('memory/restore', { project, name: row.name }), rowBusy(row.name), t('memoryRestored')), { disabled: locked || isBusy(rowBusy(row.name)) }),
+							button(confirming === `purge:${row.name}` ? t('memoryConfirmPurge') : t('memoryBtnPurge'), () => purge(row), { disabled: locked || isBusy(rowBusy(row.name)), armed: confirming === `purge:${row.name}` }),
+						),
+					),
+					h('div', { style: MCP_STYLE.badge }, row.description),
+				);
+			// What the batch buttons do depends on the view; only the destructive
+			// ones (forget, purge) ask for a second click.
+			const actions =
+				view === 'trash'
+					? [
+						button(t('memoryBatchRestore'), () => runBatch(restoreStep), { disabled: locked }),
+						button(confirming === 'batch:purge' ? t('memoryConfirmBatchPurge') : t('memoryBatchPurge'), () => runBatch(purgeStep, 'batch:purge'), { disabled: locked, armed: confirming === 'batch:purge' }),
+					]
+					: view === 'filed'
+						? [
+							button(t('memoryBatchUnfile'), () => runBatch(statusStep('inbox')), { disabled: locked }),
+							button(t('memoryBatchUnpin'), () => runBatch(pinStep(false)), { disabled: locked }),
+							button(t('memoryBatchPin'), () => runBatch(pinStep(true)), { disabled: locked }),
+							button(confirming === 'batch:forget' ? t('memoryConfirmBatchForget') : t('memoryBatchForget'), () => runBatch(forgetStep, 'batch:forget'), { disabled: locked, armed: confirming === 'batch:forget' }),
+						]
+						: [
+							button(t('memoryBatchFile'), () => runBatch(statusStep('filed')), { disabled: locked }),
+							button(confirming === 'batch:forget' ? t('memoryConfirmBatchForget') : t('memoryBatchForget'), () => runBatch(forgetStep, 'batch:forget'), { disabled: locked, armed: confirming === 'batch:forget' }),
+					];
+			/** The batch bar of the current view: select all, the count, the actions. */
+			const batchBar = h(
+				'div',
+				{ style: MEMORY_STYLE.batch, 'data-dsh-switchman': 'memory-batch' },
+				h(
+					'label',
+					{ style: MEMORY_STYLE.pick },
+					h('input', {
+						type: 'checkbox',
+						checked: shown.length > 0 && chosen === shown.length,
+						disabled: locked || shown.length === 0,
+						style: MEMORY_STYLE.tick,
+						onChange: (event) => {
+							const on = event.target.checked;
+							setSelected(on ? new Set(shown.map((row) => row.name)) : new Set());
+						},
+					}),
+					t(chosen > 0 && chosen === shown.length ? 'memoryClearSelection' : 'memorySelectAll'),
+				),
+				h('span', { style: MCP_STYLE.badge }, t('memoryBatchSelected', { n: chosen })),
+				chosen === 0 ? null : h('span', { style: MEMORY_STYLE.actions }, ...actions),
+			);
+
+			return h(
+				'section',
+				{ id, style: MEMORY_STYLE.manager, 'data-dsh-switchman': 'memory-manager' },
+				h('h4', { style: STYLE.subheading }, t('memoryManagerTitle')),
+				h('p', { style: STYLE.message }, t('memoryManagerHelp')),
+				h(
+					'div',
+					{ style: MCP_STYLE.head },
+					h(
+						'label',
+						{ style: MCP_STYLE.label },
+						t('memoryProjectLabel'),
+						h(
+							'select',
+							{
+								value: project,
+								onChange: (event) => {
+									switchProject(event.target.value);
+									setNotice(null);
+									setConfirming(null);
+									setSelected(new Set());
+								},
+								style: STYLE.control,
+								disabled: loadState !== 'ready',
+							},
+							projects.length === 0 ? h('option', { value: 'global' }, t('memoryProjectGlobal')) : projects.map((row) => h('option', { key: row.key, value: row.key }, row.global ? t('memoryProjectGlobal') : row.path === '' ? row.key : `${row.key} — ${row.path}`)),
+						),
+					),
+					h('span', { style: MCP_STYLE.fill }),
+					button(t('memoryBtnRefresh'), () => refresh(), { disabled: locked }),
+				),
+				notice === null ? null : h('p', { role: 'status', style: notice.kind === 'ok' ? STYLE.message : STYLE.messageError, 'data-dsh-switchman': 'memory-notice' }, notice.text),
+				loadState === 'failed'
+					? h('p', { role: 'alert', style: STYLE.messageError }, loadError)
+					: loadState !== 'ready'
+						? h('p', { style: STYLE.message }, t('memoryLoading'))
+						: h(
+								'div',
+								{ 'data-dsh-switchman': 'memory-views' },
+								h(
+									'div',
+									{ style: MEMORY_STYLE.tabs },
+									h(
+									'div',
+									{ role: 'group', 'aria-label': t('memoryManagerTitle'), style: MEMORY_STYLE.views },
+										...views.map(([key, label]) => button(`${label} (${rowsOf(key).length})`, () => switchView(key), { primary: view === key, pressed: view === key, disabled: locked })),
+									),
+									button(t('memoryCreateTitle'), () => {
+										// The form shows under a live view: leave the recycle bin first.
+										if (!creating && view === 'trash') switchView('filed');
+										setCreating(!creating);
+										setFormError('');
+									}, { primary: creating, pressed: creating, disabled: locked }),
+								),
+								live
+									? h('div', { style: MEMORY_STYLE.reason }, h('label', { style: MCP_STYLE.label }, t('memoryReasonLabel')), h('input', { style: { ...STYLE.control, flex: 1, minWidth: 0 }, value: reason, placeholder: t('memoryReasonPlaceholder'), onChange: (event) => setReason(event.target.value) }))
+									: null,
+								shown.length === 0
+									? h('p', { style: MCP_STYLE.badge }, t(view === 'filed' ? 'memoryFiledEmpty' : view === 'inbox' ? 'memoryInboxEmpty' : 'memoryTrashEmpty'))
+									: h('div', null, batchBar, ...shown.map(live ? liveRow : trashRow)),
+							),
+				live && creating
+					? h(
+							'div',
+							{ style: MCP_STYLE.form, 'data-dsh-switchman': 'memory-create' },
+							h('h4', { style: STYLE.subheading }, t('memoryCreateTitle')),
+							h(
+								'div',
+								{ style: MCP_STYLE.addRow },
+								h('label', { style: MCP_STYLE.label }, t('memoryNameLabel'), h('input', { style: MCP_STYLE.wide, value: draft.name, maxLength: 64, placeholder: t('memoryNameHelp'), onChange: (event) => setDraft({ ...draft, name: event.target.value }) })),
+								h(
+									'label',
+									{ style: MCP_STYLE.label },
+									t('memoryTypeLabel'),
+									h('select', { value: draft.type, onChange: (event) => setDraft({ ...draft, type: event.target.value }), style: STYLE.control }, MEMORY_TYPE_ORDER.map((key) => h('option', { key: key, value: key }, memoryTypeText(key, t)))),
+								),
+							),
+							h('label', { style: MCP_STYLE.label }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: draft.description, maxLength: 200, onChange: (event) => setDraft({ ...draft, description: event.target.value }) })),
+							h('label', { style: MCP_STYLE.label }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: draft.body, onChange: (event) => setDraft({ ...draft, body: event.target.value }) })),
+							formError === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, formError),
+							h('div', { style: MEMORY_STYLE.actions }, button(t('memoryBtnCreate'), () => create(), { primary: true, disabled: isBusy('create') || loadState !== 'ready' }), button(t('memoryBtnCancel'), () => cancelCreate())),
+						)
+					: null,
+			);
+		}
+
 		function SkillsPanel({ id, labelledBy, active, t }) {
 			const [items, setItems] = React.useState([]);
 			const [listed, setListed] = React.useState(false);
@@ -9528,12 +11094,13 @@ window.__ModuleLoader__.load({
 			 *     the save gate and the Host rejected the whole payload
 			 *     with 400 "invalid values payload" (coerceValues min/max).
 			 *  The trim and intent rows share the same overlay and gate. */
-			const numberInvalid = Object.fromEntries(
-				[
-					...WM_NUMBER_FIELDS,
-					...TRIM_NUMBER_FIELDS,
-					...INTENT_NUMBER_FIELDS,
-				].map(
+		const numberInvalid = Object.fromEntries(
+			[
+				...WM_NUMBER_FIELDS,
+				...TRIM_NUMBER_FIELDS,
+				...INTENT_NUMBER_FIELDS,
+				...MEMORY_NUMBER_FIELDS,
+			].map(
 					({ field, min, max }) => {
 						const raw = numText[field];
 						if (raw !== undefined)
@@ -9911,13 +11478,16 @@ window.__ModuleLoader__.load({
 					model: values.trimFoldFallbackModel.model,
 					...(values.trimFoldFallbackModel.effort ? { effort: values.trimFoldFallbackModel.effort } : {}),
 				},
-				trimStateDir: values.trimStateDir,
-				...Object.fromEntries(
-					TRIM_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
-				),
-				teamsMode: values.teamsMode,
-				syncWhitelist: values.syncWhitelist,
-				// Intent recognition (design: intent-routing.md §2): route
+			trimStateDir: values.trimStateDir,
+			...Object.fromEntries(
+				TRIM_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
+			),
+			...Object.fromEntries(
+				MEMORY_NUMBER_FIELDS.map(({ field }) => [field, values[field]]),
+			),
+			teamsMode: values.teamsMode,
+			syncWhitelist: values.syncWhitelist,
+			// Intent recognition (design: intent-routing.md §2): route
 				// Route objects materialize {provider, model[, effort]} as configured;
 				// the classifier route remains effort-free. Candidate effort/note are
 				// always sent (blank string = unset; Host coerces per schema).
@@ -9954,9 +11524,11 @@ window.__ModuleLoader__.load({
 				poolDifferentiationEnabled: values.poolDifferentiationEnabled,
 				// editFeedbackEnabled is a Host-required boolean (BOOLEAN_FIELDS):
 				// omitting it made coerceValues reject the WHOLE payload with
-				// 400 "invalid values payload" on every save.
-				editFeedbackEnabled: values.editFeedbackEnabled,
-			};
+			// 400 "invalid values payload" on every save.
+			editFeedbackEnabled: values.editFeedbackEnabled,
+			memoryEnabled: values.memoryEnabled,
+			memoryAgentWrite: values.memoryAgentWrite,
+		};
 			// Per-tab save (scope B): only the ACTIVE tab's fields are written;
 			// every other field in the payload is the Host's own snapshot, so
 			// drafts parked in other tabs are neither shipped nor lost. The
@@ -10366,14 +11938,43 @@ window.__ModuleLoader__.load({
 				});
 			};
 
-			/** Status lines under one trim number row: bounds hint. */
-			const trimNumberLines = (spec) =>
-				numberInvalid[spec.field]
-					? [{ text: numberInvalidText(spec), invalid: true }]
-					: [];
+		/** Status lines under one trim number row: bounds hint. */
+		const trimNumberLines = (spec) =>
+			numberInvalid[spec.field]
+				? [{ text: numberInvalidText(spec), invalid: true }]
+				: [];
 
-			/** Intent option sets fed by the DSH model catalog (the same
-			 *  source the shipped model-selection page uses). A stored
+		/** Memory number rows share the number overlay and the validity
+		 *  gate (numberInvalid) with the trim and intent rows; only the
+		 *  DOM id prefix and the aria label differ. */
+		const memoryId = `${headingId}-memory`;
+		const memoryNumberControl = (spec) =>
+			h('input', {
+				type: 'text',
+				inputMode: 'numeric',
+				id: `${memoryId}-${spec.field}`,
+				value: numText[spec.field] ?? String(values[spec.field]),
+				onChange: (event) => {
+					editNumber(spec.field, event.target.value);
+				},
+				onBlur: blurNumber(spec.field),
+				disabled: !editable,
+				'aria-label': t(MEMORY_ROW_KEYS[spec.field].label),
+				style: numberInvalid[spec.field]
+					? {
+							...STYLE.control,
+							borderColor: 'var(--dsw-alias-state-error-primary)',
+							color: 'var(--dsw-alias-state-error-primary)',
+						}
+					: STYLE.control,
+			});
+		const memoryNumberLines = (spec) =>
+			numberInvalid[spec.field]
+				? [{ text: numberInvalidText(spec), invalid: true }]
+				: [];
+
+		/** Intent option sets fed by the DSH model catalog (the same
+		 *  source the shipped model-selection page uses). A stored
 			 *  provider/model that left the catalog stays selectable so a
 			 *  controlled select never misaligns. */
 			const intentProviders = () => [
@@ -12120,13 +13721,77 @@ window.__ModuleLoader__.load({
 				t,
 				onDirtyChange: setMcpDirty,
 			}),
-			h(SkillsPanel, {
-				key: 'skills',
-				id: `${headingId}-panel-skills`,
-				labelledBy: `${headingId}-tab-skills`,
-				active: activeTab === 'skills',
+		h(SkillsPanel, {
+			key: 'skills',
+			id: `${headingId}-panel-skills`,
+			labelledBy: `${headingId}-tab-skills`,
+			active: activeTab === 'skills',
+			t,
+		}),
+		h(
+			'div',
+			{
+				role: 'tabpanel',
+				id: `${headingId}-panel-memory`,
+				'aria-labelledby': `${headingId}-tab-memory`,
+				style: activeTab === 'memory' ? STYLE.panel : STYLE.panelHidden,
+			},
+			h('h4', { style: STYLE.subheading }, t('memorySectionTitle')),
+			h(
+				'div',
+				{ style: STYLE.rows },
+				h(SettingsRow, {
+					key: 'memoryEnabled',
+					id: `${memoryId}-enabled`,
+					label: t('memoryEnabledLabel'),
+					help: t('memoryEnabledHelp'),
+					control: h('input', {
+						type: 'checkbox',
+						id: `${memoryId}-enabled`,
+						checked: values.memoryEnabled,
+						onChange: () => {
+							edit('memoryEnabled', !values.memoryEnabled);
+						},
+						disabled: !editable,
+						style: STYLE.checkbox,
+					}),
+					lines: [],
+				}),
+				h(SettingsRow, {
+					key: 'memoryAgentWrite',
+					id: `${memoryId}-agentWrite`,
+					label: t('memoryAgentWriteLabel'),
+					help: t('memoryAgentWriteHelp'),
+					control: h('input', {
+						type: 'checkbox',
+						id: `${memoryId}-agentWrite`,
+						checked: values.memoryAgentWrite,
+						onChange: () => {
+							edit('memoryAgentWrite', !values.memoryAgentWrite);
+						},
+						disabled: !editable,
+						style: STYLE.checkbox,
+					}),
+					lines: [],
+				}),
+				...MEMORY_NUMBER_FIELDS.map((spec) =>
+					h(SettingsRow, {
+						key: spec.field,
+						id: `${memoryId}-${spec.field}`,
+						label: t(MEMORY_ROW_KEYS[spec.field].label),
+						help: t(MEMORY_ROW_KEYS[spec.field].help),
+						control: memoryNumberControl(spec),
+						lines: memoryNumberLines(spec),
+					}),
+				),
+			),
+			h(MemoryManager, {
+				key: 'memory-manager',
+				id: `${headingId}-memory-manager`,
+				active: activeTab === 'memory',
 				t,
 			}),
+		),
 			h(
 				'div',
 				{

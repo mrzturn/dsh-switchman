@@ -482,6 +482,19 @@
 		mcp: MCP,
 		'mcp-inventory': MCP_INVENTORY,
 		skills: SKILLS,
+		// Memory manager: one synthetic project beside global, two entries.
+		projects: {
+			projects: [
+				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '2026-12-25T12:00:00+08:00', global: true },
+				{ key: 'demo-project-0123456789abcdef', path: '/home/demo/project', lastCwd: '/home/demo/project', lastSeenAt: '2026-12-25T12:00:00+08:00', global: false },
+			],
+		},
+		memory: {
+			entries: [
+				{ name: 'release-notes-style', type: 'project', description: 'Release notes are bilingual, Keep a Changelog format, one bullet per change.', origin: 'agent', created: '2026-12-20T10:00:00+08:00', updated: '2026-12-24T09:30:00+08:00', pinned: true, status: 'filed', line: '' },
+				{ name: 'preferred-reviewer', type: 'feedback', description: 'Review big diffs with a different model than the author before merging.', origin: 'user', created: '2026-12-18T10:00:00+08:00', updated: '2026-12-21T15:10:00+08:00', pinned: false, status: 'inbox', line: '' },
+			],
+		},
 	};
 	window.fetch = async (url) => {
 		const resource = String(url)

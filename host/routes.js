@@ -167,6 +167,11 @@ const TRIM_NUMBER_FIELDS = [
 	// §4.6 budget tier ratio — mirrors client.js TRIM_NUMBER_FIELDS.
 	{ field: "compressBudgetRatio", min: 0.1, max: 0.9, def: 0.5 },
 ];
+/** Memory numbers (mirrors host/config.js bounds and the client page's
+ *  MEMORY_NUMBER_FIELDS; design: 2026-12-25-memory-design.md §4.4). */
+const MEMORY_NUMBER_FIELDS = [
+	{ field: "memoryInjectMax", min: 0, max: 50, def: 12 },
+];
 const BOOLEAN_FIELDS = [
 	"wmAutoHandover",
 	"wmSubagentCap",
@@ -213,6 +218,9 @@ const BOOLEAN_FIELDS = [
 	"trimCriticalRelief",
 	"trimVerboseLog",
 	"surfaceFold",
+	// Memory switches (mirrors the memory group in host/config.js).
+	"memoryEnabled",
+	"memoryAgentWrite",
 ];
 /** Intent numbers carry their own schema bounds (config.js), so a
  *  negative-only coercion is too loose — these validate against each
@@ -224,6 +232,15 @@ const INTENT_NUMBER_FIELDS = [
 	{ field: "intentHistoryMessages", min: 1, max: 20, def: 6 },
 	{ field: "intentHistoryMaxChars", min: 200, max: 20000, def: 1200 },
 	{ field: "intentContextWindow", min: 1024, max: Number.POSITIVE_INFINITY, def: 250000 },
+];
+/** Every bounded number field, for the snapshot/coerce loops below.
+ *  Declared after the per-group tables it spreads (const tables are in
+ *  the temporal dead zone before their declaration). */
+const ALL_BOUNDED_NUMBER_FIELDS = [
+	...INTENT_NUMBER_FIELDS,
+	...TRIM_NUMBER_FIELDS,
+	...WM_BOUNDED_NUMBER_FIELDS,
+	...MEMORY_NUMBER_FIELDS,
 ];
 /** Intent classifier routes round-trip the "unset" {provider:"", model:""}
  *  pair, so they validate against the loosened cleanIntentRoute (both keys
@@ -256,7 +273,7 @@ const ENUM_FIELDS = {
 const TRIM_STRING_FIELDS = ["trimStateDir"];
 
 /** JSON response helper. */
-function writeJson(res, status, payload) {
+export function writeJson(res, status, payload) {
 	const body = JSON.stringify(payload);
 	res.writeHead(status, {
 		"content-type": "application/json; charset=utf-8",
@@ -266,7 +283,7 @@ function writeJson(res, status, payload) {
 }
 
 /** Read and parse one JSON request body (size-capped at 1 MiB). */
-function readJsonBody(req) {
+export function readJsonBody(req) {
 	return new Promise((resolve, reject) => {
 		const chunks = [];
 		let size = 0;
@@ -348,7 +365,7 @@ function isLoopbackRequest(request) {
  * @param {import("@deepseek-ai/cordis").Context} ctx - host context.
  * @param {import("node:http").IncomingMessage} request - incoming request.
  */
-function isAllowed(ctx, request) {
+export function isAllowed(ctx, request) {
 	if (isLoopbackRequest(request)) return true;
 	const pairing = typeof ctx.get === "function" ? ctx.get("remoteWebUiPairing", false) : undefined;
 	return (
@@ -471,21 +488,13 @@ export function snapshotOf(config) {
 	values.intentClassifierKind = ENUM_FIELDS.intentClassifierKind.includes(rawOf(config?.intentClassifierKind))
 		? rawOf(config.intentClassifierKind)
 		: "chat";
-	for (const { field, def } of INTENT_NUMBER_FIELDS) {
-		const raw = Number(rawOf(config?.[field]));
-		values[field] = Number.isFinite(raw) ? raw : def;
-	}
 	values.uiLocale = ENUM_FIELDS.uiLocale.includes(rawOf(config?.uiLocale)) ? rawOf(config.uiLocale) : "auto";
 	values.langScope = ENUM_FIELDS.langScope.includes(rawOf(config?.langScope)) ? rawOf(config.langScope) : "global";
 	values.dispatchEnforce = ENUM_FIELDS.dispatchEnforce.includes(rawOf(config?.dispatchEnforce))
 		? rawOf(config.dispatchEnforce)
 		: "advice";
 	values.trimMode = ENUM_FIELDS.trimMode.includes(rawOf(config?.trimMode)) ? rawOf(config.trimMode) : "auto";
-	for (const { field, def } of TRIM_NUMBER_FIELDS) {
-		const raw = Number(rawOf(config?.[field]));
-		values[field] = Number.isFinite(raw) ? raw : def;
-	}
-	for (const { field, def } of WM_BOUNDED_NUMBER_FIELDS) {
+	for (const { field, def } of ALL_BOUNDED_NUMBER_FIELDS) {
 		const raw = Number(rawOf(config?.[field]));
 		values[field] = Number.isFinite(raw) ? raw : def;
 	}
@@ -566,11 +575,6 @@ export function coerceValues(input) {
 	}
 	if (!ENUM_FIELDS.intentClassifierKind.includes(input.intentClassifierKind)) return null;
 	values.intentClassifierKind = input.intentClassifierKind;
-	for (const { field, min, max } of INTENT_NUMBER_FIELDS) {
-		const raw = strictNumberOf(input[field]);
-		if (!Number.isFinite(raw) || raw < min || raw > max) return null;
-		values[field] = raw;
-	}
 	if (!ENUM_FIELDS.uiLocale.includes(input.uiLocale)) return null;
 	values.uiLocale = input.uiLocale;
 	if (!ENUM_FIELDS.langScope.includes(input.langScope)) return null;
@@ -583,12 +587,7 @@ export function coerceValues(input) {
 		if (typeof input[field] !== "string") return null;
 		values[field] = input[field];
 	}
-	for (const { field, min, max } of TRIM_NUMBER_FIELDS) {
-		const raw = strictNumberOf(input[field]);
-		if (!Number.isFinite(raw) || raw < min || raw > max) return null;
-		values[field] = raw;
-	}
-	for (const { field, min, max } of WM_BOUNDED_NUMBER_FIELDS) {
+	for (const { field, min, max } of ALL_BOUNDED_NUMBER_FIELDS) {
 		const raw = strictNumberOf(input[field]);
 		if (!Number.isFinite(raw) || raw < min || raw > max) return null;
 		values[field] = raw;
@@ -1221,7 +1220,7 @@ function makeRouteHandlers(ctx, config) {
  * @param {import("node:http").ServerResponse} res - the response.
  * @returns {Promise<object | undefined>} the parsed body, or undefined.
  */
-async function readSheetBody(req, res) {
+export async function readSheetBody(req, res) {
 	if (!isJsonContentType(req)) {
 		writeJson(res, 415, { error: "unsupported media type: content-type must be application/json" });
 		return undefined;

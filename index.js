@@ -114,6 +114,9 @@ import { applyDispatchStats } from "./host/dispatch-stats.js";
 // 与思考强度差异化"): advisory [SWITCHMAN:POOLS-DIFF] rows from the pack-B0
 // telemetry; OFF (default) = zero bytes AND zero computation.
 import { applyPoolDifferentiation } from "./host/pool-differentiation.js";
+import { applyMemory } from "./host/memory/recall.js";
+import { applyMemoryTools } from "./host/memory/tools.js";
+import { applyMemoryRoutes } from "./host/memory/routes.js";
 // Open skill registry + skill-load observability (guide §5.2.1/§5.2.2):
 // workspace `<cwd>/.dsh-switchman/skills/` scanning (source "local"),
 // name-conflict merging, and the bounded skill_loaded stats.
@@ -292,10 +295,19 @@ function apply(ctx, config) {
 	applyDispatchStats(ctx, config);
 	// §5 P2 ② differentiation advice (order 10407; advice-only, off by default).
 	applyPoolDifferentiation(ctx, config);
+	// Memory recall (§4.2): static [SWITCHMAN:MEMORY] protocol in the head,
+	// per-project index in the tail; zero bytes while memoryEnabled is off.
+	applyMemory(ctx, config);
+	// Memory write-back tools (§4.3): registered while memoryEnabled reads
+	// true, disposed the moment it reads off (no reload needed).
+	applyMemoryTools(ctx, config);
 	applyVision(ctx, config);
 	applyIntent(ctx, config);
 	applySubagentModel(ctx);
 	applyRoutes(ctx, config);
+	// Memory manager routes (§4.4): up whenever the plugin is, also while
+	// memoryEnabled is off, so memories can be recorded before switching on.
+	applyMemoryRoutes(ctx);
 	applyToolArgsSanitize(ctx, config);
 	// Edit-feedback watcher (post-execute; fires only on already-failing
 	// edit calls; fail-open passthrough when disabled or on internal errors).

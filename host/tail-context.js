@@ -38,7 +38,7 @@
  *
  *   registerTailContext(ctx, {
  *     sectionName,   // head slot name, UNCHANGED from today (e.g. "switchman:constraints")
- *     sectionOrder,  // head slot order, UNCHANGED (10250/10300/10400/10405/10406/10407/10510)
+ *     sectionOrder,  // head slot order, UNCHANGED (10250/10300/10400/10405/10406/10407/10510/10520)
  *     contextName,   // new tail slot name (e.g. "switchman:constraints-live")
  *     contextOrder,  // new tail slot order (310..370, after watermark's 300)
  *     doctrine,      // (context) => string — byte-stable head text (anchor line or static block)

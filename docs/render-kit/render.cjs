@@ -180,10 +180,10 @@ const SCALE = Number(process.env.RENDER_SCALE) || 1;
 const LOCALES = ['zh', 'en', 'zh-TW', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'pt', 'ru'];
 // The settings page has this many tabs; a different count means the page
 // changed under the kit and every capture below is suspect.
-const EXPECTED_TABS = 10;
+const EXPECTED_TABS = 11;
 // Text that only appears once a tab's own Host route has answered; the
 // capture waits for it so the shot never shows a loading state.
-const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes' };
+const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes', memory: 'demo-project' };
 
 (async () => {
 	// Fresh copy of the bundle every run so repo edits are never needed.
