@@ -200,10 +200,10 @@ window.__ModuleLoader__.load({
 		 * Bounds MUST mirror host/routes.js WM_BOUNDED_NUMBER_FIELDS. */
 		const WM_NUMBER_FIELDS = [
 			{ field: 'wmSoftTokens', min: 1000, max: 10000000, def: 80000 },
-			{ field: 'wmHardTokens', min: 2000, max: 10000000, def: 100000 },
+			{ field: 'wmHardTokens', min: 2000, max: 10000000, def: 130000 },
 			{ field: 'wmForceTokens', min: 3000, max: 10000000, def: 200000 },
 			{ field: 'wmReadBudgetTokens', min: 200, max: 10000000, def: 3500 },
-			{ field: 'wmFoldReadCapTokens', min: 1000, max: 10000000, def: 20000 },
+			{ field: 'wmFoldReadCapTokens', min: 1000, max: 10000000, def: 8000 },
 			{ field: 'wmSubagentForceTokens', min: 0, max: 10000000, def: 0 },
 			{ field: 'wmSubagentWindowRatio', min: 0.1, max: 1, def: 0.75 },
 			// Dynamic watermark knobs — MUST mirror host/routes.js
@@ -1183,7 +1183,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: '单次读取预算',
 				wmReadBudgetHelp: '每次读取的 token 预算；每轮上限为其两倍。',
 				wmFoldReadCapLabel: '裁剪模式单次读取上限',
-				wmFoldReadCapHelp: '开启上下文裁剪时，单次 read/glob/grep 结果的上限（token）：超出的结果只保留前一部分，并提示用更小的范围（下一个 offset/limit 或更窄的查询）在同一轮内继续读取；不会拒绝后续读取。默认 20000。',
+				wmFoldReadCapHelp: '开启上下文裁剪时，单次 read/glob/grep 结果的上限（token）：超出的结果只保留前一部分，并提示用更小的范围（下一个 offset/limit 或更窄的查询）在同一轮内继续读取；不会拒绝后续读取。默认 8000。',
 				wmNumberInvalid: '请输入不小于 {min} 的整数。',
 				wmNumberInvalidMax: '请输入 {min} 到 {max} 之间的数。',
 				wmOrderInvalid: '三档水位需严格递增：soft < hard < force。',
@@ -1196,7 +1196,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: '按规则推导',
 				wmNoFoldTiersInherit: '沿用上面的数值',
 				wmNoFoldTiersHelpDerive:
-					'未开启折叠时：强制档取 wmForceTokens 的 90%，硬档取 wmHardTokens 与「推导后强制档的一半」中较小者，软档取 wmSoftTokens 与「会话起始 + 20k」中较小者。只会提前，不会推迟。',
+					'未开启折叠时：强制档取 wmForceTokens 的 90%，硬档取 wmHardTokens 的 90%（不超过推导后的强制档），软档取 wmSoftTokens 与「会话起始 + 20k」中较小者。只会提前，不会推迟。',
 				wmNoFoldTiersHelpInherit: '未开启折叠时，三档直接使用上面填写的数值。',
 				wmAutoHandoverLabel: '自动交接',
 				wmAutoHandoverHelp: '达到强制水位时自动写交接文档并压缩，无需手动确认。',
@@ -1457,6 +1457,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: '全局',
 				memoryProjectInboxCount: '{count} 条待收纳',
 				memoryInboxAlert: '{projects} 个项目共 {count} 条记忆待收纳，收纳后才会注入提示词',
+				memoryInboxDot: '{count} 条记忆待收纳',
 				memoryInboxHandle: '去处理',
 				memoryLanguageLabel: '记忆语言',
 				memoryLanguageAuto: '由模型决定',
@@ -1787,7 +1788,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Read budget',
 				wmReadBudgetHelp: 'Token budget per read; each round caps at twice this.',
 				wmFoldReadCapLabel: 'Trim-mode per-read cap',
-				wmFoldReadCapHelp: 'Ceiling in tokens on one read/glob/grep result while context trimming is active: an overshooting result keeps its first part and is told where to go on (the next offset and limit, or a narrower query) in the same turn; nothing is refused. Default 20000.',
+				wmFoldReadCapHelp: 'Ceiling in tokens on one read/glob/grep result while context trimming is active: an overshooting result keeps its first part and is told where to go on (the next offset and limit, or a narrower query) in the same turn; nothing is refused. Default 8000.',
 				wmNumberInvalid: 'Enter a whole number of {min} or more.',
 				wmNumberInvalidMax: 'Enter a number between {min} and {max}.',
 				wmOrderInvalid: 'The three tiers must strictly ascend: soft < hard < force.',
@@ -1796,7 +1797,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Derive from the values above',
 				wmNoFoldTiersInherit: 'Use the values above unchanged',
 				wmNoFoldTiersHelpDerive:
-					'When context folding is off: force = 90% of wmForceTokens; hard = the smaller of wmHardTokens and half the derived force; soft = the smaller of wmSoftTokens and session start + 20k. Tiers only move earlier, never later.',
+					'When context folding is off: force = 90% of wmForceTokens; hard = 90% of wmHardTokens, never above the derived force; soft = the smaller of wmSoftTokens and session start + 20k. Tiers only move earlier, never later.',
 				wmNoFoldTiersHelpInherit: 'When context folding is off, the three tiers use the values above unchanged.',
 				wmDenyModeCap: 'Cap and warn',
 				wmDenyModeDeny: 'Deny outright',
@@ -2061,6 +2062,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Global',
 				memoryProjectInboxCount: '{count} to file',
 				memoryInboxAlert: 'To file: {count} entries in {projects} project(s) — only filed memories reach the prompt',
+				memoryInboxDot: '{count} memories to file',
 				memoryInboxHandle: 'Handle now',
 				memoryLanguageLabel: 'Memory language',
 				memoryLanguageAuto: 'Model decides',
@@ -2402,7 +2404,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: '單次讀取預算',
 				wmReadBudgetHelp: '每次讀取的 token 預算；每輪上限為其兩倍。',
 				wmFoldReadCapLabel: '裁剪模式單次讀取上限',
-				wmFoldReadCapHelp: '開啟內容裁剪時，單次 read/glob/grep 結果的上限（token）：超出的結果只保留前一部分，並提示用更小的範圍（下一個 offset/limit 或更窄的查詢）在同一輪內繼續讀取；不會拒絕後續讀取。預設 20000。',
+				wmFoldReadCapHelp: '開啟內容裁剪時，單次 read/glob/grep 結果的上限（token）：超出的結果只保留前一部分，並提示用更小的範圍（下一個 offset/limit 或更窄的查詢）在同一輪內繼續讀取；不會拒絕後續讀取。預設 8000。',
 				wmNumberInvalid: '請輸入不小於 {min} 的整數。',
 				wmNumberInvalidMax: '請輸入 {min} 到 {max} 之間的數。',
 				wmOrderInvalid: '三檔水位需嚴格遞增：soft < hard < force。',
@@ -2411,7 +2413,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: '依規則推導',
 				wmNoFoldTiersInherit: '沿用上方數值',
 				wmNoFoldTiersHelpDerive:
-					'未啟用摺疊時：強制檔取 wmForceTokens 的 90%，硬檔取 wmHardTokens 與「推導後強制檔的一半」中較小者，軟檔取 wmSoftTokens 與「工作階段起始 + 20k」中較小者。只會提前，不會延後。',
+					'未啟用摺疊時：強制檔取 wmForceTokens 的 90%，硬檔取 wmHardTokens 的 90%（不超過推導後的強制檔），軟檔取 wmSoftTokens 與「工作階段起始 + 20k」中較小者。只會提前，不會延後。',
 				wmNoFoldTiersHelpInherit: '未啟用摺疊時，三檔直接使用上方填寫的數值。',
 				wmDenyModeCap: '限流放行',
 				wmDenyModeDeny: '直接拒絕',
@@ -2622,6 +2624,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: '全域',
 				memoryProjectInboxCount: '{count} 條待歸檔',
 				memoryInboxAlert: '{projects} 個專案共 {count} 則記憶待歸檔，歸檔後才會注入提示詞',
+				memoryInboxDot: '{count} 則記憶待歸檔',
 				memoryInboxHandle: '前往處理',
 				memoryLanguageLabel: '記憶語言',
 				memoryLanguageAuto: '由模型決定',
@@ -2984,7 +2987,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: '読み取り予算',
 				wmReadBudgetHelp: '1 回の読み取りあたりの token 予算です。各ラウンドの上限はその 2 倍です。',
 				wmFoldReadCapLabel: 'トリムモードの 1 回あたり読み取り上限',
-				wmFoldReadCapHelp: 'コンテキストのトリムが有効な間の、1 回の read/glob/grep 結果の上限（トークン）です。超えた結果は前半だけを残し、同じターン内でより小さい範囲（次の offset と limit、またはより狭いクエリ）から読み続けるよう案内します。読み取りが拒否されることはありません。既定 20000。',
+				wmFoldReadCapHelp: 'コンテキストのトリムが有効な間の、1 回の read/glob/grep 結果の上限（トークン）です。超えた結果は前半だけを残し、同じターン内でより小さい範囲（次の offset と limit、またはより狭いクエリ）から読み続けるよう案内します。読み取りが拒否されることはありません。既定 8000。',
 				wmNumberInvalid: '{min} 以上の整数を入力してください。',
 				wmNumberInvalidMax: '{min} から {max} の間の数値を入力してください。',
 				wmOrderInvalid: '3 段階の水位は厳密に昇順にしてください：soft < hard < force。',
@@ -2993,7 +2996,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: '上の値から自動導出',
 				wmNoFoldTiersInherit: '上の値をそのまま使用',
 				wmNoFoldTiersHelpDerive:
-					'コンテキストの折りたたみが無効の間：強制段階は wmForceTokens の 90%、hard 段階は wmHardTokens と「導出後の強制段階の半分」の小さい方、soft 段階は wmSoftTokens と「セッション開始時 + 20k」の小さい方になります。早まることはあっても遅くなることはありません。',
+					'コンテキストの折りたたみが無効の間：強制段階は wmForceTokens の 90%、hard 段階は wmHardTokens の 90%（導出後の強制段階を超えない）、soft 段階は wmSoftTokens と「セッション開始時 + 20k」の小さい方になります。早まることはあっても遅くなることはありません。',
 				wmNoFoldTiersHelpInherit: 'コンテキストの折りたたみが無効の間は、3 段階に上の値がそのまま使われます。',
 				wmDenyModeCap: '制限して警告',
 				wmDenyModeDeny: '即時拒否',
@@ -3204,6 +3207,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'グローバル',
 				memoryProjectInboxCount: '未整理 {count} 件',
 				memoryInboxAlert: '{projects} プロジェクトに未整理のメモリ {count} 件 — 整理したものだけがプロンプトに入ります',
+				memoryInboxDot: '未整理のメモリ {count} 件',
 				memoryInboxHandle: '整理する',
 				memoryLanguageLabel: 'メモリの言語',
 				memoryLanguageAuto: 'モデルに任せる',
@@ -3554,7 +3558,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: '읽기 예산',
 				wmReadBudgetHelp: '한 번 읽기당 토큰 예산입니다. 매 라운드 상한은 그 두 배입니다.',
 				wmFoldReadCapLabel: '트림 모드 단일 읽기 상한',
-				wmFoldReadCapHelp: '컨텍스트 트림이 활성화된 동안 read/glob/grep 결과 하나에 적용되는 상한(토큰)입니다. 초과한 결과는 앞부분만 남고, 같은 턴에서 더 작은 범위(다음 offset과 limit, 또는 더 좁은 쿼리)로 이어 읽도록 안내합니다. 읽기가 거부되지는 않습니다. 기본값 20000.',
+				wmFoldReadCapHelp: '컨텍스트 트림이 활성화된 동안 read/glob/grep 결과 하나에 적용되는 상한(토큰)입니다. 초과한 결과는 앞부분만 남고, 같은 턴에서 더 작은 범위(다음 offset과 limit, 또는 더 좁은 쿼리)로 이어 읽도록 안내합니다. 읽기가 거부되지는 않습니다. 기본값 8000.',
 				wmNumberInvalid: '{min} 이상의 정수를 입력하세요.',
 				wmNumberInvalidMax: '{min}부터 {max}까지의 숫자를 입력하세요.',
 				wmOrderInvalid: '세 수위는 엄격히 증가해야 합니다: soft < hard < force.',
@@ -3563,7 +3567,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: '위 값에서 자동 산출',
 				wmNoFoldTiersInherit: '위 값을 그대로 사용',
 				wmNoFoldTiersHelpDerive:
-					'컨텍스트 접기가 꺼져 있는 동안: 강제 단계는 wmForceTokens의 90%, hard 단계는 wmHardTokens와 "산출된 강제 단계의 절반" 중 작은 값, soft 단계는 wmSoftTokens와 "세션 시작 + 20k" 중 작은 값을 사용합니다. 단계는 앞당겨질 수만 있고 늦춰지지 않습니다.',
+					'컨텍스트 접기가 꺼져 있는 동안: 강제 단계는 wmForceTokens의 90%, hard 단계는 wmHardTokens의 90%(산출된 강제 단계를 넘지 않음), soft 단계는 wmSoftTokens와 "세션 시작 + 20k" 중 작은 값을 사용합니다. 단계는 앞당겨질 수만 있고 늦춰지지 않습니다.',
 				wmNoFoldTiersHelpInherit: '컨텍스트 접기가 꺼져 있는 동안 세 단계는 위 값을 그대로 사용합니다.',
 				wmDenyModeCap: '제한하고 경고',
 				wmDenyModeDeny: '즉시 거부',
@@ -3781,6 +3785,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: '전역',
 				memoryProjectInboxCount: '정리 대기 {count}개',
 				memoryInboxAlert: '프로젝트 {projects}개에 정리 대기 메모리 {count}개 — 정리된 메모리만 프롬프트에 들어갑니다',
+				memoryInboxDot: '정리 대기 메모리 {count}개',
 				memoryInboxHandle: '정리하러 가기',
 				memoryLanguageLabel: '메모리 언어',
 				memoryLanguageAuto: '모델이 결정',
@@ -4123,7 +4128,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Lese-Budget',
 				wmReadBudgetHelp: 'Token-Budget pro Lesevorgang; jede Runde ist auf das Doppelte gedeckelt.',
 				wmFoldReadCapLabel: 'Lese-Limit pro Lesevorgang im Trim-Modus',
-				wmFoldReadCapHelp: 'Obergrenze in Tokens für ein einzelnes read/glob/grep-Ergebnis, solange Kontext-Trimmen aktiv ist: Ein überschreitendes Ergebnis behält seinen Anfang und nennt, wie in derselben Runde weitergelesen wird (nächster offset und limit oder eine engere Abfrage); nichts wird abgelehnt. Standard 20000.',
+				wmFoldReadCapHelp: 'Obergrenze in Tokens für ein einzelnes read/glob/grep-Ergebnis, solange Kontext-Trimmen aktiv ist: Ein überschreitendes Ergebnis behält seinen Anfang und nennt, wie in derselben Runde weitergelesen wird (nächster offset und limit oder eine engere Abfrage); nichts wird abgelehnt. Standard 8000.',
 				wmNumberInvalid: 'Geben Sie eine ganze Zahl von mindestens {min} ein.',
 				wmNumberInvalidMax: 'Geben Sie eine Zahl zwischen {min} und {max} ein.',
 				wmOrderInvalid: 'Die drei Stufen müssen strikt aufsteigen: soft < hard < force.',
@@ -4132,7 +4137,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Aus den Werten oben ableiten',
 				wmNoFoldTiersInherit: 'Werte oben unverändert übernehmen',
 				wmNoFoldTiersHelpDerive:
-					'Solange kein Folding aktiv ist: Force = 90% von wmForceTokens; Hard = der kleinere Wert aus wmHardTokens und der Hälfte der abgeleiteten Force-Stufe; Soft = der kleinere Wert aus wmSoftTokens und Sitzungsstart + 20k. Stufen rücken nur nach vorn, nie nach hinten.',
+					'Solange kein Folding aktiv ist: Force = 90% von wmForceTokens; Hard = 90% von wmHardTokens, nie über der abgeleiteten Force-Stufe; Soft = der kleinere Wert aus wmSoftTokens und Sitzungsstart + 20k. Stufen rücken nur nach vorn, nie nach hinten.',
 				wmNoFoldTiersHelpInherit: 'Solange kein Folding aktiv ist, verwenden die drei Stufen die Werte oben unverändert.',
 				wmDenyModeCap: 'Deckeln und warnen',
 				wmDenyModeDeny: 'Direkt ablehnen',
@@ -4350,6 +4355,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Global',
 				memoryProjectInboxCount: '{count} abzulegen',
 				memoryInboxAlert: 'Abzulegen: {count} Einträge in {projects} Projekt(en) — nur abgelegte Erinnerungen erreichen den Prompt',
+				memoryInboxDot: '{count} Einträge abzulegen',
 				memoryInboxHandle: 'Jetzt erledigen',
 				memoryLanguageLabel: 'Sprache der Erinnerungen',
 				memoryLanguageAuto: 'Das Modell entscheidet',
@@ -4695,7 +4701,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Presupuesto de lectura',
 				wmReadBudgetHelp: 'Presupuesto de tokens por lectura; cada ronda se limita al doble.',
 				wmFoldReadCapLabel: 'Límite de lectura por operación en modo de recorte',
-				wmFoldReadCapHelp: 'Techo en tokens para un único resultado de read/glob/grep mientras el recorte de contexto está activo: un resultado que lo exceda conserva su principio e indica cómo seguir en el mismo turno (siguiente offset y limit, o una consulta más estrecha); no se rechaza nada. Por defecto 20000.',
+				wmFoldReadCapHelp: 'Techo en tokens para un único resultado de read/glob/grep mientras el recorte de contexto está activo: un resultado que lo exceda conserva su principio e indica cómo seguir en el mismo turno (siguiente offset y limit, o una consulta más estrecha); no se rechaza nada. Por defecto 8000.',
 				wmNumberInvalid: 'Introduce un número entero de {min} o más.',
 				wmNumberInvalidMax: 'Introduzca un número entre {min} y {max}.',
 				wmOrderInvalid: 'Los tres niveles deben ascender estrictamente: soft < hard < force.',
@@ -4704,7 +4710,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Derivar de los valores de arriba',
 				wmNoFoldTiersInherit: 'Usar sin cambios los valores de arriba',
 				wmNoFoldTiersHelpDerive:
-					'Mientras el plegado de contexto esté desactivado: force = el 90% de wmForceTokens; hard = el menor entre wmHardTokens y la mitad del force derivado; soft = el menor entre wmSoftTokens e inicio de sesión + 20k. Los niveles solo se adelantan, nunca se retrasan.',
+					'Mientras el plegado de contexto esté desactivado: force = el 90% de wmForceTokens; hard = el 90% de wmHardTokens, nunca por encima del force derivado; soft = el menor entre wmSoftTokens e inicio de sesión + 20k. Los niveles solo se adelantan, nunca se retrasan.',
 				wmNoFoldTiersHelpInherit: 'Mientras el plegado de contexto esté desactivado, los tres niveles usan sin cambios los valores de arriba.',
 				wmDenyModeCap: 'Limitar y avisar',
 				wmDenyModeDeny: 'Rechazar directamente',
@@ -4922,6 +4928,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Global',
 				memoryProjectInboxCount: '{count} por archivar',
 				memoryInboxAlert: 'Por archivar: {count} entradas en {projects} proyecto(s) — solo las memorias archivadas llegan al prompt',
+				memoryInboxDot: '{count} entradas por archivar',
 				memoryInboxHandle: 'Gestionar ahora',
 				memoryLanguageLabel: 'Idioma de la memoria',
 				memoryLanguageAuto: 'Lo decide el modelo',
@@ -5268,7 +5275,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Budget de lecture',
 				wmReadBudgetHelp: 'Budget de tokens par lecture ; chaque tour plafonne au double.',
 				wmFoldReadCapLabel: 'Plafond de lecture par opération en mode de rognage',
-				wmFoldReadCapHelp: 'Plafond en tokens pour un seul résultat read/glob/grep tant que le rognage de contexte est actif : un résultat qui le dépasse garde son début et indique comment continuer dans le même tour (prochain offset et limit, ou une requête plus étroite) ; rien n’est refusé. Par défaut 20000.',
+				wmFoldReadCapHelp: 'Plafond en tokens pour un seul résultat read/glob/grep tant que le rognage de contexte est actif : un résultat qui le dépasse garde son début et indique comment continuer dans le même tour (prochain offset et limit, ou une requête plus étroite) ; rien n’est refusé. Par défaut 8000.',
 				wmNumberInvalid: 'Saisissez un nombre entier d’au moins {min}.',
 				wmNumberInvalidMax: 'Saisissez un nombre compris entre {min} et {max}.',
 				wmOrderInvalid: 'Les trois paliers doivent strictement monter : soft < hard < force.',
@@ -5277,7 +5284,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Dériver des valeurs ci-dessus',
 				wmNoFoldTiersInherit: 'Reprendre telles quelles les valeurs ci-dessus',
 				wmNoFoldTiersHelpDerive:
-					'Tant que le pliage de contexte est désactivé : force = 90% de wmForceTokens ; hard = le plus petit de wmHardTokens et de la moitié du palier force dérivé ; soft = le plus petit de wmSoftTokens et de départ de session + 20k. Les paliers ne font qu’avancer, jamais reculer.',
+					'Tant que le pliage de contexte est désactivé : force = 90% de wmForceTokens ; hard = 90% de wmHardTokens, jamais au-dessus du palier force dérivé ; soft = le plus petit de wmSoftTokens et de départ de session + 20k. Les paliers ne font qu’avancer, jamais reculer.',
 				wmNoFoldTiersHelpInherit: 'Tant que le pliage de contexte est désactivé, les trois paliers reprennent telles quelles les valeurs ci-dessus.',
 				wmDenyModeCap: 'Plafonner et avertir',
 				wmDenyModeDeny: 'Refuser d’office',
@@ -5495,6 +5502,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Global',
 				memoryProjectInboxCount: '{count} à classer',
 				memoryInboxAlert: 'À classer : {count} entrées dans {projects} projet(s) — seuls les souvenirs classés atteignent le prompt',
+				memoryInboxDot: '{count} entrées à classer',
 				memoryInboxHandle: 'Traiter maintenant',
 				memoryLanguageLabel: 'Langue des souvenirs',
 				memoryLanguageAuto: 'Le modèle décide',
@@ -5841,7 +5849,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Budget di lettura',
 				wmReadBudgetHelp: 'Budget di token per lettura; ogni turno arriva al massimo al doppio.',
 				wmFoldReadCapLabel: 'Limite di lettura per operazione in modalità di riduzione',
-				wmFoldReadCapHelp: 'Tetto in token per un singolo risultato read/glob/grep mentre la riduzione del contesto è attiva: un risultato che lo supera conserva l’inizio e indica come continuare nello stesso turno (prossimo offset e limit, o una query più ristretta); nulla viene rifiutato. Predefinito 20000.',
+				wmFoldReadCapHelp: 'Tetto in token per un singolo risultato read/glob/grep mentre la riduzione del contesto è attiva: un risultato che lo supera conserva l’inizio e indica come continuare nello stesso turno (prossimo offset e limit, o una query più ristretta); nulla viene rifiutato. Predefinito 8000.',
 				wmNumberInvalid: 'Inserisci un numero intero di almeno {min}.',
 				wmNumberInvalidMax: 'Inserisci un numero compreso tra {min} e {max}.',
 				wmOrderInvalid: 'Le tre soglie devono salire rigorosamente: soft < hard < force.',
@@ -5850,7 +5858,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Deriva dai valori sopra',
 				wmNoFoldTiersInherit: 'Usa invariati i valori sopra',
 				wmNoFoldTiersHelpDerive:
-					'Con il piegamento del contesto disattivato: force = 90% di wmForceTokens; hard = il minore tra wmHardTokens e metà della soglia force derivata; soft = il minore tra wmSoftTokens e inizio sessione + 20k. Le soglie si anticipano soltanto, mai si ritardano.',
+					'Con il piegamento del contesto disattivato: force = 90% di wmForceTokens; hard = il 90% di wmHardTokens, mai sopra la soglia force derivata; soft = il minore tra wmSoftTokens e inizio sessione + 20k. Le soglie si anticipano soltanto, mai si ritardano.',
 				wmNoFoldTiersHelpInherit: 'Con il piegamento del contesto disattivato, le tre soglie usano invariati i valori sopra.',
 				wmDenyModeCap: 'Tetto e avviso',
 				wmDenyModeDeny: 'Rifiuto secco',
@@ -6068,6 +6076,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Globale',
 				memoryProjectInboxCount: '{count} da archiviare',
 				memoryInboxAlert: 'Da archiviare: {count} voci in {projects} progetto(i) — solo le memorie archiviate arrivano al prompt',
+				memoryInboxDot: '{count} voci da archiviare',
 				memoryInboxHandle: 'Gestisci ora',
 				memoryLanguageLabel: 'Lingua delle memorie',
 				memoryLanguageAuto: 'Decide il modello',
@@ -6414,7 +6423,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Orçamento de leitura',
 				wmReadBudgetHelp: 'Orçamento de tokens por leitura; cada turno se limita ao dobro disso.',
 				wmFoldReadCapLabel: 'Limite de leitura por operação no modo de corte',
-				wmFoldReadCapHelp: 'Teto em tokens para um único resultado de read/glob/grep enquanto o corte de contexto está ativo: um resultado que o exceda mantém o início e indica como continuar no mesmo turno (próximo offset e limit, ou uma consulta mais estreita); nada é recusado. Padrão 20000.',
+				wmFoldReadCapHelp: 'Teto em tokens para um único resultado de read/glob/grep enquanto o corte de contexto está ativo: um resultado que o exceda mantém o início e indica como continuar no mesmo turno (próximo offset e limit, ou uma consulta mais estreita); nada é recusado. Padrão 8000.',
 				wmNumberInvalid: 'Informe um número inteiro de {min} ou mais.',
 				wmNumberInvalidMax: 'Informe um número entre {min} e {max}.',
 				wmOrderInvalid: 'Os três limiares devem subir estritamente: soft < hard < force.',
@@ -6423,7 +6432,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Derivar dos valores acima',
 				wmNoFoldTiersInherit: 'Usar os valores acima sem alteração',
 				wmNoFoldTiersHelpDerive:
-					'Enquanto a dobragem de contexto estiver desligada: force = 90% de wmForceTokens; hard = o menor entre wmHardTokens e metade do force derivado; soft = o menor entre wmSoftTokens e início da sessão + 20k. Os níveis só avançam, nunca atrasam.',
+					'Enquanto a dobragem de contexto estiver desligada: force = 90% de wmForceTokens; hard = 90% de wmHardTokens, nunca acima do force derivado; soft = o menor entre wmSoftTokens e início da sessão + 20k. Os níveis só avançam, nunca atrasam.',
 				wmNoFoldTiersHelpInherit: 'Enquanto a dobragem de contexto estiver desligada, os três níveis usam sem alteração os valores acima.',
 				wmDenyModeCap: 'Limitar e avisar',
 				wmDenyModeDeny: 'Negar na hora',
@@ -6641,6 +6650,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Global',
 				memoryProjectInboxCount: '{count} a arquivar',
 				memoryInboxAlert: 'A arquivar: {count} entradas em {projects} projeto(s) — só as memórias arquivadas chegam ao prompt',
+				memoryInboxDot: '{count} entradas a arquivar',
 				memoryInboxHandle: 'Tratar agora',
 				memoryLanguageLabel: 'Idioma da memória',
 				memoryLanguageAuto: 'O modelo decide',
@@ -6987,7 +6997,7 @@ window.__ModuleLoader__.load({
 				wmReadBudgetLabel: 'Бюджет чтения',
 				wmReadBudgetHelp: 'Бюджет токенов на одно чтение; каждый ход ограничен удвоенным значением.',
 				wmFoldReadCapLabel: 'Лимит одного чтения в режиме обрезки',
-				wmFoldReadCapHelp: 'Потолок в токенах для одного результата read/glob/grep, пока обрезка контекста активна: результат сверх лимита сохраняет начало и подсказывает, как продолжить в том же ходе (следующие offset и limit или более узкий запрос); ничего не отклоняется. По умолчанию 20000.',
+				wmFoldReadCapHelp: 'Потолок в токенах для одного результата read/glob/grep, пока обрезка контекста активна: результат сверх лимита сохраняет начало и подсказывает, как продолжить в том же ходе (следующие offset и limit или более узкий запрос); ничего не отклоняется. По умолчанию 8000.',
 				wmNumberInvalid: 'Введите целое число не меньше {min}.',
 				wmNumberInvalidMax: 'Введите число от {min} до {max}.',
 				wmOrderInvalid: 'Три линии должны строго возрастать: soft < hard < force.',
@@ -6996,7 +7006,7 @@ window.__ModuleLoader__.load({
 				wmNoFoldTiersDerive: 'Выводить из значений выше',
 				wmNoFoldTiersInherit: 'Брать значения выше как есть',
 				wmNoFoldTiersHelpDerive:
-					'Пока свёртка контекста выключена: force = 90% от wmForceTokens; hard = меньшее из wmHardTokens и половины выводного force; soft = меньшее из wmSoftTokens и старта сессии + 20k. Уровни только приближаются, никогда не отодвигаются.',
+					'Пока свёртка контекста выключена: force = 90% от wmForceTokens; hard = 90% от wmHardTokens, не выше выводного force; soft = меньшее из wmSoftTokens и старта сессии + 20k. Уровни только приближаются, никогда не отодвигаются.',
 				wmNoFoldTiersHelpInherit: 'Пока свёртка контекста выключена, три уровня берут значения выше как есть.',
 				wmDenyModeCap: 'Урезать и предупредить',
 				wmDenyModeDeny: 'Отклонять сразу',
@@ -7214,6 +7224,7 @@ window.__ModuleLoader__.load({
 				memoryProjectGlobal: 'Глобальные',
 				memoryProjectInboxCount: 'Классифицировать: {count}',
 				memoryInboxAlert: 'Записей к классификации: {count} · проектов: {projects} — в промпт попадают только классифицированные',
+				memoryInboxDot: 'Записей к классификации: {count}',
 				memoryInboxHandle: 'Обработать',
 				memoryLanguageLabel: 'Язык воспоминаний',
 				memoryLanguageAuto: 'Решает модель',
@@ -8427,18 +8438,102 @@ window.__ModuleLoader__.load({
 			};
 		};
 
-		/** Unsaved-changes dot in the panel row's trailing corner
+		/** Memories waiting to be filed, across every project — the total the
+		 * Memory tab's label and the sidebar entry dot show. The manager
+		 * publishes it after every project-list load; between visits a shared
+		 * poller keeps it current, because an agent's `sw_memory_save` lands
+		 * in the inbox while the settings page is closed. Module-level on
+		 * purpose: the page may be mounted up to three times and the sidebar
+		 * row reads the same total. The snapshot is the total itself — a
+		 * primitive `useSyncExternalStore` can compare. */
+		const MEMORY_INBOX_POLL_MS = 10_000;
+		const memoryInbox = { total: 0, listeners: new Set(), subscribers: 0, timer: null, chain: 0 };
+		function memoryInboxSnapshot() {
+			return memoryInbox.total;
+		}
+		/** Recompute the total from `memory/projects` rows; a changed total
+		 * wakes every subscriber. A row without an `inbox` count (a host older
+		 * than 1.19.0) adds nothing. */
+		function publishMemoryInbox(rows) {
+			// A reply without a rows array says nothing about the inbox: the total
+			// stays as it is, so a malformed `ok` reply cannot blank the dot.
+			if (!Array.isArray(rows)) return;
+			const total = rows.reduce(
+				(sum, row) => sum + (Number.isInteger(row?.inbox) && row.inbox > 0 ? row.inbox : 0),
+				0,
+			);
+			if (total === memoryInbox.total) return;
+			memoryInbox.total = total;
+			for (const listener of memoryInbox.listeners) listener();
+		}
+		/** One turn of the poll: a hidden document skips its request, a failed
+		 * read keeps the last total (no flicker). */
+		async function refreshMemoryInbox() {
+			if (document.visibilityState === 'hidden') return;
+			const reply = await api.get('memory/projects');
+			if (reply.ok) publishMemoryInbox(reply.value?.projects);
+		}
+		/** One shared poll of `memory/projects`: the first subscriber starts
+		 * it and the last one stops it, so three page mounts and the sidebar
+		 * row cost one request per interval. `chain` abandons a tick that is
+		 * still awaiting its answer when its poll is stopped: a newer start
+		 * owns the interval, the old tick never reschedules. */
+		function startMemoryInboxPoll() {
+			const chain = (memoryInbox.chain += 1);
+			const tick = async () => {
+				await refreshMemoryInbox();
+				if (chain !== memoryInbox.chain) return;
+				memoryInbox.timer = setTimeout(() => {
+					memoryInbox.timer = null;
+					void tick();
+				}, MEMORY_INBOX_POLL_MS);
+			};
+			void tick();
+		}
+		function stopMemoryInboxPoll() {
+			memoryInbox.chain += 1;
+			if (memoryInbox.timer !== null) {
+				clearTimeout(memoryInbox.timer);
+				memoryInbox.timer = null;
+			}
+		}
+		const subscribeMemoryInbox = (listener) => {
+			memoryInbox.listeners.add(listener);
+			memoryInbox.subscribers += 1;
+			if (memoryInbox.subscribers === 1) startMemoryInboxPoll();
+			// Idempotent: a repeated call releases nothing more, so it cannot stop
+			// the poll while another mount still subscribes.
+			let subscribed = true;
+			return () => {
+				if (!subscribed) return;
+				subscribed = false;
+				memoryInbox.listeners.delete(listener);
+				memoryInbox.subscribers -= 1;
+				if (memoryInbox.subscribers === 0) stopMemoryInboxPoll();
+			};
+		};
+
+		/** Attention dot in the panel row's trailing corner
 		 * (sidebar.panellist.trailing contract: inline and non-interactive;
 		 * the shell's .panelTrailing wrapper owns the collapsed-rail
-		 * position). The dot is decorative, the hidden text carries the
-		 * meaning. Shown while any mounted settings page has unsaved
-		 * changes. */
-		function SwitchmanPanelUnsavedDot({ t }) {
+		 * position). Shown while any mounted settings page has unsaved
+		 * changes or any memory waits to be filed; the dot is decorative,
+		 * the hidden text names every reason that shows it. */
+		function SwitchmanPanelDot({ t }) {
 			const dirty = React.useSyncExternalStore(subscribePanelDirty, panelDirtySnapshot);
-			if (!dirty) return null;
+			const inboxTotal = React.useSyncExternalStore(subscribeMemoryInbox, memoryInboxSnapshot);
+			if (!dirty && inboxTotal === 0) return null;
+			const reasons = [dirty ? 'unsaved' : null, inboxTotal > 0 ? 'inbox' : null].filter(Boolean);
+			const text = [dirty ? t('tabUnsaved') : null, inboxTotal > 0 ? t('memoryInboxDot', { count: inboxTotal }) : null]
+				.filter(Boolean)
+				.join('; ');
 			return h(
 				'span',
-				{ style: { display: 'inline-flex', alignItems: 'center' }, 'data-dsh-switchman': 'panel-unsaved-dot' },
+				{
+					style: { display: 'inline-flex', alignItems: 'center' },
+					'data-dsh-switchman': 'panel-dot',
+					'data-reason': reasons.join(' '),
+				},
 				h('span', {
 					'aria-hidden': 'true',
 					style: {
@@ -8463,7 +8558,7 @@ window.__ModuleLoader__.load({
 						whiteSpace: 'nowrap',
 						border: 0,
 					},
-				}, t('tabUnsaved')),
+				}, text),
 			);
 		}
 
@@ -8700,6 +8795,15 @@ window.__ModuleLoader__.load({
 				height: '6px',
 				borderRadius: '50%',
 				background: 'var(--dsw-alias-brand-primary)',
+				flex: 'none',
+			},
+			// Memories to file: red, apart from the brand-coloured unsaved dot
+			// beside it on the same label.
+			inboxDot: {
+				width: '6px',
+				height: '6px',
+				borderRadius: '50%',
+				background: '#e5484d',
 				flex: 'none',
 			},
 			actions: { display: 'flex', gap: '8px', flex: 'none' },
@@ -10600,6 +10704,8 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 				}
 				setProjects(Array.isArray(reply.value?.projects) ? reply.value.projects.filter((row) => row && typeof row.key === 'string') : []);
 				setCandidates(Array.isArray(reply.value?.candidates) ? reply.value.candidates.filter((row) => row && typeof row.key === 'string') : []);
+				// The tab label and the sidebar entry read the same total.
+				publishMemoryInbox(reply.value?.projects);
 				if (first) setLoadState('ready');
 				return reply;
 			}
@@ -11960,6 +12066,10 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			panelTabRequest.value = null;
 			setActiveTab(requested);
 		}, [tabRequestVersion]);
+		// Memories waiting to be filed light the Memory tab's label. The store
+		// is module-level and polled while subscribed, so the label knows
+		// before the tab's manager ever loaded — and while it is unshown.
+		const memoryInboxTotal = React.useSyncExternalStore(subscribeMemoryInbox, memoryInboxSnapshot);
 		// Dirty flag of the MCP tab, which owns its own draft (see McpPanel).
 		const [mcpDirty, setMcpDirty] = React.useState(false);
 		/** Last whitelist sync status from the Host config answer: null when
@@ -13436,8 +13546,17 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 							},
 							t(labelKey),
 							tabDirty[id]
-						? h('span', { style: STYLE.unsavedDot, role: 'img', 'aria-label': t('tabUnsaved') })
-						: null,
+								? h('span', { style: STYLE.unsavedDot, role: 'img', 'aria-label': t('tabUnsaved') })
+								: null,
+							id === 'memory' && memoryInboxTotal > 0
+								? h('span', {
+										style: STYLE.inboxDot,
+										role: 'img',
+										title: t('memoryInboxDot', { count: memoryInboxTotal }),
+										'aria-label': t('memoryInboxDot', { count: memoryInboxTotal }),
+										'data-dsh-switchman': 'memory-inbox-dot',
+									})
+								: null,
 						),
 					),
 				),
@@ -15023,9 +15142,10 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 						SwitchmanPanelIcon,
 					),
 				);
-				// The unsaved-changes dot rides the same row's trailing corner;
-				// the shell renders it inside the row button, so it stays
-				// non-interactive and the shell handles the collapsed rail.
+				// The attention dot (unsaved changes, memories to file) rides
+				// the same row's trailing corner; the shell renders it inside
+				// the row button, so it stays non-interactive and the shell
+				// handles the collapsed rail.
 				ctx.slots.inject('sidebar.panellist.trailing', () =>
 					ctx.slots.register(
 						{
@@ -15033,7 +15153,7 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 							id: 'dsh-switchman',
 							locale: NS,
 						},
-						(kit) => h(SwitchmanPanelUnsavedDot, { ...kit, t }),
+						(kit) => h(SwitchmanPanelDot, { ...kit, t }),
 					),
 				);
 				ctx.slots.inject('main', () =>

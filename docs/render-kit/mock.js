@@ -104,7 +104,7 @@
 		dispatchEnforce: 'advice',
 		// Context watermark: the factory thresholds.
 		wmSoftTokens: 80000,
-		wmHardTokens: 100000,
+		wmHardTokens: 130000,
 		wmForceTokens: 200000,
 		wmReadBudgetTokens: 3500,
 		wmDenyMode: 'cap',

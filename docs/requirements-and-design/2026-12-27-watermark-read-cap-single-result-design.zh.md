@@ -24,3 +24,11 @@
 ## 测试
 
 `watermark-handoff.test.mjs` 三组：单次截断（3000 行带行号文本截到 70,000 字符，提示 `offset 1795 and limit 1615`）、同轮放行、无拒绝、评审修复回归（截断不拆代理对；首行撑满不给 offset 建议；两个中间件管线恰好跑一次；无折叠引擎时旧门仍拒绝；复审回归：未带 offset 视为第 1 行、截断步骤抛错时开放失败、下游 block 或值替换原样放行、下游替换的内容才是截断基底）；`teams-doctrine.test.mjs:484` 同步头文本。
+
+## 补记——默认值降为 8000（2026-12-27）
+
+- **已安装 DSH（0.4.0-rc.1）上的现场观察**：宿主 `read` 工具自己先把单次结果截在约 15k token——整读 `client.js` 的两次结果分别约 14,749 / 15,332 token，末尾都是宿主的「Output capped」行，没有本插件的 `read-cap` 行。因此 20000 的默认值对 `read` 从未触发；折叠模式现场校验把它记为「未触发」（`.dsh-switchman/live-verify-fold-2026-12-27.md`，F1）。
+- **决定**：默认值改为 8000（`host/context-watch.js` 的 `WM_FOLD_READ_CAP_TOKENS`、`host/config.js` 的 `.default(8000)`、`host/routes.js` 与 `client.js` 的 `def: 8000`、11 个语言的 `wmFoldReadCapHelp`）。设为 8000 后同一份读取由插件截断：15,359 token 的结果保留前 8000 token，提示为 `read with offset 659 and limit 593`。
+- **为什么是 8000 而不是贴着宿主上限**：受保护尾部按消息条数计（`trimProtectedTail`，默认 6），每个大结果都是不可折叠的底线，约为上限 × 6——8000 时约 48k token（若宿主不先截，20000 时约 90k）。只有 `read` / `glob` / `grep` 的结果会被截，且都给出下一步的 `offset` / `limit`，用户显式设置始终优先。代价是长文件大约多读 1.5 倍的段数（8000 token 约合 650 行代码，CJK 密集文本更少）。
+- **对「测试」一节的影响**：3000 行带行号夹具（每行 38 字符）现在截到 28,000 字符，提示 `offset 718 and limit 646`；下游替换进来的 77,000 字符内容保留 28,000。显式传入上限的用例（`renderReadCapTruncated(100, 5000, 20000, …)`）不受影响——它们把上限作为参数，不读默认值。
+- **未改动**：设置项的取值范围（1000 … 10,000,000）、字段名，以及 `CHANGELOG` 的 1.19.0 条目（那一版发布的是 20000，新默认值记在 Unreleased 下）。

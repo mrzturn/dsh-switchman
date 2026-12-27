@@ -270,21 +270,61 @@ test("the picker shows each tier's inbox count, flags pending entries beside it,
 	assert.deepEqual(codes, Object.keys(MEMORY_LANGUAGES));
 });
 
-test("the sidebar entry dot reads a module-level union of the mounted settings pages' unsaved state", () => {
+test("the sidebar entry dot reads the pages' unsaved union and the memories-to-file total", () => {
 	const page = bodyOf("SwitchmanSettingsPage");
 	assert.match(page, /const dirtyToken = React\.useState\(nextPanelDirtyToken\)\[0\];/);
 	assert.match(page, /usePublishPanelDirty\(dirtyToken, Object\.values\(tabDirty\)\.some\(Boolean\)\);/);
 	// Every instance owns a token and withdraws it on unmount, so three
 	// mounts never overwrite one another.
 	assert.match(source, /function usePublishPanelDirty\(token, dirty\) \{\s*React\.useEffect\(\(\) => \{\s*publishPanelDirty\(token, dirty\);\s*return \(\) => publishPanelDirty\(token, false\);/);
-	const dot = bodyOf("SwitchmanPanelUnsavedDot");
+	// One dot, two reasons: it shows for unsaved changes and for memories
+	// waiting to be filed alike, and its hidden text names every reason
+	// that shows it.
+	const dot = bodyOf("SwitchmanPanelDot");
 	assert.match(dot, /React\.useSyncExternalStore\(subscribePanelDirty, panelDirtySnapshot\)/);
-	assert.match(dot, /if \(!dirty\) return null;/);
+	assert.match(dot, /React\.useSyncExternalStore\(subscribeMemoryInbox, memoryInboxSnapshot\)/);
+	assert.match(dot, /if \(!dirty && inboxTotal === 0\) return null;/);
 	assert.match(dot, /'aria-hidden': 'true'/);
-	assert.match(dot, /t\('tabUnsaved'\)/);
+	assert.match(dot, /\[dirty \? t\('tabUnsaved'\) : null, inboxTotal > 0 \? t\('memoryInboxDot', \{ count: inboxTotal \}\) : null\]/);
+	assert.match(dot, /'data-reason': reasons\.join\(' '\)/);
 	// Registered under the panel's id, like the icon; the row stays the shell's.
 	assert.match(
 		source,
-		/ctx\.slots\.inject\('sidebar\.panellist\.trailing', \(\) =>\s*ctx\.slots\.register\(\s*\{\s*name: 'sidebar\.panellist\.trailing',\s*id: 'dsh-switchman',\s*locale: NS,\s*\},\s*\(kit\) => h\(SwitchmanPanelUnsavedDot, \{ \.\.\.kit, t \}\),/,
+		/ctx\.slots\.inject\('sidebar\.panellist\.trailing', \(\) =>\s*ctx\.slots\.register\(\s*\{\s*name: 'sidebar\.panellist\.trailing',\s*id: 'dsh-switchman',\s*locale: NS,\s*\},\s*\(kit\) => h\(SwitchmanPanelDot, \{ \.\.\.kit, t \}\),/,
 	);
+});
+
+test("memories to file light the Memory tab's label from a module-level store the manager publishes into", () => {
+	// One store behind both dots: the total is the snapshot (a primitive),
+	// a row without an integer inbox count adds nothing, and only a change
+	// wakes the subscribers.
+	assert.match(source, /const memoryInbox = \{ total: 0, listeners: new Set\(\), subscribers: 0, timer: null, chain: 0 \};/);
+	assert.match(source, /function memoryInboxSnapshot\(\) \{\s*return memoryInbox\.total;\s*\}/);
+	const publish = bodyOf("publishMemoryInbox");
+	assert.match(publish, /Number\.isInteger\(row\?\.inbox\) && row\.inbox > 0 \? row\.inbox : 0/);
+	assert.match(publish, /if \(total === memoryInbox\.total\) return;\s*memoryInbox\.total = total;\s*for \(const listener of memoryInbox\.listeners\) listener\(\);/);
+	// The manager publishes every project list it loads, so the label
+	// follows a file / unfile / forget / restore / create at once.
+	const manager = bodyOf("MemoryManager");
+	const loadAt = manager.indexOf("async function loadProjects(first = false)");
+	const load = manager.slice(loadAt, manager.indexOf("React.useEffect(() => {", loadAt));
+	assert.match(load, /setCandidates\([^\n]*\n\s*\/\/[^\n]*\n\s*publishMemoryInbox\(reply\.value\?\.projects\);\s*if \(first\) setLoadState\('ready'\);/);
+	// The poll: the first subscriber starts it and the last one stops it,
+	// one request per interval; a failed read keeps the total, a hidden
+	// document skips its turn, and a stopped chain never reschedules.
+	assert.match(source, /const subscribeMemoryInbox = \(listener\) => \{\s*memoryInbox\.listeners\.add\(listener\);\s*memoryInbox\.subscribers \+= 1;\s*if \(memoryInbox\.subscribers === 1\) startMemoryInboxPoll\(\);/);
+	assert.match(source, /memoryInbox\.subscribers -= 1;\s*if \(memoryInbox\.subscribers === 0\) stopMemoryInboxPoll\(\);/);
+	assert.match(bodyOf("refreshMemoryInbox"), /if \(document\.visibilityState === 'hidden'\) return;\s*const reply = await api\.get\('memory\/projects'\);\s*if \(reply\.ok\) publishMemoryInbox\(reply\.value\?\.projects\);/);
+	assert.match(bodyOf("startMemoryInboxPoll"), /const chain = \(memoryInbox\.chain \+= 1\);[\s\S]*await refreshMemoryInbox\(\);\s*if \(chain !== memoryInbox\.chain\) return;/);
+	assert.match(source, /const MEMORY_INBOX_POLL_MS = 10_000;/);
+	// The page subscribes; only the Memory tab carries the dot, in red
+	// apart from the brand-coloured unsaved dot beside it.
+	const page = bodyOf("SwitchmanSettingsPage");
+	assert.match(page, /const memoryInboxTotal = React\.useSyncExternalStore\(subscribeMemoryInbox, memoryInboxSnapshot\);/);
+	assert.match(
+		page,
+		/id === 'memory' && memoryInboxTotal > 0\s*\? h\('span', \{\s*style: STYLE\.inboxDot,\s*role: 'img',\s*title: t\('memoryInboxDot', \{ count: memoryInboxTotal \}\),\s*'aria-label': t\('memoryInboxDot', \{ count: memoryInboxTotal \}\),\s*'data-dsh-switchman': 'memory-inbox-dot',/,
+	);
+	assert.match(source, /inboxDot: \{\s*width: '6px',\s*height: '6px',\s*borderRadius: '50%',\s*background: '#e5484d',/);
+	assert.equal([...source.matchAll(/memory-inbox-dot/g)].length, 1, "one element carries the marker");
 });

@@ -143,24 +143,36 @@ export const Config = z.object({
 	 *  session sits far above zero and must not read as "under pressure"
 	 *  from its first turn (host/context-watch.js SOFT_HEADROOM_TOKENS). */
 	wmSoftTokens: z.number().min(1000).max(10000000).default(80000).volatile(),
-	/** Hard watermark: read budget tightens, wrap-up advised (tokens). 100k
-	 *  sits just above the trim pressure line (45% of the 200k effective
-	 *  cap = 90k): by the time the hard tier tightens, the fold engine is
-	 *  already folding — the read budget stays the preventive valve on the
-	 *  pulse source: agent sessions grow in PULSES (one large file read =
-	 *  tens of thousands of tokens injected at once, faster than any fold
-	 *  can commit). */
-	wmHardTokens: z.number().min(2000).max(10000000).default(100000).volatile(),
+	/** Hard watermark: read budget tightens, wrap-up advised (tokens). 130k
+	 *  (2026-12-27; 100k through 1.19.0) sits between the trim advisory
+	 *  nudge (50% of the 200k effective cap = 100k) and the critical tier
+	 *  (80% = 160k), well above the pressure line (45% = 90k) where the
+	 *  fold engine is already folding: at 100k the hard line fired just as
+	 *  folding began and long fold-mode sessions handed over with half the
+	 *  window unused; the line still leaves 70k of road to force for
+	 *  uncapped bash / subagent / MCP results. In fold mode the hard tier
+	 *  only advises. Without a fold engine the derive ladder scales it by
+	 *  the same ratio as the force line (0.9 x 130k = 117k at the default;
+	 *  since 2026-12-28 — through 1.19.x it clamped to half the derived
+	 *  force, 90k), so a hand-tuned value is heard in both regimes. The
+	 *  read budget stays the
+	 *  preventive valve on the pulse source: agent sessions grow in PULSES
+	 *  (one large file read = tens of thousands of tokens injected at once,
+	 *  faster than any fold can commit). */
+	wmHardTokens: z.number().min(2000).max(10000000).default(130000).volatile(),
 	/** Force watermark: handover document + compaction (tokens). */
 	wmForceTokens: z.number().min(3000).max(10000000).default(200000).volatile(),
 	/** No-fold ladder (2026-12-25): what the three tiers do when no fold
 	 *  engine is active (trimEnabled off, or trimMode "off"). "derive" (the
-	 *  default) — force keeps 90% of wmForceTokens, hard = min(wmHardTokens,
-	 *  half the derived force), and the soft line becomes the earlier of
+	 *  default) — force keeps 90% of wmForceTokens, hard keeps the same
+	 *  share of wmHardTokens (never above the derived force; since
+	 *  2026-12-28 — through 1.19.x it was min(wmHardTokens, half the
+	 *  derived force)), and the soft line becomes the earlier of
 	 *  wmSoftTokens and session start + 20k: every step carries the whole
 	 *  context, so the ladder is tighten-only and the user's numbers still
 	 *  drive it. "inherit" — the three configured values apply unchanged.
-	 *  Shares live in host/context-watch.js (WM_NO_FOLD_*), uncalibrated. No
+	 *  The ratio lives in host/context-watch.js (WM_NO_FOLD_FORCE_RATIO),
+	 *  uncalibrated. No
 	 *  effect while a fold engine is available. */
 	wmNoFoldTiers: z.union(["derive", "inherit"]).default("derive").volatile(),
 	/** Per-TURN read budget (inspection C16 — the name predates the turn
@@ -172,7 +184,7 @@ export const Config = z.object({
 	 *  is active no watermark tier limits reading — this hard ceiling alone
 	 *  bounds one turn's read/glob/grep results; an overshooting result is
 	 *  cut and further reads are refused until the next turn. */
-	wmFoldReadCapTokens: z.number().min(1000).max(10000000).default(20000).volatile(),
+	wmFoldReadCapTokens: z.number().min(1000).max(10000000).default(8000).volatile(),
 	/** Hard-tier behavior: cap reads and advise, or deny outright. */
 	wmDenyMode: z.union(["cap", "deny"]).default("cap").volatile(),
 	/** Force tier triggers the handover (document + compaction) automatically. */

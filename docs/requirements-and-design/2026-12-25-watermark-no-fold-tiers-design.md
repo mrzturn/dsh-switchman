@@ -86,7 +86,7 @@ The regime predicate already exists: `foldUnavailableOf(config)` (true when `tri
 | # | Gap | Evidence | Decision |
 | --- | --- | --- | --- |
 | D1 | The force tier fires at the configured 200k; a handover needs headroom for its document plus the continuation | `host/intent.js` window floor `ceil(wmForceTokens / 0.8)`; `renderRootWatermark` force text | Derive `force' = 0.9 x F` |
-| D2 | The hard tier keeps the fold-regime spacing (half of the *configured* force) although the force line moved | `readThresholds` returns raw values; defaults 100k vs 200k | Derive `hard' = min(H, force' / 2)` — defaults give 90k, the same half-of-force spacing |
+| D2 | The hard tier keeps the fold-regime spacing (half of the *configured* force) although the force line moved | `readThresholds` returns raw values; defaults 100k vs 200k | Derive `hard' = min(H, force' / 2)` — defaults give 90k, the same half-of-force spacing (superseded 2026-12-28: `hard' = min(H, round(H × 0.9), force' − 1)`, 117k at the current defaults — see the Addendum) |
 | D3 | The soft line is raised to `max(S, baseline + 20k)` so an early session is never "under pressure", yet without folding every step carries all of it from the start | `softThresholdFor` | Without a fold engine use `min(S, baseline + 20k)` |
 | D4 | The user cannot opt out or see what the ladder is | settings page has no field; no log line | `wmNoFoldTiers` enum + `noteNoFoldLadder` |
 
@@ -98,11 +98,12 @@ The regime predicate already exists: `foldUnavailableOf(config)` (true when `tri
 soft, hard, force = configured values
 if (!noFoldTiersOn(config)) return { soft, hard, force }          // byte-identical to before
 derivedForce = round(force * WM_NO_FOLD_FORCE_RATIO)              // 0.9
-derivedHard  = min(hard, round(derivedForce * WM_NO_FOLD_HARD_SHARE))   // 0.5
+derivedHard  = min(hard, round(hard * WM_NO_FOLD_FORCE_RATIO), derivedForce - 1)   // since 2026-12-28
+                                                         // (first rule: min(hard, round(derivedForce * 0.5)))
 return { soft: min(soft, derivedHard - 1), hard: derivedHard, force: derivedForce }
 ```
 
-The `min(soft, derivedHard - 1)` clamp keeps the ladder strictly ordered when the user's soft sits above the derived hard line (soft is only ever pulled down). Defaults: 80000 / 90000 / 180000.
+The `min(soft, derivedHard - 1)` clamp keeps the ladder strictly ordered when the user's soft sits above the derived hard line (soft is only ever pulled down). Defaults: 80000 / 117000 / 180000 (80000 / 90000 / 180000 under the first hard rule).
 
 **D3 — `softThresholdFor(th, baseline, noFoldTiers = false)`**: the third parameter selects `min` instead of `max`. The render path passes `noFoldTiersOn(config)`. An invalid baseline still fails open to the absolute line in both regimes.
 
@@ -120,9 +121,9 @@ The `min(soft, derivedHard - 1)` clamp keeps the ladder strictly ordered when th
 
 - **[Decided]** `trimEnabled` off or `trimMode: "off"` = no fold engine (`foldUnavailableOf`); `advisory` / `auto` count as available. Measure-only is treated as no fold engine on purpose — nothing is folded.
 - **[Decided]** `wmNoFoldTiers` missing or malformed reads as `derive` (the schema default); `"inherit"` is the only opt-out.
-- **[Decided]** `WM_NO_FOLD_FORCE_RATIO = 0.9`, `WM_NO_FOLD_HARD_SHARE = 0.5` are named constants in `host/context-watch.js`, exported for tests.
-- **[Decided]** Derived tiers are integers (`Math.round`); the schema minimum force 3000 stays ordered (1349 / 1350 / 2700).
-- **[Pending]** Calibration of the two shares from `noteNoFoldLadder` + dispatch-stats telemetry. Lean: keep 0.9 / 0.5 until a no-fold session shows either the handover colliding with core compaction (lower 0.9) or wrapping up too early (raise it).
+- **[Decided]** `WM_NO_FOLD_FORCE_RATIO = 0.9` is a named constant in `host/context-watch.js`, exported for tests; its companion `WM_NO_FOLD_HARD_SHARE = 0.5` governed the hard line until 2026-12-28, when the hard line moved to the same ratio (Addendum).
+- **[Decided]** Derived tiers are integers (`Math.round`); the schema minimum force 3000 stays ordered (2698 / 2699 / 2700; 1349 / 1350 / 2700 under the first hard rule).
+- **[Pending]** Calibration of the ratio (two shares until 2026-12-28, one since) from `noteNoFoldLadder` + dispatch-stats telemetry. Lean: keep 0.9 until a no-fold session shows either the handover colliding with core compaction (lower 0.9) or wrapping up too early (raise it).
 - **[Pending]** Whether `wmDynamicTurnsExpected` (3) should grow without a fold engine. Lean: leave it, observe first.
 - **[Pending]** Per-tier overrides `wmNoFold*Tokens`. Lean: only if the enum proves insufficient.
 
@@ -156,7 +157,7 @@ Verification: `npm test` and `node scripts/validate.mjs`. The change touches no 
 | What | Where |
 | --- | --- |
 | Regime predicate | `host/context-watch.js` `foldUnavailableOf`, `noFoldTiersOn` |
-| Derivation | `host/context-watch.js` `readThresholds`, `WM_NO_FOLD_FORCE_RATIO`, `WM_NO_FOLD_HARD_SHARE` |
+| Derivation | `host/context-watch.js` `readThresholds`, `WM_NO_FOLD_FORCE_RATIO` |
 | Soft line | `host/context-watch.js` `softThresholdFor`, `SOFT_HEADROOM_TOKENS` |
 | Render-path call | `host/context-watch.js` `renderWatermarkContext` |
 | Ladder log | `host/context-watch.js` `noteNoFoldLadder` |
@@ -164,3 +165,10 @@ Verification: `npm test` and `node scripts/validate.mjs`. The change touches no 
 | API | `host/routes.js` `ENUM_FIELDS.wmNoFoldTiers` |
 | UI | `client.js` `key: 'wmNoFoldTiers'` row, `wmNoFoldTiers*` i18n keys |
 | Tests | `scripts/test/no-fold-tiers.test.mjs` |
+
+## Addendum (2026-12-27) — hard default 130k
+
+- `wmHardTokens` default moved 100000 → 130000 in five places that move together: `host/config.js` schema `.default`, `host/routes.js` `def`, `client.js` `def`, `readThresholds`'s fallback and the `cordis.patch.yml` insert. Reason (fold regime): the 100k hard line coincided with the trim advisory nudge and fired just as folding began, so long sessions were steered toward a handover with half the window unused.
+- Effect on this design at the time, under the first hard rule: none at the default force — `hard' = min(H, round(force' × WM_NO_FOLD_HARD_SHARE))` was `min(130k, 90k) = 90k` for the old and the new default alike, so the derived ladder stayed `{ soft: 80000, hard: 90000, force: 180000 }`.
+- Question raised with the change: D2 pinned the hard line to half of the derived force to mirror the *former* fold-regime spacing (100k / 200k). The fold-regime default is now 65% of force, so the two regimes no longer shared a spacing, and the derived ladder was bunched at the bottom (soft 80k / hard 90k, then 90k of hard-to-force road); the clamp also swallowed every hand-tuned hard above `0.45 × F` — a configured 120000 still produced a 90k line.
+- **[Decided 2026-12-28]** The hard line moves by the same ratio the force line moves: `hard' = min(H, round(H × WM_NO_FOLD_FORCE_RATIO), force' − 1)`. The hard tier keeps its share of the road to the handover in both regimes (`H / F`), so the two regimes differ by the 10% handover margin only; the ladder reads `{ soft: 80000, hard: 117000, force: 180000 }` at the defaults. Tighten-only still holds (`round(0.9 × H) < H` for every admissible H and `force' − 1 < F`); a hard at or above the force is clamped strictly under the derived force, so the ladder stays ordered and the hard band shrinks to nothing — the reading the raw ladder gives an inverted configuration. `WM_NO_FOLD_HARD_SHARE` is removed and the user's three numbers stay the only inputs. Calibration of the 0.9 ratio stays pending (§5).

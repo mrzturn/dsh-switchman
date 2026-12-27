@@ -677,16 +677,16 @@ test("read guardrail texts and truncation: the notice names the cap and where to
 });
 
 test("fold mode: an overshooting read is cut to the cap and told where to go on; the same turn reads on, nothing is refused", async () => {
-	assert.equal(WM_FOLD_READ_CAP_TOKENS, 20000);
+	assert.equal(WM_FOLD_READ_CAP_TOKENS, 8000);
 	const h = tailHarness({ trimEnabled: true }, "s-cap");
 	const numbered = Array.from({ length: 3000 }, (_, i) => `${String(i + 1).padStart(6)}: ${"x".repeat(30)}`).join("\n"); // 33k tokens by the TOKENS_PER_CHAR estimate
 	const cut = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js" } }, { content: [{ type: "text", text: numbered }] });
 	assert.equal(cut.kind, "accept");
 	assert.equal(cut.content.length, 2);
-	assert.equal(cut.content[0].text.length, 70_000, "20k tokens of room keep 70k characters");
-	assert.match(cut.content[1].text, /^\[SWITCHMAN:WATERMARK\] read-cap: this one read is over the per-read guardrail \(cap 20000 tokens\), so the result above keeps its first 20000 of its \d+ tokens\. Go on reading in this same turn, in chunks that fit: read with offset \d+ and limit \d+,/u);
+	assert.equal(cut.content[0].text.length, 28_000, "8k tokens of room keep 28k characters");
+	assert.match(cut.content[1].text, /^\[SWITCHMAN:WATERMARK\] read-cap: this one read is over the per-read guardrail \(cap 8000 tokens\), so the result above keeps its first 8000 of its \d+ tokens\. Go on reading in this same turn, in chunks that fit: read with offset \d+ and limit \d+,/u);
 	const shown = Number(/offset (\d+)/u.exec(cut.content[1].text)[1]);
-	assert.ok(shown > 1700 && shown < 1800, "the next chunk starts at the last line the kept text shows");
+	assert.ok(shown > 700 && shown < 730, "the next chunk starts at the last line the kept text shows");
 	// the cut part never counts and nothing is refused: the next reads go
 	// through in the same turn, whatever their size or the deny mode
 	const again = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js", offset: shown, limit: 200 } }, { content: [{ type: "text", text: "x".repeat(7000) }] });
@@ -793,7 +793,7 @@ test("read guardrail re-review: an omitted offset reads as line 1; a cut step th
 	const replaced = { kind: "accept", content: [{ type: "text", text: "y".repeat(77000) }], additionalContexts: contexts };
 	chain.push(() => replaced);
 	const cut = await h.run("tools/post-execute", over, { content: [{ type: "text", text: "x".repeat(77000) }] });
-	assert.equal(cut.content[0].text, "y".repeat(70000), "the downstream content is what gets cut");
+	assert.equal(cut.content[0].text, "y".repeat(28000), "the downstream content is what gets cut");
 	assert.equal(cut.content.length, 2, "and the notice follows it");
 	assert.equal(cut.additionalContexts, contexts, "the downstream accept keeps its other fields");
 	chain.pop();

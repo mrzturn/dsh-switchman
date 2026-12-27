@@ -5,7 +5,8 @@
  * plugin has no live pool-budget field to read (the pool* settings carry
  * routes, not token budgets), so the pool target is a conservative
  * module constant: below the default pressure line (45% of a 200k window
- * = 90k) and the hard watermark (100k), above typical post-fold lows —
+ * = 90k) and the hard watermark (130k since 2026-12-27, 100k before),
+ * above typical post-fold lows —
  * it only ever ADDS a fold line, never delays an existing tier.
  *
  * Two consumption points (both fail-open — any unusable input degrades to

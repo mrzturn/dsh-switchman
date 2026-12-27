@@ -160,18 +160,19 @@ function isRoot(ctx, agent) {
 	return !isSubagentSession(agent);
 }
 
-/** No-fold ladder derivation (2026-12-25). With no fold engine every later
- *  step carries everything read here, so the fold-calibrated ladder is too
- *  late at its force end and aimless at its soft end. The ladder is then
- *  DERIVED from the user's own three numbers instead of being duplicated as
- *  a second set: force keeps this share of its value (the handover document
- *  and the continuation must finish before the ceiling), and hard sits at
- *  this share of the derived force (the fold-regime defaults already place
- *  hard at half of force). The soft line follows the session-relative
- *  headroom instead — see softThresholdFor. Uncalibrated: named constants,
- *  not config. */
+/** No-fold ladder derivation (2026-12-25; hard rule 2026-12-28). With no fold
+ *  engine every later step carries everything read here, so the fold-calibrated
+ *  ladder is too late at its force end and aimless at its soft end. The ladder
+ *  is then DERIVED from the user's own three numbers instead of being
+ *  duplicated as a second set: force keeps this share of its value (the
+ *  handover document and the continuation must finish before the ceiling), and
+ *  hard moves by the SAME ratio, so it keeps its share of the road to the
+ *  handover (hard / force in both regimes). Through 1.19.x hard sat at half
+ *  the derived force — the old fold-regime spacing (100k / 200k), which also
+ *  clamped away every hand-tuned hard above 0.45 x force. The soft line
+ *  follows the session-relative headroom instead — see softThresholdFor.
+ *  Uncalibrated: a named constant, not config. */
 const WM_NO_FOLD_FORCE_RATIO = 0.9;
-const WM_NO_FOLD_HARD_SHARE = 0.5;
 
 /** The derivation is on when no fold engine is active and the user has not
  *  opted out with wmNoFoldTiers = "inherit". A missing or malformed field
@@ -187,11 +188,13 @@ function noFoldTiersOn(config) {
  *  session-relative line is applied in softThresholdFor. */
 function readThresholds(config) {
 	const soft = readNumber(config?.wmSoftTokens, 80000);
-	const hard = readNumber(config?.wmHardTokens, 100000);
+	const hard = readNumber(config?.wmHardTokens, 130000);
 	const force = readNumber(config?.wmForceTokens, 200000);
 	if (!noFoldTiersOn(config)) return { soft, hard, force };
 	const derivedForce = Math.round(force * WM_NO_FOLD_FORCE_RATIO);
-	const derivedHard = Math.min(hard, Math.round(derivedForce * WM_NO_FOLD_HARD_SHARE));
+	// never above the configured value, and strictly under the derived force
+	// so the ladder stays ordered when the user's hard sits at or above it
+	const derivedHard = Math.min(hard, Math.round(hard * WM_NO_FOLD_FORCE_RATIO), derivedForce - 1);
 	return {
 		// the ladder stays strictly ordered; soft is only ever pulled down
 		soft: Math.min(soft, derivedHard - 1),
@@ -407,10 +410,10 @@ function measureReading(ctx, agent) {
 		// longer receives — high bias), while the bare view never counts the
 		// system/tool sections (low bias). max(view, wire) fixes both and puts
 		// the watermark tiers (soft/hard/force + read budget) on the SAME
-		// boundary as the fold engine — wmHardTokens 100k = trimAdvisoryPercent
-		// 50% × the 200k cap, and wmForceTokens 200k = the cap itself — holds
-		// in units, not just in
-		// numbers. Strictly additive +
+		// boundary as the fold engine — wmForceTokens 200k = the cap itself,
+		// and wmHardTokens 130k (2026-12-27; 100k through 1.19.0) sits between
+		// the advisory nudge (50% of the cap) and the critical tier (80%) —
+		// holds in units, not just in numbers. Strictly additive +
 		// fail-open: any trim failure falls back to the stored measure.
 		try {
 			const sessionId = agent?.session?.id ?? (typeof agent?.id === "string" ? agent.id : null);
@@ -665,8 +668,11 @@ function subagentTiersFor(ctx, config, state, sessionId) {
  *  with a turn that reads on chunk by chunk. The first cut, a per-turn
  *  ceiling, stopped the turn instead and left the task waiting for the
  *  next user message. bash is accounted but never cut, as in the no-fold
- *  ladder. */
-const WM_FOLD_READ_CAP_TOKENS = 20000;
+ *  ladder. 8000 since 2026-12-27 (20000 through 1.19.0): the host read tool
+ *  caps one result near 15k tokens on the installed DSH, so a 20000 cap
+ *  never fired for `read`, and the protected tail is counted in messages —
+ *  a smaller single result lowers the un-foldable floor. */
+const WM_FOLD_READ_CAP_TOKENS = 8000;
 
 /** Age limit for a child's context reading at the resume verdict: the
  *  child has ended, so its last wire-domain sample is simply its last one. */
@@ -1764,6 +1770,5 @@ export {
 	levelOf,
 	softThresholdFor,
 	WM_NO_FOLD_FORCE_RATIO,
-	WM_NO_FOLD_HARD_SHARE,
 	SOFT_HEADROOM_TOKENS,
 };

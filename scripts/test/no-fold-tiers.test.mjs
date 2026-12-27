@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import {
 	applyContextWatch,
 	WM_NO_FOLD_FORCE_RATIO,
-	WM_NO_FOLD_HARD_SHARE,
 	levelOf,
 	noFoldTiersOn,
 	noteNoFoldLadder,
@@ -35,7 +34,7 @@ const userTiers = (wmSoftTokens, wmHardTokens, wmForceTokens) => ({
 
 test("fold engine available: thresholds equal the configured values, byte for byte", () => {
 	for (const config of FOLD_ENGINE_AVAILABLE) {
-		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 100000, force: 200000 });
+		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 130000, force: 200000 });
 		assert.deepEqual(readThresholds({ ...config, ...userTiers(40000, 60000, 150000) }), {
 			soft: 40000,
 			hard: 60000,
@@ -48,35 +47,41 @@ test("fold engine available: thresholds equal the configured values, byte for by
 	assert.equal(noFoldTiersOn({ trimEnabled: true, trimMode: "auto", wmNoFoldTiers: "derive" }), false);
 });
 
-test("no fold engine, defaults: force keeps its share, hard sits at half, soft is pulled under hard", () => {
+test("no fold engine, defaults: force and hard keep the same share, soft keeps its value", () => {
 	for (const config of NO_FOLD_ENGINE) {
 		assert.equal(noFoldTiersOn(config), true);
-		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 90000, force: 180000 });
+		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 117000, force: 180000 });
 	}
+	// the hard line is the configured value times the same ratio the force
+	// line moves by (0.9 x 130k since 2026-12-27, 0.9 x 100k before), so the
+	// hard default shows without a fold engine as well
+	assert.deepEqual(readThresholds(noFold({ wmHardTokens: 100000 })), {
+		soft: 80000,
+		hard: 90000,
+		force: 180000,
+	});
 	assert.equal(WM_NO_FOLD_FORCE_RATIO, 0.9);
-	assert.equal(WM_NO_FOLD_HARD_SHARE, 0.5);
 });
 
 test("no fold engine: the user's numbers still drive the derived ladder", () => {
-	// a large force: hard is capped by its own configured value
+	// a hand-tuned hard is heard at its own share (through 1.19.x anything
+	// above half the derived force was clamped away)
+	assert.deepEqual(readThresholds(noFold(userTiers(80000, 120000, 200000))), {
+		soft: 80000,
+		hard: 108000,
+		force: 180000,
+	});
 	assert.deepEqual(readThresholds(noFold(userTiers(80000, 100000, 300000))), {
 		soft: 80000,
-		hard: 100000,
+		hard: 90000,
 		force: 270000,
 	});
 	// a lowered hard is heard — and the default soft (80k), which now sits
 	// above it, is pulled just under so the ladder stays strictly ordered
 	assert.deepEqual(readThresholds(noFold(userTiers(80000, 60000, 200000))), {
-		soft: 59999,
-		hard: 60000,
+		soft: 53999,
+		hard: 54000,
 		force: 180000,
-	});
-	// a lowered force pulls hard down with it; the default soft (80k) now
-	// sits above that hard and is clamped just under it
-	assert.deepEqual(readThresholds(noFold(userTiers(80000, 100000, 150000))), {
-		soft: 67499,
-		hard: 67500,
-		force: 135000,
 	});
 	// a soft above the derived hard line is pulled just under it
 	assert.deepEqual(readThresholds(noFold(userTiers(120000, 100000, 200000))), {
@@ -84,10 +89,18 @@ test("no fold engine: the user's numbers still drive the derived ladder", () => 
 		hard: 90000,
 		force: 180000,
 	});
+	// a hard at or above the force is clamped strictly under the derived
+	// force: the ladder stays ordered and the hard band shrinks to nothing —
+	// the same reading the raw ladder gives an inverted configuration
+	assert.deepEqual(readThresholds(noFold(userTiers(80000, 100000, 60000))), {
+		soft: 53998,
+		hard: 53999,
+		force: 54000,
+	});
 	// the schema minimum stays strictly ordered
 	assert.deepEqual(readThresholds(noFold(userTiers(80000, 100000, 3000))), {
-		soft: 1349,
-		hard: 1350,
+		soft: 2698,
+		hard: 2699,
 		force: 2700,
 	});
 });
@@ -108,7 +121,7 @@ test("no fold engine: the derived ladder is tighten-only and strictly ordered", 
 
 test("wmNoFoldTiers: inherit restores the configured ladder; anything else derives", () => {
 	assert.equal(noFoldTiersOn(inherit()), false);
-	assert.deepEqual(readThresholds(inherit()), { soft: 80000, hard: 100000, force: 200000 });
+	assert.deepEqual(readThresholds(inherit()), { soft: 80000, hard: 130000, force: 200000 });
 	assert.deepEqual(readThresholds(inherit(userTiers(40000, 60000, 150000))), {
 		soft: 40000,
 		hard: 60000,
@@ -121,7 +134,7 @@ test("wmNoFoldTiers: inherit restores the configured ladder; anything else deriv
 	// (reviewer finding 2026-12-25: readThresholds used to dereference null)
 	for (const config of [undefined, null]) {
 		assert.equal(noFoldTiersOn(config), false, String(config));
-		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 100000, force: 200000 });
+		assert.deepEqual(readThresholds(config), { soft: 80000, hard: 130000, force: 200000 });
 	}
 });
 
@@ -165,7 +178,7 @@ test("noteNoFoldLadder: one host-log line per session and ladder, silent otherwi
 	noteNoFoldLadder(ctx, config, state, "s1");
 	noteNoFoldLadder(ctx, config, state, "s1");
 	assert.equal(lines.length, 1);
-	assert.match(lines[0], /no-fold watermark ladder: soft<=80000 hard=90000 force=180000/u);
+	assert.match(lines[0], /no-fold watermark ladder: soft<=80000 hard=117000 force=180000/u);
 	// a config edit re-logs; another session logs its own line
 	noteNoFoldLadder(ctx, noFold({ wmForceTokens: 300000 }), state, "s1");
 	noteNoFoldLadder(ctx, config, state, "s2");
@@ -214,7 +227,6 @@ function tailHarness(config, sessionId) {
 		wmDynamicEnabled: false,
 		wmAutoHandover: false,
 		wmSoftTokens: 80000,
-		wmHardTokens: 100000,
 		wmForceTokens: 200000,
 		...config,
 	});
@@ -247,13 +259,15 @@ test("end to end: the same session reads soft, hard and force earlier with no fo
 	assert.match(derived.read(56000), /nothing folds this context before the handover/u);
 	assert.equal(folding.read(56000), "", "fold engine: the absolute 80k line governs");
 	assert.equal(raw.read(56000), "", "inherit: the absolute 80k line governs");
-	// hard moves to the derived line (90k) only under derivation
-	assert.equal(tierOf(derived.read(91000)), "hard", "derived hard line: hard");
-	assert.match(derived.read(91000), /self-contained subtask needing several tool steps/u, "the hard line carries the valve");
+	// hard moves to the derived line (0.9 x the 130k default = 117k) only
+	// under derivation
+	assert.equal(tierOf(derived.read(118000)), "hard", "derived hard line: hard");
+	assert.match(derived.read(118000), /self-contained subtask needing several tool steps/u, "the hard line carries the valve");
 	// With a fold engine no soft or hard line renders at all (2026-12-27
 	// handoff-continuation design): only the force line survives.
-	assert.equal(tierOf(folding.read(91000)), "ok", "fold engine: no soft or hard line while folding is active");
-	assert.equal(tierOf(raw.read(91000)), "soft", "inherit: hard stays at 100k");
+	assert.equal(tierOf(folding.read(118000)), "ok", "fold engine: no soft or hard line while folding is active");
+	assert.equal(tierOf(raw.read(118000)), "soft", "inherit: hard stays at 130k");
+	assert.equal(tierOf(raw.read(140000)), "hard", "inherit: the configured hard line governs");
 	// force moves to the derived line (180k) only under derivation
 	assert.equal(tierOf(derived.read(185000)), "force", "derived force line: force");
 	assert.equal(tierOf(folding.read(185000)), "ok", "fold engine: force stays at 200k");
@@ -266,10 +280,10 @@ test("end to end: the same session reads soft, hard and force earlier with no fo
 	assert.doesNotMatch(folding.read(85000), /nothing folds this context before the handover/u);
 	// one host-log line for the derived session, none for the other two
 	assert.equal(derived.logs.filter((l) => l.includes("no-fold watermark ladder")).length, 1);
-	assert.match(derived.logs.find((l) => l.includes("no-fold watermark ladder")), /hard=90000 force=180000/u);
+	assert.match(derived.logs.find((l) => l.includes("no-fold watermark ladder")), /hard=117000 force=180000/u);
 	assert.equal(folding.logs.filter((l) => l.includes("no-fold watermark ladder")).length, 0);
 	assert.equal(raw.logs.filter((l) => l.includes("no-fold watermark ladder")).length, 0);
 	// model-facing lines stay digit-free
-	for (const line of [derived.read(56000), derived.read(91000), derived.read(185000)])
+	for (const line of [derived.read(56000), derived.read(118000), derived.read(185000)])
 		assert.doesNotMatch(line, /\d/u);
 });
