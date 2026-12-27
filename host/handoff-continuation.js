@@ -93,6 +93,22 @@ function parseHandoffBlockAt(text, start) {
 	return { status, remaining: sawRemaining && items > 0 ? items : null };
 }
 
+/** A real HANDOFF block opens its own line — optionally behind whitespace,
+ *  a markdown heading (`#`), a bullet / blockquote marker or an inline-code
+ *  backtick: the ways models decorate a block. A heading-prefixed or
+ *  backtick-wrapped header parsed before this rule existed, and dropping
+ *  it would MISS a real handoff — the expensive direction (review
+ *  2026-12-27). A header quoted mid-line is prose, not a handoff: the
+ *  2026-12-27 no-fold probe quoted "(header '[SWITCHMAN:HANDOFF] status:
+ *  partial' …)" while explaining the format and opened a phantom
+ *  continuation duty. A numbered-list marker (`1. [SWITCHMAN:HANDOFF] …`)
+ *  stays prose: the real block is taught as a top-level block. */
+function headerStartsLine(text, at) {
+	if (at === 0) return true;
+	const lineStart = text.lastIndexOf("\n", at - 1) + 1;
+	return /^[\s>+*#`-]*$/.test(text.slice(lineStart, at));
+}
+
 /** Parse the LAST parseable HANDOFF block of a final message: null when no
  *  block carries a status. `remaining` is the item count of the remaining
  *  section — numbered items (`1) …`, `2. …`) on their own lines or inline
@@ -102,8 +118,10 @@ export function parseHandoff(text) {
 	if (typeof text !== "string") return null;
 	let at = text.lastIndexOf(HANDOFF_HEADER);
 	while (at >= 0) {
-		const parsed = parseHandoffBlockAt(text, at);
-		if (parsed !== null) return parsed;
+		if (headerStartsLine(text, at)) {
+			const parsed = parseHandoffBlockAt(text, at);
+			if (parsed !== null) return parsed;
+		}
 		// A negative fromIndex clamps to 0, so a header at index 0 would
 		// find itself forever — stop at the first character.
 		if (at === 0) return null;

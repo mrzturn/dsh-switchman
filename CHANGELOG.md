@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [Unreleased]
+
+### Fixed
+
+- **Subagent sessions read as root sessions on DSH 0.4.0-rc.1.** The root/subagent split relied on `AgentRegistry.roots()`, which DSH removed upstream on 2026-10-23, so on the live host every session — children included — got the root protocol head, the root watermark lines and the language ask gate, while the fixtures stayed green on a mocked `roots()` (caught by a live no-fold dispatch test). The classifier is now the session header's `origin` (`isSubagentSession`, `host/session-kind.js`; `roots()` membership still wins where the registry has it) and never `parentSession`, which rewind and side sessions carry as well; a header without an origin still reads as a root, so no resumed session regresses. A new integration test drives the real `applyContextWatch` / `applyLanguage` wiring on a no-`roots()` registry shape for a root, a rewind child, a side conversation, a pre-origin child and an origin-`subagent` child.
+- **子会话在 DSH 0.4.0-rc.1 上被当作根会话。** 根 / 子会话的区分依赖 `AgentRegistry.roots()`，而 DSH 已于 2026-10-23 在上游移除该接口，于是真机上每个会话（包括子代理）都拿到根协议头、根水位线与语言提问指引，测试夹具却因模拟了 `roots()` 而保持全绿（由一次无折叠模式的真机派发测试发现）。现在以会话头的 `origin` 分类（`isSubagentSession`，`host/session-kind.js`；注册表仍提供 `roots()` 时以其成员为准），绝不用 `parentSession`——rewind 与 side 会话同样带有它；没有 origin 的会话头仍按根会话处理，恢复旧会话不会退化。新增集成测试在没有 `roots()` 的注册表形状上驱动真实的 `applyContextWatch` / `applyLanguage`，覆盖根会话、rewind 子会话、side 会话、无 origin 的旧式子会话与 `origin: subagent` 的子会话。
+- **A subagent quoting the handoff format mid-line opened a phantom continuation.** A `[SWITCHMAN:HANDOFF]` header now parses only when it starts its own line (whitespace, `#` heading markers, `>+*-` bullet/blockquote markers or a backtick may precede it — a heading or a backtick-wrapped header parsed before the rule existed and must keep parsing); a numbered-list marker stays prose, and a header inside a fenced block or behind a bullet still parses on purpose — a missed handoff costs more than one wasted dispatch.
+- **子代理在行中引用交接格式会触发幻影续派。** `[SWITCHMAN:HANDOFF]` 头部现在只在独占一行时才解析（其前允许空白、`#` 标题标记、`>+*-` 列表 / 引用标记或反引号——标题里或反引号包住的头部在规则出现前就能解析，必须继续解析）；数字列表标记仍按正文处理；代码块内或列表项后的头部仍会解析——漏掉一次真实交接的代价高于一次多余派发。
+
 ## [1.19.0] — 2026-12-27
 
 ### Added

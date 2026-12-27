@@ -57,6 +57,7 @@ import { handoverFillInstruction, taskStateLines } from "./handoff-doc.js";
 import { costProfileSection } from "./cost-profile.js";
 import { hasTrimWireTokensOf, recentTrimModelOf, recentTrimPromptTokensOf } from "./context-trim/index.js";
 import { applyHandoffContinuation } from "./handoff-continuation.js";
+import { isSubagentSession } from "./session-kind.js";
 import { DEFAULT_AMORTIZATION, estimateCacheWindow, evaluateDynamicWatermark, maxTier } from "./watermark-estimate.js";
 /** Tools whose result text is accounted against the per-turn read budget. */
 const ACCOUNT_TOOLS = new Set(["read", "glob", "grep", "bash"]);
@@ -138,15 +139,25 @@ function sessionIdOf(agent) {
 	return typeof id === "string" && id !== "" ? id : null;
 }
 
-/** True when the agent is a runtime root (owner-less); unknown registries
- *  count as root so the richer root banner wins the tie. */
+/** True when the agent is a runtime root — anything but a subagent child
+ *  (see isSubagentSession in ./session-kind.js for why `origin`, not
+ *  `parentSession`, decides); unknown shapes count as root so the richer
+ *  root banner wins the tie. Order: (1) a roots() registry, while a host
+ *  still ships one; (2) the session header. DSH removed
+ *  AgentRegistry.roots() upstream on 2026-10-23 (b3d4933f39, "own live
+ *  lineage outside core agent registry"), and a roots()-only probe failed
+ *  open to "root" for EVERY agent — subagent heads and tiers were dead
+ *  code on the live host (caught by the 2026-12-27 no-fold dispatch test;
+ *  the fixtures mocked roots()). Keep this body identical to the copy in
+ *  lang.js (scripts/test/root-session.test.mjs pins both). */
 function isRoot(ctx, agent) {
 	try {
 		const roots = ctx.agents?.roots?.();
-		return !Array.isArray(roots) || roots.includes(agent);
+		if (Array.isArray(roots)) return roots.includes(agent);
 	} catch {
-		return true;
+		/* fall through to the session header */
 	}
+	return !isSubagentSession(agent);
 }
 
 /** No-fold ladder derivation (2026-12-25). With no fold engine every later
@@ -1721,6 +1732,7 @@ function applyContextWatch(ctx, config) {
 
 export {
 	applyContextWatch,
+	isRoot,
 	PAUSED_LINE,
 	foldUnavailableOf,
 	PROTOCOL_ROOT_NO_FOLD_TEXT,

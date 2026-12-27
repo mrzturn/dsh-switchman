@@ -42,6 +42,7 @@ import { dshHome } from "./lib/dsh-home.js";
 import { AUTO_PROVIDER, intentStateOf } from "./intent.js";
 import { sessionModelSelectionOf } from "./subagent-model.js";
 import { reportedUiLocale } from "./ui-locale.js";
+import { isSubagentSession } from "./session-kind.js";
 
 const execFile = promisify(execFileCb);
 
@@ -264,6 +265,18 @@ async function selectionImageCapableOf(ctx, config, selection, sessionId) {
 	return modelImageCapableOf(ctx, selection.provider, selection.model);
 }
 
+/** Best-effort root agent on a host without AgentRegistry.roots() (removed
+ *  upstream 2026-10-23, see isRoot in context-watch.js): the current
+ *  initiator, accepted only when it is a root (see ./session-kind.js). */
+export function rootInitiatorOf(ctx) {
+	try {
+		const agent = ctx.agents?.currentInitiator?.();
+		return isSubagentSession(agent) ? undefined : agent;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Whether the first root session's selected model accepts image input.
  *  Null when unknowable. Best-effort for probes WITHOUT a session id only
  *  (the client dock always passes one): `selectionFor` lives on the
@@ -275,8 +288,8 @@ async function selectionImageCapableOf(ctx, config, selection, sessionId) {
  *  session ids in the agents registry). */
 async function rootImageCapableOf(ctx, config) {
 	try {
-		const root = ctx.agents?.roots?.()?.[0];
-		if (root === undefined) return null;
+		const root = ctx.agents?.roots?.()?.[0] ?? rootInitiatorOf(ctx);
+		if (root === undefined || root === null) return null;
 		const current = ctx.agents?.selectionFor?.(root)?.current ?? root?.model?.current?.();
 		if (!current?.provider || !current?.model) return null;
 		return selectionImageCapableOf(ctx, config, current, typeof root?.id === "string" ? root.id : null);

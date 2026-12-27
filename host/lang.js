@@ -39,6 +39,7 @@ import { join } from "node:path";
 
 import { reportedUiLocale } from "./ui-locale.js";
 import { registerTailContext } from "./tail-context.js";
+import { isSubagentSession } from "./session-kind.js";
 
 /** Marker embedded in the ask's question texts and matched on capture. */
 const LANG_ASK_MARKER = "switchman-lang";
@@ -216,15 +217,23 @@ function sessionIdOf(agent) {
 	return typeof id === "string" && id !== "" ? id : null;
 }
 
-/** True when the agent is a runtime root (owner-less); unknown registries
- *  count as root. Subagents cannot reach the user, so only roots may ask. */
+/** True when the agent is a runtime root — anything but a subagent child
+ *  (see isSubagentSession in ./session-kind.js for why `origin`, not
+ *  `parentSession`, decides: a rewind or side session carries a parent
+ *  session too and must keep asking the user); unknown shapes count as
+ *  root. Subagents cannot reach the user, so only roots may ask. Order:
+ *  (1) a roots() registry, while a host still ships one; (2) the session
+ *  header — DSH removed AgentRegistry.roots() upstream on 2026-10-23
+ *  (b3d4933f39), see isRoot in context-watch.js. Keep this body identical
+ *  to that copy (scripts/test/root-session.test.mjs pins both). */
 function isRoot(ctx, agent) {
 	try {
 		const roots = ctx.agents?.roots?.();
-		return !Array.isArray(roots) || roots.includes(agent);
+		if (Array.isArray(roots)) return roots.includes(agent);
 	} catch {
-		return true;
+		/* fall through to the session header */
 	}
+	return !isSubagentSession(agent);
 }
 
 /** Read the explicit DSH UI-language preference (settings ns "locale", field
@@ -369,4 +378,4 @@ function applyLanguage(ctx, config) {
 	});
 }
 
-export { applyLanguage };
+export { applyLanguage, isRoot };
