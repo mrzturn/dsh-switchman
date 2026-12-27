@@ -15,7 +15,11 @@ const { agentEvents } = require(join(root, "dsh-agent"));
 
 	async function fixture(id, complete) {
 		const ctx = new Context();
-		const prompt = new SystemPrompt(ctx, { personaPrefix: { get: () => "PERSONA" }, personaSuffix: { get: () => "SUFFIX" } });
+		// The installed constructor reads every volatile field of its Config (toolOrder,
+		// includeHarnessIdentity, ...), so the config is resolved by the plugin's own
+		// schema instead of being hand-written for the two persona fields.
+		const config = SystemPrompt.Config({ includeHarnessIdentity: false, includeRuntimeContext: false, personaPrefix: "PERSONA", personaSuffix: "SUFFIX" });
+		const prompt = new SystemPrompt(ctx, config);
 		const state = { sections: [], complete: false, needsRebuild: false };
 		prompt.admission = { stateOf: () => state };
 		applyInstructions(ctx, settings, { store });

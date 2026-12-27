@@ -15,6 +15,16 @@ const load = (name) => require(join(root, name));
 const { Context } = load("cordis");
 const llm = load("dsh-llm");
 
+/**
+ * Context window of the fake model. `dsh-compaction-basic` keeps its default headroom
+ * (32_768 tokens) free of the pressure threshold and needs `minSummaryTokens` plus a
+ * quarter-room margin for every summary, so a window of that order cannot summarize
+ * at all (SummaryTooLargeError on every compacting phase); a realistic one can.
+ */
+const CONTEXT_WINDOW = 200_000;
+/** Token threshold at which the auto-pressure phase compacts; the config takes a ratio of the window. */
+const PRESSURE_THRESHOLD_TOKENS = 800;
+
 async function main() {
 	const [mode, phase] = process.argv.slice(2);
 	assert.ok(["ordinary", "complete"].includes(mode), "A supported prompt mode is required");
@@ -37,9 +47,9 @@ async function main() {
 		[load("dsh-agent").default, {}],
 		[load("dsh-agent-loop").default, {}],
 		[load("dsh-token-meter").default, {}],
-		[load("dsh-compaction-basic").default, phase === "auto-pressure"
-			? { auto: true, thresholdRatio: 0.04, headroomTokens: 0, maxTokens: 128, retainTokens: 0 }
-			: { auto: phase === "overflow", retainTokens: 0 }],
+	[load("dsh-compaction-basic").default, phase === "auto-pressure"
+		? { auto: true, thresholdRatio: PRESSURE_THRESHOLD_TOKENS / CONTEXT_WINDOW, headroomTokens: 0, maxTokens: 128, retainTokens: 0 }
+		: { auto: phase === "overflow", retainTokens: 0 }],
 	];
 	const fibers = registrations.map(([plugin, config]) => ctx.plugin(plugin, config));
 	for (const fiber of fibers) await fiber.await();
@@ -53,9 +63,9 @@ async function main() {
 	if (mode === "complete") ctx.systemPrompt.section({ name: "complete-test", order: 0, text: "COMPLETE", complete: true });
 	const requests = [];
 	class FakeAdapter extends llm.LlmAdapter {
-		async resolveModel(provider, id) {
-			return { provider, id, name: id, context: { contextWindow: 20000 }, defaultMaxTokens: 128 };
-		}
+	async resolveModel(provider, id) {
+		return { provider, id, name: id, context: { contextWindow: CONTEXT_WINDOW }, defaultMaxTokens: 128 };
+	}
 		async *stream(options) {
 			requests.push(options);
 			if (phase === "overflow" && requests.length === 1 && options.purpose !== "compaction") {
