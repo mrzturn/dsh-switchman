@@ -50,8 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **记忆语言选择器只在可写入处显示。** 仅有目录、`meta.json` 没有登记行的项目（`memory/projects` 行上 `registered: false`）不接受记忆语言设置：宿主以 `INVALID_PROJECT` 400 拒绝写入，而不是写出一条显示为裸 key 的登记行；此类行与 1.19.0 之前的宿主一样不显示选择器。
 - **zh-TW dictionary: nine 1.19.0 keys were Simplified Chinese.** They are Traditional now, and `scripts/test/i18n-zh-tw.test.mjs` refuses simplified-only characters inside the zh-TW dictionary.
 - **zh-TW 字典：1.19.0 的九个键误为简体。** 已改为繁体，并新增 `scripts/test/i18n-zh-tw.test.mjs` 拒绝 zh-TW 字典中出现简体专属字符。
-- `parseHandoff` could loop forever on a handoff text that began with the header at position 0 (`lastIndexOf` with a negative `fromIndex` clamps to 0) — caught by the new tests before release.
-- 内部评审修复：子代理结算消息触发的 inbox claim 不再清掉刚打开的提醒（只有用户回合清除）；标签队列、谱系子代理列表与 `childIndex` 均有上界。
+- Internal review fixes: the inbox claim raised by a subagent settling no longer clears the reminder it just opened (only a user turn clears it); the tag queue, the lineage child list and `childIndex` are bounded; and `parseHandoff` could loop forever on a handoff text that began with the header at position 0 (`lastIndexOf` with a negative `fromIndex` clamps to 0) — caught by the new tests before release.
+- 内部评审修复：子代理结算消息触发的 inbox claim 不再清掉刚打开的提醒（只有用户回合清除）；标签队列、谱系子代理列表与 `childIndex` 均有上界；`parseHandoff` 在交接文本以头部开头（位置 0）时可能死循环（`lastIndexOf` 的负 `fromIndex` 会被钳到 0）——发版前已被新测试捕获。
 
 ## [1.18.0] — 2026-12-26
 
