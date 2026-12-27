@@ -50,7 +50,7 @@ Auch mit nur einem Modell lohnt sich die Installation — automatisches Trimming
 
 ## Schnellstart
 
-**Voraussetzung**: DSH 0.3.0-rc.4 oder neuer (`engines.dsh` = `>=0.3.0-rc.4`; Vorabversionen zählen). Auf einer älteren Laufzeitumgebung meldet die Plugin-Verwaltung den Bereich als nicht erfüllte Anforderung und blockiert Installation und Aktivierung — die neueste Version, die sich dort installieren lässt, ist 1.11.17.
+**Voraussetzung**: DSH 0.4.0-rc.1 oder neuer (`engines.dsh` = `>=0.4.0-rc.1`; Vorabversionen zählen). Auf einer älteren Laufzeitumgebung meldet die Plugin-Verwaltung den Bereich als nicht erfüllte Anforderung und blockiert Installation und Aktivierung — keine Version nach 1.18.0 lässt sich dort installieren.
 
 1. **Installieren** — in einer beliebigen Session den Agent ranlassen oder über die Plugin-Verwaltung der Web-Oberfläche:
 

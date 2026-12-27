@@ -10,7 +10,7 @@
 
 ## Completed Readiness Items (first verified 2026-10-01; re-verified against the 1.12.0 package on 2026-12-20)
 
-- [x] Marketplace surface: icon.svg (517 B), locale/{en,zh}.json display meta, exports `./locale/*.json`, `dsh.manifestVersion: 1`, `engines.dsh: >=0.3.0-rc.4` (raised from `>=0.2.2-rc.1` in 1.12.0). DSH evaluates the range with prereleases included; an older runtime reports it as an unmet requirement and blocks installation and activation.
+- [x] Marketplace surface: icon.svg (517 B), locale/{en,zh}.json display meta, exports `./locale/*.json`, `dsh.manifestVersion: 1`, `engines.dsh: >=0.4.0-rc.1` (raised from `>=0.2.2-rc.1` in 1.12.0 and from `>=0.3.0-rc.5` in 1.18.0). DSH evaluates the range with prereleases included; an older runtime reports it as an unmet requirement and blocks installation and activation.
 - [x] Dependencies: zero runtime `dependencies` — `@deepseek-ai/schemastery` is a `peerDependency` only (`^3.18.1`), satisfied from the host's own copy; the devDependencies (yaml, jsdom, react, react-dom, typescript) never ship.
 - [x] Precise files enumeration: `npm pack --dry-run` = **82 files / ~645 kB packed / ~2.0 MB unpacked at 1.12.0 / zero node_modules** (includes the 11 README files in 11 languages, `host/`, and the 24 bundled skill files; skill-local dependencies install via setup.sh on first use and never ship; docs/ screenshots never ship, with a CI leak-prevention assertion).
 - [x] Redaction scan: a grep over the files `npm pack` ships (credential patterns / personal paths / intranet addresses / Bearer tokens) — zero hits in the 1.12.0 package; docs/ is not in `files` and does not ship.

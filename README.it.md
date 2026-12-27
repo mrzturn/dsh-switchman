@@ -50,7 +50,7 @@ Un solo modello? Vale comunque la pena installarlo — trim automatico, controll
 
 ## Avvio rapido
 
-**Requisito**: DSH 0.3.0-rc.4 o successivo (`engines.dsh` = `>=0.3.0-rc.4`; le pre-release contano). Su un runtime più vecchio il gestore plugin segnala l'intervallo come requisito non soddisfatto e blocca installazione e attivazione — l'ultima versione che si installa lì è la 1.11.17.
+**Requisito**: DSH 0.4.0-rc.1 o successivo (`engines.dsh` = `>=0.4.0-rc.1`; le pre-release contano). Su un runtime più vecchio il gestore plugin segnala l'intervallo come requisito non soddisfatto e blocca installazione e attivazione — nessuna versione successiva alla 1.18.0 si installa lì.
 
 1. **Installa** — da qualsiasi sessione agent, o dal gestore plugin Web:
 

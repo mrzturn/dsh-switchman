@@ -50,7 +50,7 @@ Un seul modèle ? Ça vaut quand même l'installation — le trim automatique, l
 
 ## Démarrage rapide
 
-**Prérequis** : DSH 0.3.0-rc.4 ou plus récent (`engines.dsh` = `>=0.3.0-rc.4` ; les préversions comptent). Sur un runtime plus ancien, le gestionnaire de plugins signale la plage comme une exigence non satisfaite et bloque l'installation et l'activation — la dernière version qui s'y installe est la 1.11.17.
+**Prérequis** : DSH 0.4.0-rc.1 ou plus récent (`engines.dsh` = `>=0.4.0-rc.1` ; les préversions comptent). Sur un runtime plus ancien, le gestionnaire de plugins signale la plage comme une exigence non satisfaite et bloque l'installation et l'activation — aucune version postérieure à 1.18.0 ne s'y installe.
 
 1. **Installer** — depuis n'importe quelle session d'agent, ou depuis la page de gestion des plugins Web :
 
