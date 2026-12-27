@@ -12,7 +12,7 @@
 
 ## 1. Requirement
 
-The memory manager (`client.js` `MemoryManager`) stores agent-written entries in the **To file** view until the user files them; nothing in the UI said *how many* were waiting, or *that any were waiting in another project*, so entries could sit unseen for weeks. The user asked for four things, delivered together in 1.20.0:
+The memory manager (`client.js` `MemoryManager`) stores agent-written entries in the **To file** view until the user files them; nothing in the UI said *how many* were waiting, or *that any were waiting in another project*, so entries could sit unseen for weeks. The user asked for four things, delivered together in 1.19.0:
 
 - **Inbox counts on the picker** — each project row of the **Global / project** dropdown ends with its to-file count.
 - **A pending alert at the picker** — when any project (not only the open one) has to-file entries, a prominent status pill states the project count and the entry total, with a **Handle** button that switches to the to-file view.
@@ -133,7 +133,7 @@ A session without a cwd resolves through `tierKeyOf` (`store.js:363`) to the glo
 
 Nine keys in all 11 dictionaries (`zh`, `en`, `zh-TW`, `ja`, `ko`, `de`, `es`, `fr`, `it`, `pt`, `ru`): `memoryProjectInboxCount`, `memoryInboxAlert`, `memoryInboxHandle`, `memoryLanguageLabel`, `memoryLanguageAuto`, `memoryLanguageAutoOverride`, `memoryLanguageInherit`, `memoryLanguageSaved`, `memoryLanguageHelp`. The render kit mock (`docs/render-kit/mock.js`) serves project rows with `inbox` / `memoryLanguage` / `effectiveLanguage` (global `en`, demo project inheriting with two to-file entries) and the `memory/language` route; `EXPECTED_TABS` is unchanged.
 
-### 4.6.1 Release review fixes (1.20.0)
+### 4.6.1 Release review fixes (1.19.0)
 
 - **zh-TW stays Traditional** — nine keys had been pasted from the zh dictionary; `scripts/test/i18n-zh-tw.test.mjs` refuses simplified-only characters inside the zh-TW dictionary and proves the list bites on the zh block.
 - **No phantom project row** — `setMemoryLanguage` refuses a project without a registry row (`INVALID_PROJECT` 400): the write would have created a picker row with no `path`, shown as a bare key. The global tier (never listed) is still created on demand; only a row the picker can offer is settable.
@@ -142,7 +142,7 @@ Nine keys in all 11 dictionaries (`zh`, `en`, `zh-TW`, `ja`, `ko`, `de`, `es`, `
 
 ### 4.7 Fold-mode read cap
 
-The per-turn read guardrail shipped in 1.19.0 is changed in the same release to a **per-result** cap: `2026-12-27-watermark-read-cap-single-result-design.md`.
+The per-turn read guardrail first written for this release is changed before release to a **per-result** cap: `2026-12-27-watermark-read-cap-single-result-design.md`.
 
 ## 5. Data Sources
 
@@ -173,7 +173,7 @@ None blocking. Not requested, not done: a to-file count on the memory tab label 
 - `host/memory/recall.js` — `renderMemoryLanguage`, one meta read, the language line.
 - `client.js` — `MEMORY_STYLE.pending` / `.pendingDot` / `.nowrapLabel`, `LANGUAGE_ENDONYMS`, `loadProjects`, `projectOption`, `pendingAlert` / `handlePending`, `languagePicker`, the `panelDirty` store, `SwitchmanPanelUnsavedDot`, the trailing registration, `usePublishPanelDirty` in the page; 9 keys × 11 dictionaries.
 - Tests — `scripts/test/memory-store.test.mjs` (language model, `INVALID_LANGUAGE`, `countInbox`), `memory-routes.test.mjs` (rows with `inbox`, the language route incl. 405 / 403), `memory-recall.test.mjs` (the language line, `auto`, null cwd), `memory-manager.test.mjs` (picker, language, dot by source assertions).
-- `docs/render-kit/mock.js`; the 11 READMEs; `AGENTS.md`; `CHANGELOG.md`; version 1.20.0.
+- `docs/render-kit/mock.js`; the 11 READMEs; `AGENTS.md`; `CHANGELOG.md`; version 1.19.0.
 
 ## Appendix A: Quick Reference
 

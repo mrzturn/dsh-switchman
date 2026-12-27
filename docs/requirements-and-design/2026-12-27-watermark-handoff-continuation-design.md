@@ -111,7 +111,7 @@ one turn's reads
 
 ### 4.5 Fold-mode read guardrail (D5)
 
-> **Superseded on 2026-12-27 (1.20.0)**: the per-turn account described here was a bug in practice — once a turn's reads crossed the cap, every later read of the turn was refused and the task waited for the user's next turn. The cap is now a per-result cut with the next `offset` / `limit` in the notice; see `2026-12-27-watermark-read-cap-single-result-design.md`.
+> **Superseded on 2026-12-27 (1.19.0)**: the per-turn account described here was a bug in practice — once a turn's reads crossed the cap, every later read of the turn was refused and the task waited for the user's next turn. The cap is now a per-result cut with the next `offset` / `limit` in the notice; see `2026-12-27-watermark-read-cap-single-result-design.md`.
 
 - `tools/post-execute` (`context-watch.js:1420`, `foldReadCapAfter`): tokens estimated at `TOKENS_PER_CHAR = 1/3.5`; an overshoot is cut to the remaining room (`truncateReadContent`, `:676`), a second content block explains the cut (`renderReadCapTruncated`, `:660`), and only the kept part is accounted (`entry.used -= over`).
 - `tools/pre-execute` (`:1472`): `turnUsed >= cap` → `{ kind: "deny", reason: renderReadCapDeny }` — independent of `wmDenyMode`; `bash` is counted but never cut. Reset: `agent/inbox/claimed` deletes the account (`:1508`); idle 15 min reads as zero.

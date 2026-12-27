@@ -6,27 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
-## [Unreleased]
+## [1.19.0] — 2026-12-27
 
 ### Added
 
 - **Memory manager: the create form chooses where a new memory goes.** A **Save to** select at the top of the form offers **Global** first and then, under **Specific project**, every project that has memories *and* every DSH workspace whose project has none yet — until now a project without a memory could not be reached from the page at all. The select follows the project picker by default; a save into another tier switches the page to it and shows the new entry under Filed. `GET memory/projects` carries the workspace title on each row (`title`) and the memory-less workspaces as `candidates`; the first `POST memory` into such a project registers it with its workspace directory, so the picker shows a label and the memory-language selector opens. The directory comes from the host's workspace registry, never from the request body; without the registry (an older host) the select offers Global and the projects that have memories.
 - **记忆管理器：新建记忆可选保存位置。** 表单顶部新增「保存到」下拉：首项「全局」，其后「指定项目」分组下依次列出已有记忆的项目和 DSH 工作区中尚无记忆的项目——此前无记忆的项目在页面上无处触发创建。下拉默认跟随页面顶部的项目选择器；保存到其他层后页面自动切到该层并在「已收纳」视图显示新条目。`GET memory/projects` 为每行附带工作区标题（`title`），并把无记忆的工作区列为 `candidates`；首次向此类项目 `POST memory` 时以工作区目录登记该项目，选择器因此显示名称、记忆语言选择器可用。目录只取自宿主的工作区注册表、绝不取自请求体；没有注册表的旧宿主上，下拉只提供「全局」与已有记忆的项目。
-
-### Changed
-
-- **Compatibility floor: `engines.dsh` is now `>=0.4.0-rc.1`** (was `>=0.3.0-rc.5`), the installed runtime this release's live checks ran on — the settings page, the prompt fixtures and the isolated loop. The plugin installs and activates only on DSH 0.4.0-rc.1 or newer; on an older runtime the plugin manager reports the range as an unmet requirement and blocks both, so stay on 1.18.0 there. DSH evaluates the range with prereleases included (`semver.satisfies(runtime, range, { includePrerelease: true })`), so `0.4.0-rc.1`, `0.4.0` and later prereleases satisfy it. No code depends on the floor yet: `mainPathOf` still accepts the 0.3 `workspace.path` shape as a harmless fallback.
-- **兼容下限：`engines.dsh` 提升至 `>=0.4.0-rc.1`**（原 `>=0.3.0-rc.5`），即本版实测所用的已安装运行时——设置页实测、提示词夹具与隔离回路均在其上通过。插件只在 DSH 0.4.0-rc.1 及更高版本上安装和启用；在更旧的运行时上，插件管理器会把该范围报告为未满足的要求并同时阻止安装与启用，请继续使用 1.18.0。DSH 评估范围时包含预发布版（`semver.satisfies(runtime, range, { includePrerelease: true })`），`0.4.0-rc.1`、`0.4.0` 及之后的预发布版都满足要求。尚无代码依赖新下限：`mainPathOf` 仍接受 0.3 的 `workspace.path` 形状作为无害回退。
-
-### Fixed
-
-- **The installed-DSH integration tests run green again on DSH 0.4.0-rc.1** (three cases had failed since the upgrade). The prompt fixture builds its `SystemPrompt` config through the plugin's own `SystemPrompt.Config(...)`, because the constructor now reads every config field; the isolated-loop probe gives its fake model a realistic 200 000-token window, because `dsh-compaction-basic` now reserves a summary minimum plus a margin that a 20 000-token window cannot hold (the automatic-pressure threshold stays at 800 tokens). Test-only change.
-- **installed-DSH 集成测试在 DSH 0.4.0-rc.1 上恢复全绿**（升级后有 3 个用例失败）。提示词夹具改用插件自带的 `SystemPrompt.Config(...)` 生成配置——构造函数现在会读取全部配置字段；隔离回路探针把假模型窗口改为真实量级的 200 000 token——`dsh-compaction-basic` 现在要为摘要预留最小 token 与余量，20 000 的窗口装不下（自动压力阈值仍为 800 token）。仅测试代码变更。
-
-## [1.20.0] — 2026-12-27
-
-### Added
-
 - **Memory manager: to-file counts on the project picker.** Every row of the Global / project dropdown ends with its number of entries still waiting to be filed (`inbox` on the `memory/projects` rows, composed by the route from the same `!isFiled` predicate the views use); the client reloads the project list after every write, so the counts follow file / unfile / forget / restore / create.
 - **记忆管理器：项目下拉显示待收纳数量。** 「全局 / 项目」下拉的每一行末尾显示该层尚未收纳的条目数（`memory/projects` 每行的 `inbox`，由路由按视图使用的同一个 `!isFiled` 判定拼装）；客户端在每次写入后重拉项目列表，收纳 / 取消收纳 / 遗忘 / 恢复 / 新建之后数量随之更新。
 - **A pending alert at the picker.** While any project has to-file entries, a status pill under the picker states the project count and the entry total — across projects, not only the open one — with a **Handle** button that switches to the to-file view of a pending project.
@@ -35,36 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **记忆语言（全局默认、单项目覆盖）。** 项目下拉旁新增语言选择器，设定新写入记忆条目所用的语言：全局默认，单项目可覆盖（默认 `inherit`）、`auto` = 由模型决定（覆盖继承来的全局设置）、或封闭白名单中的十种语言之一（显示本名、存储代码，不接受自由文本）。解析出的语言作为尾部上下文 `switchman:memory-index` 的一行注入（`Memory language: Japanese — the user set Japanese for this project, so write every memory entry's description and body in Japanese; the entry name stays an ASCII slug.`）；未设置时不加任何行，行为与之前一致；头部静态段不动。存储在 `meta.json`（`projects[key].memoryLanguage`，全局层位于保留键 `projects.global`），是偏好而非内容——不带 CAS 戳、后写覆盖——通过 `GET` / `PUT /api/dsh-switchman/memory/language` 读写。
 - **Unsaved-changes dot on the sidebar entry.** The **Switchman** row in the sidebar navigation shows a red dot while the settings page holds unsaved changes (the `sidebar.panellist.trailing` slot, registered with the panel's own id; decorative and non-interactive by contract). The flag is the union over every mounted instance of the settings page, which can be mounted up to three times.
 - **侧栏入口的未保存红点。** 设置页有未保存改动时，侧栏「调度中心」入口显示红点（`sidebar.panellist.trailing` 槽位，以面板自身 id 注册；按契约为装饰性、不可交互）。脏标记取所有已挂载设置页实例的并集——该页最多同时挂载三份。
-
-### Changed
-
-- **Fold-mode read cap is a per-result cut, no longer a per-turn account.** In 1.19.0 `wmFoldReadCapTokens` (default `20000`) accumulated over one turn and refused every later read of the turn once crossed, so a long task stopped and waited for the user's next turn. Now one result over the cap is cut to the cap and followed by a notice that spells out the next `offset` / `limit` (`readProgressOf`: the last line shown, so a half-cut line is read whole); nothing is refused up front or later in the turn — "the cap shapes one result, never the turn or the task". The two protocol heads and the setting's label / help in all 11 dictionaries say the same. The offset advice never points back at a line the model already has (a read without an `offset` starts at line 1; a first line that alone fills the cut gets no offset advice), a cut never ends on half a surrogate pair, a `block` or a value replacement from a later post-execute handler is handed back untouched, and a cut that throws fails open — the whole result reaches the model and the account takes the cut part back.
-- **折叠模式读取上限改为单次结果截断，不再是每轮累计。** 1.19.0 的 `wmFoldReadCapTokens`（默认 `20000`）按一轮累计，一旦超限本轮后续所有读取都被拒，长任务被迫停下等用户下一轮。现在单个结果超限即截到上限，并在提示里给出下一步的 `offset` / `limit`（`readProgressOf` 取已显示的最后一行，被截半的行会整行重读）；事前不拒绝、本轮后续也不拒绝——"上限只塑造一个结果，从不停下这一轮或任务"。两个协议头与 11 个字典里该项的标签 / 说明同步更新。offset 建议不会把模型指回它已经读过的行（未带 `offset` 的读取从第 1 行开始；首行独自撑满截断时不给 offset 建议）；截断不会切在代理对中间；下游 post-execute 处理器给出的 `block` 或值替换原样放行；截断步骤抛错时开放失败——整份结果照常到达模型，账目把截掉的部分记回。
-
-### Fixed
-
-- **A session without a working directory lost its whole memory payload.** The tail context threw on `normalizeProjectKey(null)` and its fail-open path turned that into an empty index; such a session now resolves to the global tier (`tierKeyOf`).
-- **无工作目录的会话丢失整份记忆载荷。** 尾部上下文在 `normalizeProjectKey(null)` 处抛错，fail-open 路径把它变成空索引；此类会话现在回退到全局层（`tierKeyOf`）。
-- **Memory manager head row: the picker labels no longer break into two lines** in a narrow or CJK layout (`white-space: nowrap` on both labels); the pending alert text is count-neutral in the seven European dictionaries ("To file: 2 entries in 1 project(s)").
-- **记忆管理器头部行：选择器标签不再在窄屏 / CJK 下折成两行**（两个标签加 `white-space: nowrap`）；待处理提示在七个西方语言字典里改为与单复数无关的句式（"To file: 2 entries in 1 project(s)"）。
-- **Both watermark tool middlewares run the pipeline exactly once.** `tools/post-execute` and `tools/pre-execute` made their decision inside their `try` and called `next()` there as well; a downstream handler throwing synchronously was caught, and the pipeline ran a second time. The decision is now made inside the `try`, `next()` is called exactly once outside it, and a downstream throw propagates to the host as it expects.
-- **两个水位线工具中间件管线恰好跑一次。** `tools/post-execute` 与 `tools/pre-execute` 过去在 `try` 内做决定、也在 `try` 内调用 `next()`；下游处理器同步抛错时被捕获，管线会再跑一遍。现在决定在 `try` 内做出，`next()` 在其外恰好调用一次，下游抛错按宿主预期向上传播。
-- **Memory language picker only where the setting can be written.** A project listed from its folder alone (`meta.json` has no row for it — `registered: false` on the `memory/projects` rows) takes no memory-language setting: the host refuses the write with `INVALID_PROJECT` 400 instead of creating a registry row shown as a bare key, and the picker is hidden there, as it is on a host older than 1.20.0.
-- **记忆语言选择器只在可写入处显示。** 仅有目录、`meta.json` 没有登记行的项目（`memory/projects` 行上 `registered: false`）不接受记忆语言设置：宿主以 `INVALID_PROJECT` 400 拒绝写入，而不是写出一条显示为裸 key 的登记行；此类行与 1.20.0 之前的宿主一样不显示选择器。
-- **zh-TW dictionary: nine 1.20.0 keys were Simplified Chinese.** They are Traditional now, and `scripts/test/i18n-zh-tw.test.mjs` refuses simplified-only characters inside the zh-TW dictionary.
-- **zh-TW 字典：1.20.0 的九个键误为简体。** 已改为繁体，并新增 `scripts/test/i18n-zh-tw.test.mjs` 拒绝 zh-TW 字典中出现简体专属字符。
-
-## [1.19.0] — 2026-12-27
-
-### Added
-
 - **Handoff continuation: a subagent that returns at its watermark now hands the task over instead of ending it.** When a subagent exits at its force line with a `[SWITCHMAN:HANDOFF] status: partial` block, the parent's context carries a runtime line naming the child, the remainder, the progress count and the verdict; the doctrine makes the continuation a duty ("Handoff is not completion", "Continuation dispatch"), and the line carries the exact `[SWITCHMAN:HANDOFF] continue-from <id>` tag for the next dispatch — a fresh subagent by default, the same child via `child_message` only while folding is on and its context sits at or below its soft line. Three continuations in a row without the remainder shrinking turn the line into STOP: the parent asks the user instead of dispatching again, and a disobedient dispatch does not clear it. An unitemized `remaining` list counts as no progress (it cannot show a shrink; numbered items count wherever they sit — `remaining:` on its own line, behind a bullet marker or inline, as in `- remaining: 1) a 2) b`), a user turn restarts the count, and a dispatch DSH refuses leaves the reminder in place — it clears when the continuation child really starts, and a `child_message` clears it only once delivered (a refused delivery leaves it). A continuation child that ends in error re-opens the reminder on the last handoff. Every bound is explicit (64 parents, 32 lineages, 16 children per lineage, 16 pending items, 8 tags, 4 rendered lines; 30-minute reminders, 5-minute tags), every listener fails open, and eviction never removes a STOP line; the watermark lines themselves stay number-free — the handoff line may count.
 - **交接续派：子代理到水位返回时是换班，不是结束。** 子代理在 force 线带 `[SWITCHMAN:HANDOFF] status: partial` 退出时，父会话上下文出现一条实时行，写明子代理、剩余项、进度计数与续派判定；doctrine 新增 "Handoff is not completion" 与 "Continuation dispatch" 两条款，行内直接给出 `[SWITCHMAN:HANDOFF] continue-from <id>` 标签——默认续派新子代理，仅在折叠开启且该子代理上下文不高于其 soft 线时才用 `child_message` 续跑。连续 3 次续派剩余项没有缩减，该行变为 STOP：父会话转而询问用户，违规续派也不会清掉它。未分项的 `remaining` 列表算作无进展（它无法证明缩减；编号项写在哪里都算——`remaining:` 独占一行、带项目符号或行内均可，如 `- remaining: 1) a 2) b`）；用户回合后重新计数；被 DSH 拒绝的派发不会清掉提醒——续派子代理真正启动时才清除，`child_message` 则在送达成功后才清除（投递被拒就保留）。续派子代理出错时，提醒按最后一次交接重开。所有上界显式（64 个父会话、32 条谱系、每谱系 16 个子代理、16 条待办、8 个标签、最多渲染 4 行；提醒 30 分钟、标签 5 分钟），监听器全部 fail open，任何驱逐都不会移除 STOP 行；水位行本身仍不带数字——交接行可以计数。
-- **Fold-mode read cap** (`wmFoldReadCapTokens`, default `20000`): with context folding on, the subagent soft and hard lines stay silent (the fold engine manages context) and `read` / `glob` / `grep` results are capped per turn — an oversized result is cut with a notice in a second block, further reads are refused for the turn, `bash` is counted but never cut. Without a fold engine the cap is not applied.
-- **折叠模式读取上限**（`wmFoldReadCapTokens`，默认 `20000`）：上下文折叠开启时，子代理的 soft/hard 线保持静默（由折叠引擎管理上下文），`read` / `glob` / `grep` 结果按回合封顶——超限结果被截断并在第二块给出提示，本回合后续读取被拒，`bash` 只计数不截断。无折叠引擎时不应用该上限。
+- **Fold-mode read cap: one oversized result is cut, the turn goes on.** With context folding on (`wmFoldReadCapTokens`, default `20000`) the subagent soft and hard lines stay silent (the fold engine manages context) and a single `read` / `glob` / `grep` result over the cap is cut to the cap and followed by a notice spelling out the next `offset` / `limit` (`readProgressOf`: the last line shown, so a half-cut line is read whole); nothing is refused up front or later in the turn — "the cap shapes one result, never the turn or the task". The offset advice never points back at a line the model already has (a read without an `offset` starts at line 1; a first line that alone fills the cut gets no offset advice), a cut never ends on half a surrogate pair, a `block` or a value replacement from a later post-execute handler is handed back untouched, and a cut that throws fails open — the whole result reaches the model. `bash` is counted but never cut; without a fold engine the cap is not applied.
+- **折叠模式读取上限：单个结果超限即截断，本轮继续。** 上下文折叠开启时（`wmFoldReadCapTokens`，默认 `20000`）子代理的 soft/hard 线保持静默（由折叠引擎管理上下文），单个 `read` / `glob` / `grep` 结果超限即截到上限，并在提示里给出下一步的 `offset` / `limit`（`readProgressOf` 取已显示的最后一行，被截半的行会整行重读）；事前不拒绝、本轮后续也不拒绝——"上限只塑造一个结果，从不停下这一轮或任务"。offset 建议不会把模型指回它已经读过的行（未带 `offset` 的读取从第 1 行开始；首行独自撑满截断时不给 offset 建议）；截断不会切在代理对中间；下游 post-execute 处理器给出的 `block` 或值替换原样放行；截断步骤抛错时开放失败——整份结果照常到达模型。`bash` 只计数不截断；无折叠引擎时不应用该上限。
 
 ### Changed
 
+- **Compatibility floor: `engines.dsh` is now `>=0.4.0-rc.1`** (was `>=0.3.0-rc.5`), the installed runtime this release's live checks ran on — the settings page, the prompt fixtures and the isolated loop. The plugin installs and activates only on DSH 0.4.0-rc.1 or newer; on an older runtime the plugin manager reports the range as an unmet requirement and blocks both, so stay on 1.18.0 there. DSH evaluates the range with prereleases included (`semver.satisfies(runtime, range, { includePrerelease: true })`), so `0.4.0-rc.1`, `0.4.0` and later prereleases satisfy it. No code depends on the floor yet: `mainPathOf` still accepts the 0.3 `workspace.path` shape as a harmless fallback.
+- **兼容下限：`engines.dsh` 提升至 `>=0.4.0-rc.1`**（原 `>=0.3.0-rc.5`），即本版实测所用的已安装运行时——设置页实测、提示词夹具与隔离回路均在其上通过。插件只在 DSH 0.4.0-rc.1 及更高版本上安装和启用；在更旧的运行时上，插件管理器会把该范围报告为未满足的要求并同时阻止安装与启用，请继续使用 1.18.0。DSH 评估范围时包含预发布版（`semver.satisfies(runtime, range, { includePrerelease: true })`），`0.4.0-rc.1`、`0.4.0` 及之后的预发布版都满足要求。尚无代码依赖新下限：`mainPathOf` 仍接受 0.3 的 `workspace.path` 形状作为无害回退。
 - The hard and force watermark lines no longer say "start wrapping up" / "produce the final answer" — they say **change of hands**: write the HANDOFF block (the hard line asks for it to be recorded under `.dsh-switchman/` first). The root force line still triggers the automatic handover.
 - hard / force 水位线文案不再说 "start wrapping up" / "produce the final answer"，改为**换班**：写出 HANDOFF 块（hard 线要求先落账到 `.dsh-switchman/`）。根会话的 force 线仍触发自动交接。
 - **One-time prompt-cache miss at upgrade**: the doctrine §2 text and the subagent watermark heads changed, so each session's cached prefix invalidates once after the update.
@@ -72,6 +36,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The installed-DSH integration tests run green again on DSH 0.4.0-rc.1** (three cases had failed since the upgrade). The prompt fixture builds its `SystemPrompt` config through the plugin's own `SystemPrompt.Config(...)`, because the constructor now reads every config field; the isolated-loop probe gives its fake model a realistic 200 000-token window, because `dsh-compaction-basic` now reserves a summary minimum plus a margin that a 20 000-token window cannot hold (the automatic-pressure threshold stays at 800 tokens). Test-only change.
+- **installed-DSH 集成测试在 DSH 0.4.0-rc.1 上恢复全绿**（升级后有 3 个用例失败）。提示词夹具改用插件自带的 `SystemPrompt.Config(...)` 生成配置——构造函数现在会读取全部配置字段；隔离回路探针把假模型窗口改为真实量级的 200 000 token——`dsh-compaction-basic` 现在要为摘要预留最小 token 与余量，20 000 的窗口装不下（自动压力阈值仍为 800 token）。仅测试代码变更。
+- **A session without a working directory lost its whole memory payload.** The tail context threw on `normalizeProjectKey(null)` and its fail-open path turned that into an empty index; such a session now resolves to the global tier (`tierKeyOf`).
+- **无工作目录的会话丢失整份记忆载荷。** 尾部上下文在 `normalizeProjectKey(null)` 处抛错，fail-open 路径把它变成空索引；此类会话现在回退到全局层（`tierKeyOf`）。
+- **Memory manager head row: the picker labels no longer break into two lines** in a narrow or CJK layout (`white-space: nowrap` on both labels); the pending alert text is count-neutral in the seven European dictionaries ("To file: 2 entries in 1 project(s)").
+- **记忆管理器头部行：选择器标签不再在窄屏 / CJK 下折成两行**（两个标签加 `white-space: nowrap`）；待处理提示在七个西方语言字典里改为与单复数无关的句式（"To file: 2 entries in 1 project(s)"）。
+- **Both watermark tool middlewares run the pipeline exactly once.** `tools/post-execute` and `tools/pre-execute` made their decision inside their `try` and called `next()` there as well; a downstream handler throwing synchronously was caught, and the pipeline ran a second time. The decision is now made inside the `try`, `next()` is called exactly once outside it, and a downstream throw propagates to the host as it expects.
+- **两个水位线工具中间件管线恰好跑一次。** `tools/post-execute` 与 `tools/pre-execute` 过去在 `try` 内做决定、也在 `try` 内调用 `next()`；下游处理器同步抛错时被捕获，管线会再跑一遍。现在决定在 `try` 内做出，`next()` 在其外恰好调用一次，下游抛错按宿主预期向上传播。
+- **Memory language picker only where the setting can be written.** A project listed from its folder alone (`meta.json` has no row for it — `registered: false` on the `memory/projects` rows) takes no memory-language setting: the host refuses the write with `INVALID_PROJECT` 400 instead of creating a registry row shown as a bare key, and the picker is hidden there, as it is on a host older than 1.19.0.
+- **记忆语言选择器只在可写入处显示。** 仅有目录、`meta.json` 没有登记行的项目（`memory/projects` 行上 `registered: false`）不接受记忆语言设置：宿主以 `INVALID_PROJECT` 400 拒绝写入，而不是写出一条显示为裸 key 的登记行；此类行与 1.19.0 之前的宿主一样不显示选择器。
+- **zh-TW dictionary: nine 1.19.0 keys were Simplified Chinese.** They are Traditional now, and `scripts/test/i18n-zh-tw.test.mjs` refuses simplified-only characters inside the zh-TW dictionary.
+- **zh-TW 字典：1.19.0 的九个键误为简体。** 已改为繁体，并新增 `scripts/test/i18n-zh-tw.test.mjs` 拒绝 zh-TW 字典中出现简体专属字符。
 - `parseHandoff` could loop forever on a handoff text that began with the header at position 0 (`lastIndexOf` with a negative `fromIndex` clamps to 0) — caught by the new tests before release.
 - 内部评审修复：子代理结算消息触发的 inbox claim 不再清掉刚打开的提醒（只有用户回合清除）；标签队列、谱系子代理列表与 `childIndex` 均有上界。
 
@@ -638,7 +614,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[Unreleased]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
+[1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...HEAD
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
 [1.11.7]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.6...v1.11.7
 [1.11.6]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.5...v1.11.6

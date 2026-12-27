@@ -5,7 +5,7 @@
 > Supersedes §4.5 "Fold-mode read guardrail (D5)" of `2026-12-27-watermark-handoff-continuation-design.md`.
 >
 > **Decided (2026-12-27, user)**:
-> - **The per-turn account was a bug.** In 1.19.0 `wmFoldReadCapTokens` (default `20000`) was a *per-turn* budget: once the sum of one turn's `read` / `glob` / `grep` results crossed it, every later read of that turn was refused, so a long task stopped and waited for the user's next turn. The user's rule: shorten one read and keep reading in the *same* turn — a ladder, never a stop.
+> - **The per-turn account was a bug.** In the first, unreleased cut `wmFoldReadCapTokens` (default `20000`) was a *per-turn* budget: once the sum of one turn's `read` / `glob` / `grep` results crossed it, every later read of that turn was refused, so a long task stopped and waited for the user's next turn. The user's rule: shorten one read and keep reading in the *same* turn — a ladder, never a stop.
 > - **The cap now shapes one result.** A result over the cap is cut to the cap and followed by a notice that spells out the next `offset` / `limit`; nothing is refused up front and nothing is denied later in the turn.
 
 ## 1. Requirement
@@ -21,7 +21,7 @@ tools/post-execute                                    // host/context-watch.js:1
   └─ foldReadCapAfter: over the cap → append renderReadCapDeny, refuse the result
 ```
 
-The denial text told the model to stop for this turn; a session that had spent its budget could not read a 73-token file (observed live during the 1.20.0 work).
+The denial text told the model to stop for this turn; a session that had spent its budget could not read a 73-token file (observed live during the 1.19.0 work).
 
 ## 3. Gaps
 
@@ -36,7 +36,7 @@ The denial text told the model to stop for this turn; a session that had spent i
 
 ### 4.1 Pre-execute (G1, G2)
 
-Both watermark middlewares now decide inside their `try` and call `next()` exactly once outside it: a `return next()` inside the `try` let the `catch` run the pipeline a second time when the downstream threw (review finding, 1.20.0). The older hard / force tier gate (`wmDenyMode === "deny"`) is wrapped in `if (foldUnavailableOf(config))` — in fold mode nothing is refused up front, and the wrapper must stay, or the gate fires inside fold mode.
+Both watermark middlewares now decide inside their `try` and call `next()` exactly once outside it: a `return next()` inside the `try` let the `catch` run the pipeline a second time when the downstream threw (review finding, 1.19.0). The older hard / force tier gate (`wmDenyMode === "deny"`) is wrapped in `if (foldUnavailableOf(config))` — in fold mode nothing is refused up front, and the wrapper must stay, or the gate fires inside fold mode.
 
 ### 4.2 Post-execute cut (G2, G4)
 

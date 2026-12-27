@@ -2,7 +2,7 @@
 
 > 对应英文设计文档：[2026-12-27-memory-inbox-language-design.md](./2026-12-27-memory-inbox-language-design.md)（v0.1，2026-12-27）。本文件是给人看的中文摘要；执行口径以英文文档为准。
 
-## 需求（四项，1.20.0 一并交付）
+## 需求（四项，1.19.0 一并交付）
 
 1. 记忆管理器「全局 / 项目」下拉的每一行显示该层的**待收纳**数量。
 2. 任一项目存在待收纳记忆时，选择器旁出现醒目提示条：项目数 + 条目总数 +「去处理」按钮（一键切到待收纳视图）。
@@ -27,7 +27,7 @@
 | `client.js` | 下拉行计数、`loadProjects` 随 `refresh()` 重拉、提示条与「去处理」、语言选择器（endonym 显示、存代码）、`panelDirty` store + `sidebar.panellist.trailing` 红点；9 个键 × 11 个字典 |
 | render kit | mock 的项目行带新字段并提供 `memory/language` 路由 |
 
-### 发布评审修复（1.20.0）
+### 发布评审修复（1.19.0）
 
 - **zh-TW 必须保持繁体**：九个键曾整块从 zh 字典粘贴；`scripts/test/i18n-zh-tw.test.mjs` 拒绝 zh-TW 字典内出现仅简体字符，并以 zh 块会触发作为对照。
 - **不产生幻影项目行**：`setMemoryLanguage` 对没有登记行的项目拒绝（`INVALID_PROJECT` 400）——否则会写出一条没有 `path`、在选择器里显示为裸 key 的行；全局层（从不列出）仍按需创建。

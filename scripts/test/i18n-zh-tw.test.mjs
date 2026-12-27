@@ -1,5 +1,5 @@
 // The zh-TW dictionary (client.js) must stay Traditional Chinese: a key
-// pasted from the zh block is broken UI for a Traditional reader — the 1.20.0
+// pasted from the zh block is broken UI for a Traditional reader — the 1.19.0
 // review caught nine such strings just before release.
 import test from "node:test";
 import assert from "node:assert/strict";

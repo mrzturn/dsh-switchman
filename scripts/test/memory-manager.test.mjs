@@ -254,7 +254,7 @@ test("the picker shows each tier's inbox count, flags pending entries beside it,
 	// global row sets the default, a project row inherits, overrides or sets its own.
 	assert.match(manager, /write\(api\.put\(`memory\/language\?project=\$\{enc\(project\)\}`, \{ language: event\.target\.value \}\), 'language', t\('memoryLanguageSaved'\)\);/);
 	assert.match(manager, /isGlobal \? null : languageOption\('inherit', inheritLabel\)/);
-	// A host older than 1.20.0 ships no field and no route: the picker hides
+	// A host older than 1.19.0 ships no field and no route: the picker hides
 	// instead of offering a choice whose every write fails.
 	assert.match(manager, /const languageSupported = typeof globalRow\?\.memoryLanguage === 'string';/);
 	// A project the host has no registry row for (`registered: false`) takes

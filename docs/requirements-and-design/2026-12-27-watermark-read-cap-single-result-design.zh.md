@@ -4,12 +4,12 @@
 
 ## 问题（用户判定为 bug）
 
-1.19.0 的 `wmFoldReadCapTokens`（默认 `20000`）是**每轮累计**预算：一轮里 `read` / `glob` / `grep` 结果的 token 总量一超限，本轮后续所有读取都被拒，长任务被迫停下等用户下一轮。用户要求：缩短单次读取、同轮继续读取，形成阶梯式推进，绝不因该门槛停工。
+首个未发布版本的 `wmFoldReadCapTokens`（默认 `20000`）是**每轮累计**预算：一轮里 `read` / `glob` / `grep` 结果的 token 总量一超限，本轮后续所有读取都被拒，长任务被迫停下等用户下一轮。用户要求：缩短单次读取、同轮继续读取，形成阶梯式推进，绝不因该门槛停工。
 
 ## 改法
 
 - **上限只管一个结果**：单个结果超限 → 截到上限，并在第二块内容里给出下一步的 `offset` / `limit`；事前不拒绝，事后也不在本轮拒绝任何读取。
-- 两个读取上限中间件（pre / post-execute）改为「决策在 `try` 内完成、`next()` 在 `try` 外恰好调用一次」——原先 `try` 内的 `return next()` 在下游同步抛错时会被 `catch` 再跑一遍管线（1.20.0 评审发现）。旧的 hard/force 层级门包在 `if (foldUnavailableOf(config))` 里：折叠模式下事前不拒绝；这层包裹必须保留，否则旧门会在折叠模式下拒绝。
+- 两个读取上限中间件（pre / post-execute）改为「决策在 `try` 内完成、`next()` 在 `try` 外恰好调用一次」——原先 `try` 内的 `return next()` 在下游同步抛错时会被 `catch` 再跑一遍管线（1.19.0 评审发现）。旧的 hard/force 层级门包在 `if (foldUnavailableOf(config))` 里：折叠模式下事前不拒绝；这层包裹必须保留，否则旧门会在折叠模式下拒绝。
 - `foldReadCapAfter`：超限时先把账目改回实际保留量（`entry.used -= tokens - cap`），`await next()` 后再截断第一块文本并追加提示；`bash` 只计数不截断。
 - `readProgressOf` 从带行号栏的结果里取最后一个行号，返回 `{ next: 最后一行, limit: 行数 × 0.9（至少 20） }`——`next` 取**最后一行**而不是 +1，因为末行可能被截半，需要整行重读；`requestedOffsetOf` 读请求的 `offset`（未带 offset 或非正整数都视为第 1 行，建议绝不会把模型指回它已经拿到的第 1 行），首行单独撑满截断时末行号等于请求 offset，此时不给 offset 建议（否则会让模型重读同一行），回落到「缩小读取」文案；`truncateReadContent` 的截断不会落在孤立的高位代理上（宁可多切一个单元）；grep/glob 无行号栏时提示缩小 pattern / path / include 或分段读文件。
 - `await next()` 之后，下游处理器给出的 `block` 或值替换原样放行（`untouchedDecision`：再基于工具自身内容拼装会推翻这个决定），截断以下游 accept 自己的内容为基底、保留其其它字段（`contentBase`）；截断在 `try` 内执行、失败开放——抛错时整份结果照常到达模型，`entry.used` 把截掉的部分记回。

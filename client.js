@@ -10899,7 +10899,7 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			 *  its codes. `""` is unset (and, on the global row, the same as
 			 *  `auto`), which the picker shows as the first option. */
 			const globalRow = projects.find((row) => row.global) ?? null;
-			/** The host ships the setting since 1.20.0. An older host sends rows without
+			/** The host ships the setting since 1.19.0. An older host sends rows without
 			 *  the field and has no language route: the picker stays hidden rather than
 			 *  offer a choice every write of which would fail. */
 			const languageSupported = typeof globalRow?.memoryLanguage === 'string';
