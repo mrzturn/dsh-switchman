@@ -10030,8 +10030,15 @@ window.__ModuleLoader__.load({
 		const MEMORY_STYLE = {
 			manager: { marginTop: '24px' },
 			// A CJK label may break between its characters, so a wrapping head
-			// row shrinks it instead of wrapping the row: keep each label whole.
+			// row shrinks it instead of wrapping the row, and a form row whose
+			// control is 100% wide shrinks the label text to make room: keep
+			// each label whole.
 			nowrapLabel: { ...MCP_STYLE.label, whiteSpace: 'nowrap' },
+			// The create form's name field takes the rest of its row (the type
+			// select beside it stays compact), so its placeholder stays readable.
+			// Its floor is the label text plus the input's own minimum; narrower
+			// than that, the row wraps instead of squeezing either.
+			nameField: { ...MCP_STYLE.label, whiteSpace: 'nowrap', flex: '1 1 240px' },
 			pending: {
 				display: 'inline-flex',
 				alignItems: 'center',
@@ -10100,7 +10107,7 @@ window.__ModuleLoader__.load({
 					{ style: MCP_STYLE.addRow },
 					h(
 						'label',
-						{ style: MCP_STYLE.label },
+						{ style: MEMORY_STYLE.nowrapLabel },
 						t('memoryTypeLabel'),
 						h(
 							'select',
@@ -10109,8 +10116,8 @@ window.__ModuleLoader__.load({
 						),
 					),
 				),
-				h('label', { style: MCP_STYLE.label }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: description, maxLength: 200, onChange: (event) => setDescription(event.target.value) })),
-				h('label', { style: MCP_STYLE.label }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: text, onChange: (event) => setText(event.target.value) })),
+				h('label', { style: MEMORY_STYLE.nowrapLabel }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: description, maxLength: 200, onChange: (event) => setDescription(event.target.value) })),
+				h('label', { style: MEMORY_STYLE.nowrapLabel }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: text, onChange: (event) => setText(event.target.value) })),
 				h('p', { style: MCP_STYLE.badge }, t('memoryEditHelp')),
 				error === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, error),
 				h(
@@ -11159,16 +11166,16 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 							h(
 								'div',
 								{ style: MCP_STYLE.addRow },
-								h('label', { style: MCP_STYLE.label }, t('memoryNameLabel'), h('input', { style: MCP_STYLE.wide, value: draft.name, maxLength: 64, placeholder: t('memoryNameHelp'), onChange: (event) => setDraft({ ...draft, name: event.target.value }) })),
+								h('label', { style: MEMORY_STYLE.nameField }, t('memoryNameLabel'), h('input', { style: { ...MCP_STYLE.wide, width: 'auto', ...MCP_STYLE.fill }, value: draft.name, maxLength: 64, placeholder: t('memoryNameHelp'), onChange: (event) => setDraft({ ...draft, name: event.target.value }) })),
 								h(
 									'label',
-									{ style: MCP_STYLE.label },
+									{ style: MEMORY_STYLE.nowrapLabel },
 									t('memoryTypeLabel'),
 									h('select', { value: draft.type, onChange: (event) => setDraft({ ...draft, type: event.target.value }), style: STYLE.control }, MEMORY_TYPE_ORDER.map((key) => h('option', { key: key, value: key }, memoryTypeText(key, t)))),
 								),
 							),
-							h('label', { style: MCP_STYLE.label }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: draft.description, maxLength: 200, onChange: (event) => setDraft({ ...draft, description: event.target.value }) })),
-							h('label', { style: MCP_STYLE.label }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: draft.body, onChange: (event) => setDraft({ ...draft, body: event.target.value }) })),
+							h('label', { style: MEMORY_STYLE.nowrapLabel }, t('memoryDescriptionLabel'), h('input', { style: MCP_STYLE.wide, value: draft.description, maxLength: 200, onChange: (event) => setDraft({ ...draft, description: event.target.value }) })),
+							h('label', { style: MEMORY_STYLE.nowrapLabel }, t('memoryBodyLabel'), h('textarea', { style: MCP_STYLE.textarea, value: draft.body, onChange: (event) => setDraft({ ...draft, body: event.target.value }) })),
 							formError === '' ? null : h('p', { role: 'alert', style: MCP_STYLE.error }, formError),
 							h('div', { style: MEMORY_STYLE.actions }, button(t('memoryBtnCreate'), () => create(), { primary: true, disabled: isBusy('create') || loadState !== 'ready' }), button(t('memoryBtnCancel'), () => cancelCreate())),
 						)
