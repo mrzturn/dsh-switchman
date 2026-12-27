@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.0] — 2026-12-28
+
 ### Added
 
 - **Memories to file show a red dot on the Memory tab and on the sidebar entry.** While any project has inbox entries, the **Memory** tab's label carries a red dot (the brand-coloured dot beside it still means unsaved changes) and the **Switchman** sidebar entry shows its dot as well, its hidden text naming every reason that shows it ("unsaved changes; N memories to file"). Both read one module-level total: the memory manager publishes every project list it loads, and a shared poll (`GET memory/projects` every 10 s — one request for every mounted settings page plus the sidebar row, skipped while the window is hidden, the last total kept on a failed read) keeps it current while the settings page is closed, because an agent's `sw_memory_save` lands in the inbox meanwhile. The dot shows while `memoryEnabled` is off too: the manager stays available and the entries still wait.
@@ -639,7 +641,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...HEAD
+[1.20.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...v1.19.0
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
 [1.11.7]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.6...v1.11.7
 [1.11.6]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.5...v1.11.6
