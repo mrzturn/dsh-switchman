@@ -1,8 +1,9 @@
 'use strict';
 // Render every tab of the dsh-switchman settings page in every interface
 // locale and save element screenshots into the repo's docs/assets/tabs/ as
-// <tab>-<locale>.png. Kit-only file — the
-// package "files" allowlist keeps this directory out of the npm tarball.
+// <tab>-<locale>.png, plus a <tab>-<locale>-first-screen.png for every tab the
+// market list names that way. Kit-only file — the package "files" allowlist
+// keeps this directory out of the npm tarball.
 //
 // Usage:
 //   cd docs/render-kit && npm install && node render.cjs
@@ -114,6 +115,14 @@ const VIEWPORT = { width: 1000, height: 900 };
 // under the 16384 cap); lower scales inherit the same conservative cap.
 const SINGLE_SHOT_MAX_CSS_HEIGHT = 8000;
 const SEGMENT_CSS_HEIGHT = 2000; // 4000 physical px at deviceScaleFactor 2
+// The market's tile geometry (dshmarket client): a card thumbnail is drawn in
+// a 132x88 box and an install-dialog tile in a 220x150 one — both 3:2 — and
+// the lightbox fits a shot inside 85vh. A full-length tab capture becomes a
+// thin strip in all three, so the market list points a long tab at its first
+// screen instead: the unscrolled top of the tab, 3:2 at the capture width,
+// which the lightbox of a 1280x820 window shows at 1:1.
+const FIRST_SCREEN_SUFFIX = '-first-screen';
+const FIRST_SCREEN_HEIGHT = 667; // 3:2 at the 1000 CSS px capture width
 
 // Capture [element] into one PNG.
 //
@@ -168,17 +177,63 @@ async function captureStitched(page, element, outFile) {
 	return { segments: segments.length, width: box.width, cssHeight: box.height };
 }
 
+// Capture the first screen of [element]: what a visitor sees before scrolling.
+// The viewport becomes exactly one first screen tall below the element's top
+// edge, so the sticky save bar rests on the bottom edge of the shot as it does
+// in a real window — growing the viewport as captureStitched does would push
+// it out of the picture — and the shot is a plain viewport capture of the
+// element's top. A tab shorter than one first screen is captured whole.
+async function captureFirstScreen(page, element, outFile) {
+	await page.evaluate(() => window.scrollTo(0, 0));
+	let box = await element.boundingBox();
+	if (!box) throw new Error('element has no bounding box');
+	const height = Math.min(FIRST_SCREEN_HEIGHT, box.height);
+	await page.setViewportSize({ width: VIEWPORT.width, height: Math.ceil(box.y + height) });
+	await page.waitForTimeout(150);
+	box = await element.boundingBox();
+	if (!box) throw new Error('element has no bounding box after resize');
+	const png = await page.screenshot({
+		clip: { x: box.x, y: box.y, width: box.width, height },
+	});
+	await page.setViewportSize(VIEWPORT);
+	await page.waitForTimeout(150);
+	fs.writeFileSync(outFile, png);
+	return { width: box.width, cssHeight: height };
+}
+
 const KIT = __dirname;
 const REPO = path.resolve(KIT, '..', '..');
+const TABS_ASSETS = 'docs/assets/tabs/';
+// The market's curated list is hand-maintained; the kit never writes it. It
+// does drive the kit: a listed "<tab>-<locale>-first-screen.png" under
+// docs/assets/tabs/ is rendered from that tab and locale, and every listed
+// path must exist once the run ends — the market silently drops a screenshot
+// that does not load.
+const MARKET_LIST = path.join(REPO, 'screenshots.json');
 // Committed captures land in docs/assets/tabs at 1x (about 22 MB for the
 // 110-file set; 2x is 52 MB). RENDER_OUT / RENDER_SCALE exist for size
 // experiments; screenshots.json and the READMEs reference the defaults only.
 const OUT = process.env.RENDER_OUT ? path.resolve(process.env.RENDER_OUT) : path.join(REPO, 'docs', 'assets', 'tabs');
 const SCALE = Number(process.env.RENDER_SCALE) || 1;
 
+function readMarketList() {
+	const list = JSON.parse(fs.readFileSync(MARKET_LIST, 'utf8'));
+	if (!Array.isArray(list) || list.some((entry) => typeof entry !== 'string')) {
+		throw new Error('screenshots.json must be a JSON array of repository paths');
+	}
+	return list;
+}
+
+// Where a listed path lands: tab captures in the output directory, anything
+// else (the hero) in the repository.
+function marketListFile(entry) {
+	return entry.startsWith(TABS_ASSETS) ? path.join(OUT, entry.slice(TABS_ASSETS.length)) : path.join(REPO, entry);
+}
+
 // Interface locales, one capture set each — the READMEs link them. The root
-// screenshots.json is NOT kept in sync: it is the market's curated list
-// (registry cap of 8, fixed English subset).
+// screenshots.json is NOT kept in sync as a whole: it is the market's curated
+// list (registry cap of 8, fixed English subset) of which only the first-screen
+// entries are rendered on demand.
 const LOCALES = ['zh', 'en', 'zh-TW', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'pt', 'ru'];
 // The settings page has this many tabs; a different count means the page
 // changed under the kit and every capture below is suspect.
@@ -188,6 +243,12 @@ const EXPECTED_TABS = 12;
 const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes', memory: 'demo-project', projects: '/home/demo/api' };
 
 (async () => {
+	const marketList = readMarketList();
+	// "<tab>-<locale>" stems that need a first-screen capture.
+	const firstScreens = new Set(marketList
+		.filter((entry) => entry.startsWith(TABS_ASSETS) && entry.endsWith(`${FIRST_SCREEN_SUFFIX}.png`))
+		.map((entry) => entry.slice(TABS_ASSETS.length, -`${FIRST_SCREEN_SUFFIX}.png`.length)));
+
 	// Fresh copy of the bundle every run so repo edits are never needed.
 	// The copy lands next to page.html (gitignored); page.html loads it by
 	// relative src.
@@ -255,6 +316,15 @@ const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes', memory: 'd
 					await page.waitForTimeout(400);
 					const element = await page.$('[data-dsh-switchman="settings"]');
 					if (!element) throw new Error('settings container not found');
+					const stem = `${id}-${locale}`;
+					// The first screen goes first: the full capture of a very tall
+					// tab pins sticky chrome to static, which would drop the save bar
+					// out of the first screen.
+					if (firstScreens.has(stem)) {
+						const firstName = `${stem}${FIRST_SCREEN_SUFFIX}.png`;
+						const first = await captureFirstScreen(page, element, path.join(OUT, firstName));
+						console.log('OK', locale, id, '->', firstName, `(${first.width}x${first.cssHeight} css px, first screen)`);
+					}
 					const shot = await captureStitched(page, element, path.join(OUT, outName));
 					console.log(
 						pageErrors.length > 0 ? 'RENDERED-BUT-PAGEERROR' : 'OK',
@@ -275,6 +345,13 @@ const READY_TEXT = { mcp: 'browser-control', skills: 'release-notes', memory: 'd
 		}
 		if (consoleErrors.length > 0) console.warn(`console errors (${locale}):`, JSON.stringify(consoleErrors));
 		await page.close();
+	}
+	for (const entry of marketList) {
+		if (!fs.existsSync(marketListFile(entry))) {
+			const errors = [`listed screenshot was not produced: ${entry}`];
+			failures.push({ kind: 'market-list', errors });
+			console.error('FAIL market list -', errors[0]);
+		}
 	}
 	fs.writeFileSync(path.join(KIT, 'tab-labels.json'), JSON.stringify(tabLabels, null, 2) + '\n');
 	fs.writeFileSync(path.join(KIT, 'failures.json'), JSON.stringify(failures, null, 2));

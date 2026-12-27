@@ -30,6 +30,16 @@ edits) and the README screenshots need to follow.
 - `RENDER_OUT=<dir>` and `RENDER_SCALE=<n>` override the output directory and
   the device scale factor for size experiments; the defaults reproduce the
   committed set.
+- The root `screenshots.json` is the plugin market's curated list, and a
+  listed `docs/assets/tabs/<tab>-<locale>-first-screen.png` is rendered by
+  the same run as the unscrolled first screen of that tab: 1000×667 css px
+  (3:2), taken with the viewport exactly that tall below the element's top
+  edge, so the sticky save bar rests on the bottom edge as in a real window.
+  The market draws a card thumbnail in a 132×88 box and a dialog tile in a
+  220×150 one and fits the lightbox inside 85vh — a full-length tab capture
+  is a thin strip in all three. The READMEs keep the full captures. The run
+  fails when any listed path is missing afterwards: the market silently
+  drops a screenshot that does not load.
 - `tab-labels.json` (written by the run) lists the tab labels per locale in
   tab-bar order: the captions of the README gallery.
 
@@ -75,6 +85,11 @@ Exit code is non-zero when any capture fails; details land in
 - **New settings tab** — bump `EXPECTED_TABS`, and give the tab a
   `READY_TEXT` entry when its panel loads from a Host route (otherwise the
   shot can catch a loading state).
+- **Market shots** — the list stays at seven English entries (hero + six
+  tabs). A tab far taller than the market's 3:2 tile belongs in it as its
+  `-first-screen` capture: name that path in `screenshots.json`, then run the
+  kit; a short tab is listed as its full capture. The READMEs never link a
+  first-screen file.
 - **Different demo values** (watermark numbers, pool routes, catalog) — edit
   `mock.js`; keep them plausible but generic, and invented.
 - This directory never ships: the package `files` allowlist in the root
