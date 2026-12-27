@@ -490,8 +490,11 @@
 				// Shape of GET memory/projects (host/memory/routes.js): every row
 				// carries its inbox count and the memory-language fields.
 				// `registered` is the host's word on whether the row takes a
-				// memory-language setting (false: a folder the registry does not know).
-				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '', registered: true, global: true, inbox: 0, memoryLanguage: 'en', effectiveLanguage: 'en' },
+				// memory-language setting (false: a folder the registry does not
+				// know); `title` is the DSH workspace whose main directory
+				// resolves to the row. `candidates` lists the workspaces whose
+				// project has no memory yet: the create form's project choices.
+				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '', registered: true, global: true, inbox: 0, memoryLanguage: 'en', effectiveLanguage: 'en', title: '' },
 				{
 					key: 'demo-project-0123456789abcdef',
 					path: '/home/demo/project',
@@ -502,8 +505,10 @@
 					inbox: 2,
 					memoryLanguage: '',
 					effectiveLanguage: 'en',
+					title: 'demo-project',
 				},
 			],
+			candidates: [{ key: 'demo-api-0123456789abcdef', path: '/home/demo/api', title: 'demo-api' }],
 		},
 		// GET | PUT memory/language: the stored setting and the one it resolves to.
 		'memory/language': { project: 'demo-project-0123456789abcdef', memoryLanguage: '', effectiveLanguage: 'en' },

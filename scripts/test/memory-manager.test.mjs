@@ -203,12 +203,34 @@ test("the create form opens on request, files the new memory and folds again", (
 	assert.ok(!/\tlive\n\t+\? h\(\n\t+'div',\n\t+\{ style: MCP_STYLE\.form/.test(manager));
 	// A memory made by hand is filed at once: the store files a user
 	// write, so the POST passes neither a status nor a pin.
-	assert.match(manager, /api\.post\('memory', \{ project, name, type: draft\.type, description: draft\.description\.trim\(\), body: draft\.body \}\)/);
+	assert.match(manager, /api\.post\('memory', \{ project: target, name, type: draft\.type, description: draft\.description\.trim\(\), body: draft\.body \}\)/);
 	// A save folds the form and shows the entry in Filed; cancel folds it and
 	// keeps the typed draft.
-	assert.match(manager, /setDraft\(\{ name: '', type: 'project', description: '', body: '' \}\);\s*setCreating\(false\);\s*switchView\('filed'\);/);
+	assert.match(manager, /setDraft\(\{ name: '', type: 'project', description: '', body: '' \}\);\s*setCreateTarget\(''\);\s*setCreating\(false\);\s*switchView\('filed'\);/);
 	assert.match(manager, /function cancelCreate\(\) \{\s*setCreating\(false\);\s*setFormError\(''\);\s*\}/);
 	assert.match(manager, /button\(t\('memoryBtnCancel'\), \(\) => cancelCreate\(\)\)/);
+});
+
+test("the create form saves into a tier of its own: global, or a project under its own group", () => {
+	const manager = bodyOf("MemoryManager");
+	// The workspaces without a memory yet ride the project list reply.
+	assert.match(manager, /setCandidates\(Array\.isArray\(reply\.value\?\.candidates\)/);
+	// The choices are the projects with a memory, then the candidates; the
+	// tier shown in the picker is the default and a vanished choice is global.
+	assert.match(manager, /const targetOptions = \[\.\.\.projects\.filter\(\(row\) => !row\.global\), \.\.\.candidates\];/);
+	assert.match(manager, /const createInto = createTarget === '' \? project : createTarget;/);
+	assert.match(manager, /targetOptions\.some\(\(row\) => row\.key === createInto\) \? createInto : 'global';/);
+	// The select offers global first, then the projects under one group; a
+	// workspace title names a tier where there is one.
+	assert.match(manager, /h\('option', \{ value: 'global' \}, t\('memoryProjectGlobal'\)\),\s*targetOptions\.length === 0 \? null : h\('optgroup', \{ label: t\('memoryTargetProject'\) \}, targetOptions\.map\(\(row\) => h\('option', \{ key: row\.key, value: row\.key \}, targetLabel\(row\)\)\)\),/);
+	assert.match(manager, /const name = typeof row\.title === 'string' && row\.title !== '' \? row\.title : row\.key;/);
+	// The name is checked against the rows in view only for the tier in view:
+	// for another tier the create-only POST answers the collision with a 409.
+	const create = manager.slice(manager.indexOf("async function create()"), manager.indexOf("async function purge(row)"));
+	assert.match(create, /if \(target === project && rows\.some\(\(row\) => row\.name === name\)\)/);
+	// A save into another tier follows it, and the saved line survives the
+	// switch (which clears the notice).
+	assert.match(create, /if \(target !== project\) \{\s*switchProject\(target\);\s*setNotice\(\{ kind: 'ok', text: t\('memorySaved'\) \}\);\s*\}/);
 });
 
 test("the picker shows each tier's inbox count, flags pending entries beside it, and sets the memory language through the language route", () => {

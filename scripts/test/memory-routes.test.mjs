@@ -11,7 +11,7 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 
 import { MEMORY_ROUTES, applyMemoryRoutes, makeMemoryRoutes } from "../../host/memory/routes.js";
-import { GLOBAL_PROJECT, MemoryStore } from "../../host/memory/store.js";
+import { GLOBAL_PROJECT, MemoryStore, resolveProjectKeySync, resolveProjectSync } from "../../host/memory/store.js";
 
 /** A store under a temp root with a clock the test advances by hand. */
 function makeStore() {
@@ -122,6 +122,45 @@ test("memory routes: GET projects carries each tier's inbox count and its memory
 	assert.deepEqual([rows.beta.memoryLanguage, rows.beta.effectiveLanguage], ["", "de"], "an unset project follows the global tier");
 	assert.ok(!("memoryLanguage" in store.readMeta().projects.beta), "an unset tier stores nothing");
 	assert.deepEqual([rows.global.registered, rows.alpha.registered, rows.beta.registered], [true, true, true], "every row says whether the registry knows the project");
+});
+
+test("memory routes: the workspaces label the rows, and one without a memory is a candidate whose first create registers it", async () => {
+	const { store } = makeStore();
+	const dir = mkdtempSync(join(tmpdir(), "sw-mem-ws-"));
+	const key = resolveProjectKeySync(dir);
+	const registry = {
+		list: () => [
+			{ id: "w1", title: "Alpha", path: dir },
+			{ id: "w2", title: "Alpha again, another workspace on the same folder", path: dir },
+			{ id: "w3", title: "No main directory" },
+		],
+	};
+	const ctx = { ...quiet, get: (name) => (name === "workspaceRegistry" ? registry : undefined) };
+	// Without the registry (an older host) the reply still has the field.
+	const bare = await call(quiet, store, "GET", MEMORY_ROUTES.projects);
+	assert.equal(bare.status, 200);
+	assert.deepEqual(bare.json.candidates, []);
+	assert.equal(bare.json.projects[0].title, "", "no workspace, no title");
+	const before = await call(ctx, store, "GET", MEMORY_ROUTES.projects);
+	assert.deepEqual(before.json.candidates, [{ key, path: dir, title: "Alpha" }], "one row per project key: the first workspace's title and the workspace directory");
+	assert.equal(before.json.projects.some((row) => row.key === key), false, "not a memory project yet");
+	store.touchProject("beta", { path: "/tmp/beta", cwd: "/tmp/beta" });
+	const created = await call(ctx, store, "POST", MEMORY_ROUTES.collection, { body: sampleInput({ project: key, name: "first-note" }) });
+	assert.equal(created.status, 200, "the create-only POST answers 200");
+	const after = await call(ctx, store, "GET", MEMORY_ROUTES.projects);
+	assert.deepEqual(after.json.candidates, [], "the project has a memory now");
+	const row = after.json.projects.find((candidate) => candidate.key === key);
+	assert.deepEqual([row.registered, row.path, row.lastCwd], [true, resolveProjectSync(dir).path, dir], "registered with the workspace's directory: a label in the picker, and a path the language route accepts");
+	assert.equal(row.title, "Alpha", "a memory project is labelled by its workspace too");
+	assert.equal(after.json.projects.find((candidate) => candidate.key === "beta").title, "", "a project no workspace resolves to has no title");
+	assert.equal(after.json.projects.find((candidate) => candidate.key === GLOBAL_PROJECT).title, "");
+	assert.doesNotThrow(() => store.setMemoryLanguage(key, "de"), "the memory-language selector opens for the new project");
+	// A key no workspace resolves to stays folder-only, as before.
+	const loose = await call(ctx, store, "POST", MEMORY_ROUTES.collection, { body: sampleInput({ project: "loose-project", name: "note" }) });
+	assert.equal(loose.status, 200);
+	const listed = await call(ctx, store, "GET", MEMORY_ROUTES.projects);
+	assert.equal(listed.json.projects.find((candidate) => candidate.key === "loose-project").registered, false);
+	rmSync(dir, { recursive: true, force: true });
 });
 
 test("memory routes: the language route reads and sets one tier's memory language; the store's refusal maps to 400", async () => {

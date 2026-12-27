@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [Unreleased]
+
+### Added
+
+- **Memory manager: the create form chooses where a new memory goes.** A **Save to** select at the top of the form offers **Global** first and then, under **Specific project**, every project that has memories *and* every DSH workspace whose project has none yet — until now a project without a memory could not be reached from the page at all. The select follows the project picker by default; a save into another tier switches the page to it and shows the new entry under Filed. `GET memory/projects` carries the workspace title on each row (`title`) and the memory-less workspaces as `candidates`; the first `POST memory` into such a project registers it with its workspace directory, so the picker shows a label and the memory-language selector opens. The directory comes from the host's workspace registry, never from the request body; without the registry (an older host) the select offers Global and the projects that have memories.
+- **记忆管理器：新建记忆可选保存位置。** 表单顶部新增「保存到」下拉：首项「全局」，其后「指定项目」分组下依次列出已有记忆的项目和 DSH 工作区中尚无记忆的项目——此前无记忆的项目在页面上无处触发创建。下拉默认跟随页面顶部的项目选择器；保存到其他层后页面自动切到该层并在「已收纳」视图显示新条目。`GET memory/projects` 为每行附带工作区标题（`title`），并把无记忆的工作区列为 `candidates`；首次向此类项目 `POST memory` 时以工作区目录登记该项目，选择器因此显示名称、记忆语言选择器可用。目录只取自宿主的工作区注册表、绝不取自请求体；没有注册表的旧宿主上，下拉只提供「全局」与已有记忆的项目。
+
 ## [1.20.0] — 2026-12-27
 
 ### Added
@@ -621,7 +628,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[Unreleased]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.8...HEAD
+[Unreleased]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
 [1.11.7]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.6...v1.11.7
 [1.11.6]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.5...v1.11.6

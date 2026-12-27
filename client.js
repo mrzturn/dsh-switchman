@@ -1473,6 +1473,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: '再点一次以遗忘',
 				memoryBtnForget: '遗忘',
 				memoryCreateTitle: '新建记忆',
+				memoryTargetLabel: '保存到',
+				memoryTargetProject: '指定项目',
 				memoryNameLabel: '名称',
 				memoryNameHelp: 'kebab-case，项目内唯一',
 				memoryTypeLabel: '类型',
@@ -2075,6 +2077,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Click again to forget',
 				memoryBtnForget: 'Forget',
 				memoryCreateTitle: 'New memory',
+				memoryTargetLabel: 'Save to',
+				memoryTargetProject: 'Specific project',
 				memoryNameLabel: 'Name',
 				memoryNameHelp: 'kebab-case, unique per project',
 				memoryTypeLabel: 'Type',
@@ -2634,6 +2638,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: '再點一次以遺忘',
 				memoryBtnForget: '遺忘',
 				memoryCreateTitle: '新增記憶',
+				memoryTargetLabel: '儲存到',
+				memoryTargetProject: '指定專案',
 				memoryNameLabel: '名稱',
 				memoryNameHelp: 'kebab-case，專案內唯一',
 				memoryTypeLabel: '類型',
@@ -3214,6 +3220,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'もう一度クリックで忘却',
 				memoryBtnForget: '忘却',
 				memoryCreateTitle: '新しいメモリ',
+				memoryTargetLabel: '保存先',
+				memoryTargetProject: '特定のプロジェクト',
 				memoryNameLabel: '名前',
 				memoryNameHelp: 'kebab-case、プロジェクト内で一意',
 				memoryTypeLabel: '種類',
@@ -3789,6 +3797,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: '한 번 더 클릭하면 잊습니다',
 				memoryBtnForget: '잊기',
 				memoryCreateTitle: '새 메모리',
+				memoryTargetLabel: '저장 위치',
+				memoryTargetProject: '특정 프로젝트',
 				memoryNameLabel: '이름',
 				memoryNameHelp: 'kebab-case, 프로젝트 내 고유',
 				memoryTypeLabel: '유형',
@@ -4356,6 +4366,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Erneut klicken zum Vergessen',
 				memoryBtnForget: 'Vergessen',
 				memoryCreateTitle: 'Neuer Eintrag',
+				memoryTargetLabel: 'Speichern in',
+				memoryTargetProject: 'Bestimmtes Projekt',
 				memoryNameLabel: 'Name',
 				memoryNameHelp: 'kebab-case, eindeutig pro Projekt',
 				memoryTypeLabel: 'Typ',
@@ -4926,6 +4938,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Haz clic de nuevo para olvidar',
 				memoryBtnForget: 'Olvidar',
 				memoryCreateTitle: 'Nuevo recuerdo',
+				memoryTargetLabel: 'Guardar en',
+				memoryTargetProject: 'Proyecto específico',
 				memoryNameLabel: 'Nombre',
 				memoryNameHelp: 'kebab-case, único por proyecto',
 				memoryTypeLabel: 'Tipo',
@@ -5497,6 +5511,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Cliquez à nouveau pour oublier',
 				memoryBtnForget: 'Oublier',
 				memoryCreateTitle: 'Nouveau souvenir',
+				memoryTargetLabel: 'Enregistrer dans',
+				memoryTargetProject: 'Projet spécifique',
 				memoryNameLabel: 'Nom',
 				memoryNameHelp: 'kebab-case, unique par projet',
 				memoryTypeLabel: 'Type',
@@ -6068,6 +6084,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Clicca di nuovo per dimenticare',
 				memoryBtnForget: 'Dimentica',
 				memoryCreateTitle: 'Nuovo ricordo',
+				memoryTargetLabel: 'Salva in',
+				memoryTargetProject: 'Progetto specifico',
 				memoryNameLabel: 'Nome',
 				memoryNameHelp: 'kebab-case, univoco per progetto',
 				memoryTypeLabel: 'Tipo',
@@ -6639,6 +6657,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Clique de novo para esquecer',
 				memoryBtnForget: 'Esquecer',
 				memoryCreateTitle: 'Nova memória',
+				memoryTargetLabel: 'Salvar em',
+				memoryTargetProject: 'Projeto específico',
 				memoryNameLabel: 'Nome',
 				memoryNameHelp: 'kebab-case, único por projeto',
 				memoryTypeLabel: 'Tipo',
@@ -7210,6 +7230,8 @@ window.__ModuleLoader__.load({
 				memoryConfirmForget: 'Нажмите ещё раз, чтобы забыть',
 				memoryBtnForget: 'Забыть',
 				memoryCreateTitle: 'Новая запись',
+				memoryTargetLabel: 'Куда сохранить',
+				memoryTargetProject: 'Конкретный проект',
 				memoryNameLabel: 'Имя',
 				memoryNameHelp: 'kebab-case, уникально в проекте',
 				memoryTypeLabel: 'Тип',
@@ -10511,6 +10533,12 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			// The create form stays folded until "New memory" beside the views is
 			// clicked, and folds again after a save.
 			const [creating, setCreating] = React.useState(false);
+			// The create form saves into a tier of its own (2026-12-27): the
+			// workspaces without a memory yet ride the project list reply as
+			// `candidates`, and `createTarget` is the tier chosen in the form —
+			// "" follows the picker above.
+			const [candidates, setCandidates] = React.useState([]);
+			const [createTarget, setCreateTarget] = React.useState('');
 			// The view shown (`filed`, `inbox` or `trash`) and the names ticked in it.
 			const [view, setView] = React.useState('inbox');
 			const [selected, setSelected] = React.useState(() => new Set());
@@ -10564,6 +10592,7 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 					return reply;
 				}
 				setProjects(Array.isArray(reply.value?.projects) ? reply.value.projects.filter((row) => row && typeof row.key === 'string') : []);
+				setCandidates(Array.isArray(reply.value?.candidates) ? reply.value.candidates.filter((row) => row && typeof row.key === 'string') : []);
 				if (first) setLoadState('ready');
 				return reply;
 			}
@@ -10696,19 +10725,30 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 					setFormError(t('memoryErrName'));
 					return;
 				}
-				if (rows.some((row) => row.name === name)) {
+				// The name is checked against the rows in view only when the
+				// tier is the one shown; for another tier the create-only POST
+				// answers the collision with a 409.
+				if (target === project && rows.some((row) => row.name === name)) {
 					setFormError(t('memoryErrExists'));
 					return;
 				}
 				// Made by hand = filed at once and left unpinned: the store files a
 				// user write, which a save from the settings page is.
-				const reply = await write(api.post('memory', { project, name, type: draft.type, description: draft.description.trim(), body: draft.body }), 'create', t('memorySaved'));
+				const reply = await write(api.post('memory', { project: target, name, type: draft.type, description: draft.description.trim(), body: draft.body }), 'create', t('memorySaved'));
 				if (reply === null) return;
 				if (reply.ok) {
 					setFormError('');
 					setDraft({ name: '', type: 'project', description: '', body: '' });
+					setCreateTarget('');
 					setCreating(false);
 					switchView('filed');
+					// Saved into another tier: follow it, so the new entry is in
+					// view. The switch clears the notice, so the saved line is
+					// shown again.
+					if (target !== project) {
+						switchProject(target);
+						setNotice({ kind: 'ok', text: t('memorySaved') });
+					}
 				} else {
 					setFormError(memoryFailText(reply, t));
 				}
@@ -10815,6 +10855,20 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 					{ key: row.key, value: row.key },
 					Number.isInteger(row.inbox) && row.inbox > 0 ? `${label} · ${t('memoryProjectInboxCount', { count: row.inbox })}` : label,
 				);
+			}
+			/** The tiers the create form can save into besides global: every
+			 *  project with a memory, then the workspaces without one yet. */
+			const targetOptions = [...projects.filter((row) => !row.global), ...candidates];
+			/** The tier the form saves into: the one chosen there, else the one
+			 *  the picker shows; a tier that left both lists falls back to global,
+			 *  so the select never shows blank. */
+			const createInto = createTarget === '' ? project : createTarget;
+			const target = createInto === 'global' || targetOptions.some((row) => row.key === createInto) ? createInto : 'global';
+			/** The create form's label of a tier: the workspace title where one
+			 *  names it, else the key; the directory follows. */
+			function targetLabel(row) {
+				const name = typeof row.title === 'string' && row.title !== '' ? row.title : row.key;
+				return row.path === '' ? name : `${name} — ${row.path}`;
 			}
 			/** Every tier with pending entries, in list order, and their total. */
 			const pending = projects.filter((row) => Number.isInteger(row.inbox) && row.inbox > 0);
@@ -11091,6 +11145,17 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 							'div',
 							{ style: MCP_STYLE.form, 'data-dsh-switchman': 'memory-create' },
 							h('h4', { style: STYLE.subheading }, t('memoryCreateTitle')),
+							h(
+								'label',
+								{ style: MEMORY_STYLE.nowrapLabel },
+								t('memoryTargetLabel'),
+								h(
+									'select',
+									{ value: target, onChange: (event) => setCreateTarget(event.target.value), style: MCP_STYLE.wide },
+									h('option', { value: 'global' }, t('memoryProjectGlobal')),
+									targetOptions.length === 0 ? null : h('optgroup', { label: t('memoryTargetProject') }, targetOptions.map((row) => h('option', { key: row.key, value: row.key }, targetLabel(row)))),
+								),
+							),
 							h(
 								'div',
 								{ style: MCP_STYLE.addRow },

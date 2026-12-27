@@ -19,11 +19,20 @@
  * `PUT memory/language` sets the language the memories of one tier are
  * written in (design 2026-12-27-memory-language): a preference, not content,
  * so the last write wins and there is no stamp.
+ *
+ * `GET memory/projects` also names the DSH workspaces (2026-12-27): every
+ * row carries the title of the workspace whose main directory resolves to
+ * it, and a workspace whose project has no memory yet is listed under
+ * `candidates` — the create form's way to a project's first memory. The
+ * first `POST memory` into such a project registers it with the workspace's
+ * directory (`touchProject`), so the picker labels it and the memory-language
+ * selector opens.
  */
 import { readFileSync } from "node:fs";
 
-import { GLOBAL_PROJECT, MEMORY_LANGUAGES, MEMORY_STATUSES, MEMORY_TYPES, MemoryError, MemoryStore, indexLine, isFiled, isPlainObject, parseDocument, rankEntries } from "./store.js";
+import { GLOBAL_PROJECT, MEMORY_LANGUAGES, MEMORY_STATUSES, MEMORY_TYPES, MemoryError, MemoryStore, indexLine, isFiled, isPlainObject, parseDocument, rankEntries, resolveProjectSync } from "./store.js";
 import { isAllowed, readSheetBody, writeJson } from "../routes.js";
+import { mainPathOf } from "../project-folders/access.js";
 
 /** Exact paths; one registration per path, the handler dispatches on method. */
 export const MEMORY_ROUTES = Object.freeze({
@@ -111,6 +120,37 @@ function versionsOf(store, project, name) {
 	});
 }
 
+/** Every DSH workspace's main directory as a memory project: `{ key, path,
+ *  root, title }`, one row per project key. The key is the one a session in
+ *  that directory resolves to (`resolveProjectSync`: the Git common
+ *  directory's parent, else the directory itself), so a memory created for
+ *  the row is the one a session there recalls. `path` is the workspace's own
+ *  directory and `root` the repository it belongs to — the label
+ *  `touchProject` records. A workspace without a main directory, or whose
+ *  key does not resolve, is skipped. Without the registry (an older host)
+ *  the list is empty: the create form then offers the global tier and the
+ *  projects that have memories, as before. */
+export function workspaceProjects(ctx) {
+	const registry = typeof ctx?.get === "function" ? ctx.get("workspaceRegistry") : undefined;
+	if (typeof registry?.list !== "function") return [];
+	const listed = registry.list();
+	if (!Array.isArray(listed)) return [];
+	const rows = new Map();
+	for (const workspace of listed) {
+		const path = mainPathOf(registry, workspace);
+		if (path === "") continue;
+		let project;
+		try {
+			project = resolveProjectSync(path);
+		} catch {
+			continue;
+		}
+		if (project.key === GLOBAL_PROJECT || rows.has(project.key)) continue;
+		rows.set(project.key, { key: project.key, path, root: project.path, title: typeof workspace?.title === "string" ? workspace.title : "" });
+	}
+	return [...rows.values()];
+}
+
 /**
  * The memory route handlers, in `makeRoutes` shape.
  * @param {import("@deepseek-ai/cordis").Context} ctx - host plugin context.
@@ -152,7 +192,18 @@ export function makeMemoryRoutes(ctx, { store = new MemoryStore() } = {}) {
 				// store's project list stays a meta.json read, and the count
 				// reads every tier's entries — the manager asks for both after
 				// every write (2026-12-27).
-				writeJson(res, 200, { projects: store.listProjects().map((row) => ({ ...row, inbox: store.countInbox(row.key) })) });
+				const rows = store.listProjects().map((row) => ({ ...row, inbox: store.countInbox(row.key) }));
+				// The workspaces: their titles label the rows the create form
+				// offers, and a workspace whose project has no memory yet is a
+				// candidate — the page's only way to that project's first memory.
+				const workspaces = workspaceProjects(ctx);
+				const titleOf = new Map(workspaces.map((row) => [row.key, row.title]));
+				writeJson(res, 200, {
+					projects: rows.map((row) => ({ ...row, title: titleOf.get(row.key) ?? "" })),
+					candidates: workspaces
+						.filter((row) => !rows.some((known) => known.key === row.key))
+						.map(({ key, path, title }) => ({ key, path, title })),
+				});
 			}),
 		},
 		{
@@ -215,6 +266,16 @@ export function makeMemoryRoutes(ctx, { store = new MemoryStore() } = {}) {
 					if (store.get(project, String(body.name ?? "").trim())) {
 						writeJson(res, 409, { error: "a memory with this name already exists; edit it instead", code: "CONFLICT" });
 						return;
+					}
+					// A project created into for the first time — a workspace
+					// without a memory yet — gets its registry row now, labelled
+					// with the workspace's directory: the picker shows a name
+					// instead of a bare key and the memory-language selector opens.
+					// The directory comes from the workspace registry, never from
+					// the body; a key no workspace resolves to stays folder-only.
+					if (!isPlainObject(store.readMeta().projects[project])) {
+						const workspace = workspaceProjects(ctx).find((row) => row.key === project);
+						if (workspace !== undefined) store.touchProject(workspace.key, { path: workspace.root, cwd: workspace.path });
 					}
 					const entry = store.save(project, inputOf(body), { expectedUpdated: null });
 					writeJson(res, 200, itemOf(entry));
