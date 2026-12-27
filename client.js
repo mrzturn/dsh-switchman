@@ -1408,6 +1408,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: '尚未关联文件夹。',
 				projectFoldersLoading: '正在加载…',
 				projectFoldersUnavailable: '当前宿主不提供项目文件夹。',
+
+				projectFoldersRetry: '重试',
 				projectFoldersConflict: '项目配置已被另一处修改，已重新加载，请重试。',
 				projectFoldersPickFailed: '无法打开目录选择器。',
 				projectFoldersWriteFailed: '写入失败。',
@@ -1997,6 +1999,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'No associated folders yet.',
 				projectFoldersLoading: 'Loading…',
 				projectFoldersUnavailable: 'Project folders are unavailable on this host.',
+
+				projectFoldersRetry: 'Retry',
 				projectFoldersConflict: 'The project changed elsewhere; reloaded, please retry.',
 				projectFoldersPickFailed: 'The directory chooser is unavailable.',
 				projectFoldersWriteFailed: 'The write failed.',
@@ -2543,6 +2547,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: '尚未關聯資料夾。',
 				projectFoldersLoading: '正在載入…',
 				projectFoldersUnavailable: '目前宿主不提供專案資料夾。',
+
+				projectFoldersRetry: '重試',
 				projectFoldersConflict: '專案設定已被另一處修改，已重新載入，請重試。',
 				projectFoldersPickFailed: '無法開啟目錄選擇器。',
 				projectFoldersWriteFailed: '寫入失敗。',
@@ -3110,6 +3116,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: '関連付けられたフォルダーはありません。',
 				projectFoldersLoading: '読み込み中…',
 				projectFoldersUnavailable: 'このホストではプロジェクトフォルダーを利用できません。',
+
+				projectFoldersRetry: '再試行',
 				projectFoldersConflict: 'プロジェクト設定が別の場所で変更されたため再読み込みしました。もう一度お試しください。',
 				projectFoldersPickFailed: 'ディレクトリ選択を開けませんでした。',
 				projectFoldersWriteFailed: '書き込みに失敗しました。',
@@ -3672,6 +3680,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: '연결된 폴더가 없습니다.',
 				projectFoldersLoading: '불러오는 중…',
 				projectFoldersUnavailable: '이 호스트에서는 프로젝트 폴더를 사용할 수 없습니다.',
+
+				projectFoldersRetry: '다시 시도',
 				projectFoldersConflict: '프로젝트 설정이 다른 곳에서 변경되어 다시 불러왔습니다. 다시 시도하세요.',
 				projectFoldersPickFailed: '디렉터리 선택기를 열 수 없습니다.',
 				projectFoldersWriteFailed: '쓰기에 실패했습니다.',
@@ -4226,6 +4236,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Noch keine verknüpften Ordner.',
 				projectFoldersLoading: 'Wird geladen …',
 				projectFoldersUnavailable: 'Projektordner sind auf diesem Host nicht verfügbar.',
+
+				projectFoldersRetry: 'Erneut versuchen',
 				projectFoldersConflict: 'Das Projekt wurde anderswo geändert; neu geladen, bitte erneut versuchen.',
 				projectFoldersPickFailed: 'Die Verzeichnisauswahl ist nicht verfügbar.',
 				projectFoldersWriteFailed: 'Das Schreiben ist fehlgeschlagen.',
@@ -4783,6 +4795,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Aún no hay carpetas asociadas.',
 				projectFoldersLoading: 'Cargando…',
 				projectFoldersUnavailable: 'Las carpetas del proyecto no están disponibles en este host.',
+
+				projectFoldersRetry: 'Reintentar',
 				projectFoldersConflict: 'El proyecto cambió en otro lugar; se recargó, inténtalo de nuevo.',
 				projectFoldersPickFailed: 'No se pudo abrir el selector de directorios.',
 				projectFoldersWriteFailed: 'La escritura falló.',
@@ -5341,6 +5355,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Aucun dossier associé pour l’instant.',
 				projectFoldersLoading: 'Chargement…',
 				projectFoldersUnavailable: 'Les dossiers du projet ne sont pas disponibles sur cet hôte.',
+
+				projectFoldersRetry: 'Réessayer',
 				projectFoldersConflict: 'Le projet a été modifié ailleurs ; rechargé, veuillez réessayer.',
 				projectFoldersPickFailed: 'Impossible d’ouvrir le sélecteur de répertoire.',
 				projectFoldersWriteFailed: 'L\'écriture a échoué.',
@@ -5899,6 +5915,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Ancora nessuna cartella associata.',
 				projectFoldersLoading: 'Caricamento…',
 				projectFoldersUnavailable: 'Le cartelle del progetto non sono disponibili su questo host.',
+
+				projectFoldersRetry: 'Riprova',
 				projectFoldersConflict: 'Il progetto è stato modificato altrove; ricaricato, riprova.',
 				projectFoldersPickFailed: 'Impossibile aprire il selettore di directory.',
 				projectFoldersWriteFailed: 'La scrittura non è riuscita.',
@@ -6457,6 +6475,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Ainda não há pastas associadas.',
 				projectFoldersLoading: 'Carregando…',
 				projectFoldersUnavailable: 'As pastas do projeto não estão disponíveis neste host.',
+
+				projectFoldersRetry: 'Tentar novamente',
 				projectFoldersConflict: 'O projeto foi alterado em outro lugar; recarregado, tente novamente.',
 				projectFoldersPickFailed: 'Não foi possível abrir o seletor de diretórios.',
 				projectFoldersWriteFailed: 'A gravação falhou.',
@@ -7015,6 +7035,8 @@ window.__ModuleLoader__.load({
 				projectFoldersNone: 'Связанных папок пока нет.',
 				projectFoldersLoading: 'Загрузка…',
 				projectFoldersUnavailable: 'Папки проекта недоступны на этом хосте.',
+
+				projectFoldersRetry: 'Повторить',
 				projectFoldersConflict: 'Проект изменён в другом месте; перезагружено, повторите попытку.',
 				projectFoldersPickFailed: 'Не удалось открыть выбор каталога.',
 				projectFoldersWriteFailed: 'Запись не удалась.',
@@ -10008,16 +10030,21 @@ window.__ModuleLoader__.load({
 			};
 		}, []);
 
+		// A reload that follows a 409 keeps the conflict notice: the list is
+		// refreshed under the user, the message is what tells them why.
+		const keepErrorOnce = React.useRef(false);
 		const load = React.useCallback(async () => {
 			setLoadState('loading');
 			const reply = await api.get(PROJECT_ROUTES.collection);
 			if (!alive.current) return;
 			if (!reply.ok || !Array.isArray(reply.value?.projects)) {
+				keepErrorOnce.current = false;
 				setLoadState('failed');
 				setError(t('projectFoldersUnavailable'));
 				return;
 			}
-			setError('');
+			if (!keepErrorOnce.current) setError('');
+			keepErrorOnce.current = false;
 			setRows(reply.value.projects);
 			setLoadState('ready');
 		}, [t]);
@@ -10047,7 +10074,10 @@ window.__ModuleLoader__.load({
 						? detail
 						: fallback,
 			);
-			if (reply?.status === 409) void load();
+			if (reply?.status === 409) {
+				keepErrorOnce.current = true;
+				void load();
+			}
 		};
 		const addFolder = async (project) => {
 			const key = `add:${project.workspace.id}`;
@@ -10056,6 +10086,9 @@ window.__ModuleLoader__.load({
 			try {
 const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.workspace.id });
 				if (!alive.current) return;
+				// The host answers `{ path: null, ticket: null }` when the chooser
+				// is dismissed: that is the user's decision, not a failure.
+				if (picked.ok && picked.value?.path === null) return;
 				if (!picked.ok || typeof picked.value?.ticket !== 'string') {
 					fail(picked, t('projectFoldersPickFailed'));
 					return;
@@ -10197,7 +10230,21 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			'div',
 			{ id, style: { display: 'grid', gap: 10 } },
 			loadState === 'failed'
-				? h('p', { role: 'alert', style: STYLE.messageError }, error)
+				? h(
+						'div',
+						{ role: 'alert', style: { display: 'grid', gap: 8, justifyItems: 'start' } },
+						h('p', { style: { ...STYLE.messageError, margin: 0 } }, error),
+						h(
+							'button',
+							{
+								type: 'button',
+								style: STYLE.buttonSecondary,
+								// Back to `idle`: the load effect runs the request again.
+								onClick: () => setLoadState('idle'),
+							},
+							t('projectFoldersRetry'),
+						),
+					)
 				: loadState === 'loading' && rows.length === 0
 					? muted(t('projectFoldersLoading'))
 					: rows.length === 0

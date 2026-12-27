@@ -18,22 +18,34 @@ const LEVEL_RULES = Object.freeze({
 	editable: "editable: read, edit and run commands freely.",
 });
 
-/** Control characters, line separators and bidi controls never reach the
- *  prompt; they read as `?`. */
-const UNSAFE_TEXT = /[\u0000-\u001f\u007f\u0085\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+/** Control characters (C0, DEL, C1), line separators, zero-width and bidi
+ *  controls, variation selectors, byte-order marks and Unicode tag
+ *  characters never reach the prompt; they read as `?`. */
+const UNSAFE_TEXT =
+	/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufe00-\ufe0f\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
+
+/** Dashes never survive in user text: a folder line reads `<path> — <level>`,
+ *  and a path must not be able to spell a second level on its own line. */
+const DASH_TEXT = /[\u2013\u2014]/gu;
+const HIGH_SURROGATE_TAIL = /[\ud800-\udbff]$/u;
 
 /** Prompt-safe text: a path or title stripped of unsafe characters and cut
- *  with an ellipsis past `max` characters. */
+ *  with an ellipsis past `max` UTF-16 code units, never inside a surrogate
+ *  pair. */
 export function safeText(value, max = 1024) {
 	if (typeof value !== "string") return "";
-	const clean = value.replace(UNSAFE_TEXT, "?");
-	return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+	const clean = value.replace(UNSAFE_TEXT, "?").replace(DASH_TEXT, "-");
+	if (clean.length <= max) return clean;
+	const head = clean.slice(0, Math.max(0, max - 1));
+	return `${HIGH_SURROGATE_TAIL.test(head) ? head.slice(0, -1) : head}…`;
 }
 
 /** The tail payload for one project; "" without folders. */
 export function renderProjectFolders(project) {
 	if (!project || !Array.isArray(project.folders) || project.folders.length === 0) return "";
-	const title = safeText(project.workspace?.title, 80) !== "" ? safeText(project.workspace.title, 80) : safeText(project.workspace?.id, 80);
+	// The title comes from the user's own dialog: a quote inside it must
+	// not close the quoted name it is rendered in.
+	const title = (safeText(project.workspace?.title, 80) !== "" ? safeText(project.workspace.title, 80) : safeText(project.workspace?.id, 80)).replace(/"/gu, '\\"');
 	const main = safeText(project.mainPath) !== "" ? `, main directory: ${safeText(project.mainPath)}` : "";
 	const lines = [
 		"[SWITCHMAN:PROJECT-FOLDERS]",

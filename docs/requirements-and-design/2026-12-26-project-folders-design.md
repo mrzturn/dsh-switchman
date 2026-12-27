@@ -188,7 +188,7 @@ Cache safety: the head never changes; a folder edit appends a new tail snapshot 
 
 **Guard** — the binary sandbox has no read restriction and cannot express a read-only folder, so `read-only` is enforced at `tools/pre-execute` (the `editable` row is exactly what the sandbox grant already gives; the guard adds nothing to it):
 
-| Level | File tools (`edit`, `write`, `ssh_download`, every `apply_patch` target incl. `Move to`) | Process cwd (`bash` `workdir`, `terminal_open` `cwd`; an omitted one is the session cwd) |
+| Level | File tools (`edit`, `write`, `str_replace_editor`, `ssh_download`, every `apply_patch` target incl. `Move to`) | Process cwd (`bash` `workdir`, `terminal_open` `cwd`; an omitted one is the session cwd) |
 |---|---|---|
 | `read-only` | denied | denied |
 | `editable` | allowed (sandbox grant) | allowed |
@@ -297,3 +297,11 @@ apply(ctx, config)                                   // index.js
 | Config field pattern | `host/config.js:408` |
 | Route fence and auth | `host/routes.js:175`, `:222`, `:368`, `:747-759` |
 | Render-kit tab pin | `docs/render-kit/render.cjs:183` |
+
+## Amendments after the third review (2026-12-27)
+
+- **Effective working directory** (§4.3, replaces "an omitted cwd means the session cwd"): a relative target is placed where DSH's working-directory service places it — `workingDirectory.ensure(exec.agent)` when the service is available, else `session.header.cwd`; when neither yields a directory the call is **denied** (`the working directory is unknown`), never resolved against the host's own cwd. Installed tool-fs resolves relative paths the same way (`session-cwd.ts`), and the header may be absent or stale.
+- **Physical path** (§4.3): `physicalPath` resolves component by component and, when a component does not exist, reads it as a symlink (`readlinkSync`, at most 40 hops) before falling back to lexical treatment — a dangling link followed by a creating write (`write`, Add File, the editor's create) is judged where the file will land.
+- **Parent chain**: the owner is looked up through the session itself plus eight `parentSession` hops (inclusive).
+- **Tool table**: `str_replace_editor` (`path`) joins the write tools; `pwsh` joins the process tools with `bash`.
+- **Text hygiene**: the awareness line strips C1 controls, zero-width and variation characters, BOM and Unicode tags; folds `–`/`—` in user text so a folder path cannot spell a level; never cuts inside a surrogate pair; and escapes a quote in the quoted workspace title.

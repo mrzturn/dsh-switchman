@@ -21,7 +21,7 @@
  *  Every listener fails open: an internal error passes the tool call or
  *  skips the reconcile, never blocking the session. The one exception is
  *  logged once: while the store is not open, levels are not enforced. */
-import { realpathSync } from "node:fs";
+import { readlinkSync, realpathSync } from "node:fs";
 import { isAbsolute, posix, sep, win32 } from "node:path";
 
 import { folderOf, isInsideFolder, isWritableLevel } from "./model.js";
@@ -75,12 +75,16 @@ export function nativeFoldersOf(registry, workspace) {
 		.map((resource) => ({ path: resource.path, level: "editable", native: true }));
 }
 
+/** A sub-agent is accounted through its parent chain: the session itself
+ *  plus up to eight ancestors are looked at. */
+const MAX_PARENT_HOPS = 8;
+
 /** Workspaces whose ledger accounts `session`, walking up the parent chain. */
 function claimantsOf(ctx, registry, session) {
 	if (typeof registry?.list !== "function") return [];
 	const workspaces = registry.list();
 	let current = session;
-	for (let depth = 0; current !== undefined && current !== null && depth < 8; depth += 1) {
+	for (let depth = 0; current !== undefined && current !== null && depth <= MAX_PARENT_HOPS; depth += 1) {
 		const id = current.id;
 		const owners = workspaces.filter((workspace) => Array.isArray(workspace.sessionIds) && workspace.sessionIds.includes(id));
 		if (owners.length > 0) return owners;
@@ -148,46 +152,76 @@ export function ambiguousProjectOf(ctx, session, store) {
 
 /** The absolute spelling of a tool argument's path against the session cwd,
  *  kept un-normalized on purpose (`..` must survive until `physicalPath`
- *  applies it to the resolved directory); null when absent. */
+ *  applies it to the resolved directory); null when absent, undefined when
+ *  the value is relative and the session cwd is unknown — the host's own
+ *  cwd is never a stand-in, the caller denies instead. */
 export function targetOf(value, cwd) {
 	if (typeof value !== "string" || value === "") return null;
 	if (isAbsolute(value)) return value;
-	const base = typeof cwd === "string" && cwd !== "" ? cwd : process.cwd();
-	return base.endsWith(sep) ? base + value : base + sep + value;
+	if (typeof cwd !== "string" || cwd === "") return undefined;
+	return cwd.endsWith(sep) ? cwd + value : cwd + sep + value;
 }
 
 /** The physical spelling of an absolute path, resolved the way the kernel
  *  does it: component by component, so `..` steps out of the directory a
- *  symlink actually led to and never out of its lexical parent. Past the
- *  first component that cannot be resolved nothing can be a symlink (it
- *  does not exist, is not a directory, or cannot be entered), so the rest
- *  is normalized lexically and re-appended. `platform` is a parameter
- *  only so the Windows spelling can be tested off Windows. */
+ *  symlink actually led to and never out of its lexical parent. A name
+ *  that fails to resolve is either missing or a symlink to a missing
+ *  target (the kernel fails both alike), so a link found there is followed
+ *  by hand: its target decides which folder the path lands in. Past the
+ *  first component that is missing outright nothing can be a symlink, so
+ *  the rest is normalized lexically and re-appended. `platform` is a
+ *  parameter only so the Windows spelling can be tested off Windows. */
+const MAX_SYMLINK_HOPS = 40;
+
 export function physicalPath(target, platform = process.platform) {
 	if (typeof target !== "string" || target === "") return target;
 	const P = platform === "win32" ? win32 : posix;
-	const { root } = P.parse(target);
-	let resolved = root;
-	const tail = [];
 	// Windows accepts both separators, and a `..` written after either is
-	// applied here before anything reaches `join`, which would fold it
+	// applied below before anything reaches `join`, which would fold it
 	// lexically ahead of the symlink it follows.
-	const parts = platform === "win32" ? target.slice(root.length).split(/[\\/]+/u) : target.slice(root.length).split(/\/+/u);
-	for (const part of parts) {
+	const split = (value) => {
+		const { root } = P.parse(value);
+		const rest = value.slice(root.length);
+		return { root, parts: platform === "win32" ? rest.split(/[\\/]+/u) : rest.split(/\/+/u) };
+	};
+	const initial = split(target);
+	let resolved = initial.root;
+	const queue = initial.parts;
+	const tail = [];
+	let hops = 0;
+	while (queue.length > 0) {
+		const part = queue.shift();
 		if (part === "" || part === ".") continue;
 		if (part === "..") {
 			if (tail.length > 0) tail.pop();
 			else if (P.dirname(resolved) !== resolved) resolved = P.dirname(resolved);
 			continue;
 		}
-		if (tail.length > 0) {
+		if (tail.length > 0 || hops >= MAX_SYMLINK_HOPS) {
 			tail.push(part);
 			continue;
 		}
+		const probe = P.join(resolved, part);
 		try {
-			resolved = realpathSync(P.join(resolved, part));
+			resolved = realpathSync(probe);
 		} catch {
-			tail.push(part);
+			let link;
+			try {
+				link = readlinkSync(probe);
+			} catch {
+				link = undefined;
+			}
+			if (link === undefined) {
+				tail.push(part);
+				continue;
+			}
+			hops += 1;
+			// `resolved` is physical already, so folding the link's own
+			// `..` against it is exact; the target is then re-resolved
+			// from its root.
+			const followed = split(P.resolve(resolved, link));
+			resolved = followed.root;
+			queue.unshift(...followed.parts);
 		}
 	}
 	return tail.length === 0 ? resolved : P.join(resolved, ...tail);
@@ -241,6 +275,10 @@ function unreadableReason(name) {
 	return `${DENY_PREFIX} the arguments of "${name}" cannot be read, so the project-folder guard cannot tell whether the call touches a read-only folder; the call is denied.`;
 }
 
+function unknownCwdReason() {
+	return `${DENY_PREFIX} the session's working directory is unknown, so a relative path cannot be placed against the project folders; use an absolute path, or ask the user.`;
+}
+
 /** The arguments of one tool call as a record, or null when they cannot
  *  be read: `ToolExecution.arguments` is typed `unknown`, so a JSON
  *  string is parsed and anything but a record is unreadable. */
@@ -268,6 +306,7 @@ export function denialFor(name, rawArgs, project, cwd) {
 	if (!Array.isArray(project.folders) || project.folders.length === 0) return null;
 	const folders = physicalFolders(project.folders.filter((folder) => folder.native !== true));
 	const readWriteBlock = (target) => {
+		if (target === undefined) return unknownCwdReason();
 		const physical = target === null ? null : physicalPath(target);
 		const folder = physical === null ? null : folderOf(physical, folders);
 		return folder !== null && !isWritableLevel(folder.level) ? readOnlyReason(physical, folder, project.note) : null;
@@ -297,6 +336,7 @@ export function denialFor(name, rawArgs, project, cwd) {
 		// any other working directory, so an omitted cwd is not a way around.
 		const given = args?.[argument];
 		const target = targetOf(typeof given === "string" && given !== "" ? given : ".", cwd);
+		if (target === undefined) return unknownCwdReason();
 		const physical = physicalPath(target);
 		const folder = folderOf(physical, folders);
 		if (folder === null || isWritableLevel(folder.level)) return null;
@@ -473,8 +513,27 @@ export function applyProjectFolderAccess(ctx, config, { store } = {}) {
 			if (typeof workingDirectory?.host === "function" && workingDirectory.host(session) !== undefined) return next();
 			const project = projectOf(ctx, session, store) ?? ambiguousProjectOf(ctx, session, store);
 			if (!project) return next();
-			const reason = denialFor(exec.name, exec.arguments ?? {}, project, session.header?.cwd);
-			return reason === null ? next() : { kind: "deny", reason };
+			const judge = (cwd) => {
+				const reason = denialFor(exec.name, exec.arguments ?? {}, project, cwd);
+				return reason === null ? next() : { kind: "deny", reason };
+			};
+			const header = session.header?.cwd;
+			if (typeof workingDirectory?.ensure !== "function") return judge(header);
+			// The file tools place relative paths through the working-directory
+			// service, which follows workspace-root changes and supplies a
+			// default the header may not carry; the guard judges against that
+			// same directory. A directory the service cannot provide falls
+			// back to the header, and relative paths are denied when neither
+			// is known.
+			return Promise.resolve(workingDirectory.ensure(exec.agent))
+				.then(
+					(dir) => judge(typeof dir === "string" && dir !== "" ? dir : header),
+					() => judge(header),
+				)
+				.catch((error) => {
+					warn(`project folder guard failed open: ${error?.message ?? error}`);
+					return next();
+				});
 		} catch (error) {
 			warn(`project folder guard failed open: ${error?.message ?? error}`);
 			return next();
