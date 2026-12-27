@@ -1,7 +1,7 @@
 # Screenshot render kit
 
 Regenerates the README screenshots in `docs/assets/tabs/` — one per settings
-tab per interface locale (`<tab>-<locale>.png`, 10 tabs × 11 locales) — from
+tab per interface locale (`<tab>-<locale>.png`, 12 tabs × 11 locales) — from
 the current `client.js`. Offline: no DSH app, no host build, no real profile.
 Use it whenever the settings UI changes (new card, new tab, new locale, copy
 edits) and the README screenshots need to follow.
@@ -70,7 +70,7 @@ Exit code is non-zero when any capture fails; details land in
   output-language tag to `OUTPUT_LANGUAGE` in `mock.js`, and link the new
   captures from the matching README. Leave the root `screenshots.json`
   alone: it is the plugin market's curated list, and the registry drops the
-  whole declaration above 8 images, so it stays a fixed set of six English
+  whole declaration above 8 images, so it stays a fixed set of seven English
   captures — never append a new locale's paths to it.
 - **New settings tab** — bump `EXPECTED_TABS`, and give the tab a
   `READY_TEXT` entry when its panel loads from a Host route (otherwise the

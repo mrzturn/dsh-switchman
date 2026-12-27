@@ -17,11 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The settings page walks twelve tabs and every README shows the Project folders tab.** The render kit pins `EXPECTED_TABS = 12` and captures `docs/assets/tabs/projects-<locale>.png`; the client plugin injects `layout` so the chip can open the panel.
 - **Accepted limits, stated once.** The guard judges tool arguments, not shell text: `cd <folder> && …`, a redirect or `tee` into a read-only folder, computer-use code and MCP or plugin tools it does not know are not stopped, and on Windows the writable grant reaches DSH's file tools only (processes keep their own confinement). The README's known-limits paragraph says the same.
-- **The market screenshot list is curated down to six English captures** (`screenshots.json`); each README still shows its own localized captures.
+- **The market screenshot list is curated down to seven English captures** (`screenshots.json`: the hero and six tabs, the Project folders tab included); each README still shows its own localized captures, re-rendered from the 1.18.0 client with a read-only and a native folder in the Project folders shot.
 - The `engines.dsh` floor is `>=0.3.0-rc.5`, the oldest version this release was verified on.
 - **设置页遍历十二个页签，所有 README 新增项目文件夹页签截图。** 渲染套件固定 `EXPECTED_TABS = 12` 并截取 `docs/assets/tabs/projects-<locale>.png`；客户端插件注入 `layout`，徽标据此打开面板。
 - **已接受的限制，统一说明一次。** 守卫判断的是工具参数而非 shell 文本：`cd <folder> && …`、重定向或 `tee` 写入只读文件夹、计算机使用代码以及守卫不认识的 MCP/插件工具不会被拦截；Windows 上可写授权只到达 DSH 的文件工具（进程仍受自身的限制）。README 的已知限制一段有同样说明。
-- **市场截图清单整理为六张英文截图**（`screenshots.json`）；各语言 README 仍展示各自的本地化截图。
+- **市场截图清单整理为七张英文截图**（`screenshots.json`：主图与六个页签，含项目文件夹页签）；各语言 README 仍展示各自的本地化截图，并已按 1.18.0 的客户端重新渲染，项目文件夹截图中同时展示一个只读文件夹与一个原生文件夹。
 - `engines.dsh` 下限为 `>=0.3.0-rc.5`，即本版验证过的最旧版本。
 
 ## [1.17.0] — 2026-12-25

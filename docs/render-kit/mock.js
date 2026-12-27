@@ -491,7 +491,7 @@
 				{ key: 'demo-project-0123456789abcdef', path: '/home/demo/project', lastCwd: '/home/demo/project', lastSeenAt: '2026-12-25T12:00:00+08:00', global: false },
 			],
 		},
-		// Project folders: the demo workspace with one editable related folder
+		// Project folders: the demo workspace with one read-only related folder
 		// and one DSH-native (0.4) resource.
 		projects: {
 			projects: [
@@ -499,7 +499,7 @@
 					workspace: { id: 'ws-demo', title: 'demo-project' },
 					mainPath: '/home/demo/project',
 					folders: [
-						{ path: '/home/demo/api', level: 'editable', native: false },
+						{ path: '/home/demo/api', level: 'read-only', native: false },
 						{ path: '/home/demo/docs', level: 'editable', native: true },
 					],
 					updated: 1,
