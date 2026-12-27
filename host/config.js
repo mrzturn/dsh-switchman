@@ -168,6 +168,11 @@ export const Config = z.object({
 	 *  one turn; the account resets after 15 idle minutes and the pre/post
 	 *  gates act at 2.4× this value (CEILING_MULTIPLE in context-watch.js). */
 	wmReadBudgetTokens: z.number().min(200).max(10000000).default(3500).volatile(),
+	/** Fold-mode per-turn read guardrail (2026-12-27): while a fold engine
+	 *  is active no watermark tier limits reading — this hard ceiling alone
+	 *  bounds one turn's read/glob/grep results; an overshooting result is
+	 *  cut and further reads are refused until the next turn. */
+	wmFoldReadCapTokens: z.number().min(1000).max(10000000).default(20000).volatile(),
 	/** Hard-tier behavior: cap reads and advise, or deny outright. */
 	wmDenyMode: z.union(["cap", "deny"]).default("cap").volatile(),
 	/** Force tier triggers the handover (document + compaction) automatically. */

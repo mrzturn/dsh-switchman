@@ -56,6 +56,7 @@ import { enumerateLiveSubagents, sessionRecordPath, sessionRecordsDir } from "./
 import { handoverFillInstruction, taskStateLines } from "./handoff-doc.js";
 import { costProfileSection } from "./cost-profile.js";
 import { hasTrimWireTokensOf, recentTrimModelOf, recentTrimPromptTokensOf } from "./context-trim/index.js";
+import { applyHandoffContinuation } from "./handoff-continuation.js";
 import { DEFAULT_AMORTIZATION, estimateCacheWindow, evaluateDynamicWatermark, maxTier } from "./watermark-estimate.js";
 /** Tools whose result text is accounted against the per-turn read budget. */
 const ACCOUNT_TOOLS = new Set(["read", "glob", "grep", "bash"]);
@@ -438,44 +439,49 @@ export function measureNow(ctx, agent) {
  * human through the client badge. */
 
 /** Sentences every root head protocol shares verbatim, with one source each:
- *  the no-numbers rule and the force line + slash commands. */
+ *  the no-numbers rule and the force line + slash commands. Since
+ *  2026-12-27 the force sentence names a change of hands, never a finished
+ *  task (handoff-continuation design). */
 const ROOT_NO_NUMBERS =
 	"You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.";
 const ROOT_FORCE_AND_COMMANDS =
-	"a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.";
+	"a force line is a MANDATORY change of hands — end this turn promptly from what you already hold and state plainly which parts of the task are unfinished; the handover carries the unfinished part on, and the task is NOT complete because this line arrived. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.";
 
-/** Join the per-mode fragments into the two-line root head protocol. */
-function composeRootProtocol(manage, soft, hard) {
+/** Join the managed-context sentence and the legend of live lines into the
+ *  two-line root head protocol. */
+function composeRootProtocol(manage, legend) {
 	return [
 		`[SWITCHMAN:WATERMARK] protocol: ${manage} ${ROOT_NO_NUMBERS}`,
-		`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: ${soft}; ${hard}; ${ROOT_FORCE_AND_COMMANDS}`,
+		`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: ${legend}; ${ROOT_FORCE_AND_COMMANDS}`,
 	].join("\n");
 }
 
 /** Byte-stable protocol text for root sessions with a fold engine: no live
  *  numbers, so the request head stays byte-identical for the whole session
- *  (KV-cache invariant). Composed since 2026-12-25; its bytes equal the
- *  earlier literal (pinned by test), so trimming-on sessions keep their
- *  prompt-cache prefix across the upgrade. */
+ *  (KV-cache invariant). Since 2026-12-27 (handoff-continuation design)
+ *  folding manages the context, so no tier limits what is read or written
+ *  and soft/hard stay silent: only the per-turn read guardrail and the
+ *  force line (a handover) can arrive. The 2026-12-25 bytes changed once
+ *  with that behaviour — a plugin upgrade is a sanctioned prefix
+ *  invalidation (cache-safe design §4.1). */
 const PROTOCOL_ROOT_TEXT = composeRootProtocol(
-	"this session's context is managed automatically (folding runs before you notice; a handover may run when needed).",
-	"a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap",
-	"a hard line says broad reading is budget-limited this turn and it is time to start wrapping up",
+	"this session's context is managed automatically (folding runs before you notice; a handover may run when needed), so no watermark tier limits what you read or write or ends the work — a line only decides where work changes hands.",
+	"no soft or hard line arrives while folding is active; a read-cap line says this turn's reads reached the per-turn guardrail and the read was cut or refused — read no further this turn, work from what you hold, and read on in the next turn",
 );
 
-/** The fold-unavailable variant (2026-12-25): with context trimming off or
- *  measure-only no fold ever runs before the handover, so the fold head's
- *  promises ("folding runs before you notice", "so folding stays cheap")
- *  would be false and would contradict the live lines (NO_FOLD_VALVE). Same
- *  KV-cache invariant, byte-stable PER CONFIG: the cache-safe design (§4.1)
- *  names a user config edit a sanctioned prefix invalidation, so choosing
- *  between two static heads needs no per-session state. The hard clause only
- *  paraphrases the valve the hard line itself carries — no delegation
- *  preference. Digit-free like every head text. */
+/** The fold-unavailable variant (2026-12-25; handoff semantics 2026-12-27):
+ *  with context trimming off or measure-only no fold ever runs before the
+ *  handover, so the fold head's promises ("folding runs before you
+ *  notice", "no soft or hard line arrives") would be false and would
+ *  contradict the live lines (NO_FOLD_VALVE). Same KV-cache invariant,
+ *  byte-stable PER CONFIG: the cache-safe design (§4.1) names a user config
+ *  edit a sanctioned prefix invalidation, so choosing between two static
+ *  heads needs no per-session state. The ladder keeps its three steps, but
+ *  hard and force prepare a change of hands (handover document / HANDOFF
+ *  block) instead of a wrap-up. Digit-free like every head text. */
 const PROTOCOL_ROOT_NO_FOLD_TEXT = composeRootProtocol(
-	"this session's context is managed automatically, but no fold engine is active: nothing folds before you notice, and nothing relieves growth before a handover — everything read here is carried by every later step.",
-	"a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) because everything read is carried by every later step",
-	"a hard line says broad reading is budget-limited this turn and it is time to start wrapping up, and it may additionally release a narrow carrying-cost dispatch of self-contained multi-step work",
+	"this session's context is managed automatically, but no fold engine is active: nothing folds before you notice, and nothing relieves growth before a handover — everything read here is carried by every later step; no watermark tier ends the work — a line only decides where work changes hands.",
+	"a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) because everything read is carried by every later step; a hard line says broad reading is budget-limited this turn and it is time to prepare the change of hands — open no new ground and persist the task ledger under .dsh-switchman/ (done / not done, with file:line facts), and it may additionally release a narrow carrying-cost dispatch of self-contained multi-step work",
 );
 
 /** The root head protocol for the session's current fold availability — the
@@ -484,11 +490,34 @@ function rootProtocolText(config) {
 	return foldUnavailableOf(config) ? PROTOCOL_ROOT_NO_FOLD_TEXT : PROTOCOL_ROOT_TEXT;
 }
 
-/** Byte-stable protocol text for subagent sessions (same invariant). */
-const PROTOCOL_SUB_TEXT = [
-	"[SWITCHMAN:WATERMARK] protocol: this subagent session's context is managed automatically. You will never receive token counts, percentages, or progress numbers — judgment stays rooted in the task.",
-	"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks for narrow reads; a hard line says stop broad reading and wrap toward the final summary; a force line says stop reading and return the final summary now, ending the FINAL message with a HANDOFF block: completed / key findings (file:line) / remaining / next steps.",
+/** Byte-stable protocol text for subagent sessions (same invariant). Since
+ *  2026-12-27 every variant carries the HANDOFF sentence: a watermark line
+ *  never finishes a child's task, it only decides where the work changes
+ *  hands, so a child that returns early ends with a HANDOFF block the
+ *  parent's continuation can parse (host/handoff-continuation.js). */
+const SUB_PROTOCOL_HEAD =
+	"[SWITCHMAN:WATERMARK] protocol: this subagent session's context is managed automatically. You will never receive token counts, percentages, or progress numbers — judgment stays rooted in the task.";
+const SUB_HANDOFF_LEGEND =
+	"A watermark line never finishes the task — it only decides where the work changes hands: whenever you return before the task is complete, end the FINAL message with a HANDOFF block (header '[SWITCHMAN:HANDOFF] status: partial' or 'status: complete', then completed / key findings (file:line) / remaining with one bullet per open item / next steps) so a continuation can pick the remaining up.";
+
+/** With a fold engine: soft/hard stay silent, the per-turn read guardrail
+ *  bounds one turn, and the force line is a handoff. */
+const PROTOCOL_SUB_FOLD_TEXT = [
+	SUB_PROTOCOL_HEAD,
+	`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: no soft or hard line arrives while folding is active; a read-cap line says this turn's reads reached the per-turn guardrail and the read was cut or refused — read no further this turn and read on in the next turn; a force line says stop reading and return now with the HANDOFF block. ${SUB_HANDOFF_LEGEND}`,
 ].join("\n");
+
+/** Without one: the pre-2026-12-27 ladder, with handoff semantics. */
+const PROTOCOL_SUB_TEXT = [
+	SUB_PROTOCOL_HEAD,
+	`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks for narrow reads; a hard line says stop broad reading and prepare the change of hands; a force line says stop reading and return now with the HANDOFF block. ${SUB_HANDOFF_LEGEND}`,
+].join("\n");
+
+/** The subagent head protocol for the session's current fold availability
+ *  (config-level, like rootProtocolText). */
+function subProtocolText(config) {
+	return foldUnavailableOf(config) ? PROTOCOL_SUB_TEXT : PROTOCOL_SUB_FOLD_TEXT;
+}
 
 /** Static paused line (never changes while paused: enforcement is off, and a
  * frozen string emits once and never churns the snapshot again). */
@@ -547,18 +576,18 @@ function renderRootWatermark(level, status, { foldUnavailable = false } = {}) {
 		// multi-step work.
 		if (status?.reason === "dynamic_growth") {
 			const line =
-				"[SWITCHMAN:WATERMARK] hard tier (dynamic growth): context is growing fast enough to reach the wrap-up boundary within a few turns — stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up now. " +
+				"[SWITCHMAN:WATERMARK] hard tier (dynamic growth): context is growing fast enough to reach the change-of-hands boundary within a few turns — stop broad reading (read/glob/grep are budget-limited this turn) and prepare the change of hands now: open no new ground, persist the task ledger under .dsh-switchman/ (done / not done, with file:line facts), and finish the step in progress — the task is not complete, a handover or a HANDOFF block carries it on. " +
 				"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
 			return foldUnavailable ? `${line} ${NO_FOLD_VALVE}` : line;
 		}
 		const line =
-			"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up. " +
+			"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and prepare the change of hands — open no new ground, persist the task ledger under .dsh-switchman/ (done / not done, with file:line facts), and finish the step in progress; the task is not complete, a handover or a HANDOFF block carries it on. " +
 			"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
 		return foldUnavailable ? `${line} ${NO_FOLD_VALVE}` : line;
 	}
 	// force: a dynamic verdict shares the fixed force wording verbatim — the
-	// mandatory wrap-up is identical, only the trigger reason differs.
-	const lines = ["[SWITCHMAN:WATERMARK] force tier: MANDATORY wrap-up now — produce the final answer from what you already hold."];
+	// mandatory change of hands is identical, only the trigger reason differs.
+	const lines = ["[SWITCHMAN:WATERMARK] force tier: MANDATORY change of hands now — end this turn promptly from what you already hold and state plainly which parts of the task are unfinished; the task is NOT complete because this line arrived."];
 	const phase = status?.phase;
 	if (phase === "backup") {
 		lines.push(`context handover running: writing the handover document…`);
@@ -569,8 +598,8 @@ function renderRootWatermark(level, status, { foldUnavailable = false } = {}) {
 	} else if (status?.autoHandover) {
 		lines.push(
 			status?.cooldown
-				? `automatic handover is cooling down; run /ctx-handover${status?.tool ? " or call the ctx_handover tool" : ""} to force one now.`
-				: `an automatic context handover (document + compaction + continuation) is armed and will fire at the next step boundary${status?.tool ? "; calling the ctx_handover tool triggers it immediately" : ""}.`,
+			? `automatic handover is cooling down; run /ctx-handover${status?.tool ? " or call the ctx_handover tool" : ""} to force one now.`
+			: `an automatic context handover (document + compaction + continuation) is armed and will fire at the next step boundary${status?.tool ? "; calling the ctx_handover tool triggers it immediately" : ""}; the continuation carries the unfinished part on.`,
 		);
 	} else {
 		lines.push(`run /ctx-handover${status?.tool ? " or call the ctx_handover tool" : ""} to trigger a manual context handover.`);
@@ -581,14 +610,87 @@ function renderRootWatermark(level, status, { foldUnavailable = false } = {}) {
 /** Subagent-session live line: the same tiers as the root line, directive
  * text only — no numbers (see the policy note above). Pausing never
  * applies to subagents (oc index.ts:187-190). */
-function renderSubWatermark(level) {
+function renderSubWatermark(level, { foldUnavailable = true } = {}) {
 	if (level === "ok") return "";
-	if (level === "soft") return "[SWITCHMAN:WATERMARK] soft tier: keep reads narrow and drop bulky raw output.";
-	if (level === "hard") return "[SWITCHMAN:WATERMARK] hard tier: stop broad reading; start wrapping toward the final summary.";
+	// Fold mode (2026-12-27): soft/hard stay silent — folding manages the
+	// child's context; only the force line (a HANDOFF) and the read-cap line
+	// can arrive. The ladder itself is the no-fold variant.
+	if (level === "soft") return foldUnavailable ? "[SWITCHMAN:WATERMARK] soft tier: keep reads narrow and drop bulky raw output." : "";
+	if (level === "hard") {
+		if (!foldUnavailable) return "";
+		return "[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and prepare the change of hands — open no new ground, finish the step in progress, and return with the HANDOFF block (completed / key findings (file:line) / remaining / next steps).";
+	}
 	return (
-		"[SWITCHMAN:WATERMARK] force tier: stop reading and return the final summary now.\n" +
-		"End the FINAL message with a HANDOFF block: completed / key findings (file:line) / remaining / next steps."
+		"[SWITCHMAN:WATERMARK] force tier: stop reading and change hands now — return the HANDOFF block; the task is NOT complete because this line arrived.\n" +
+		"End the FINAL message with a HANDOFF block: header '[SWITCHMAN:HANDOFF] status: partial' when any part of the task remains (else 'status: complete'), then completed / key findings (file:line) / remaining (one bullet per open item) / next steps."
 	);
+}
+
+/** Scaled subagent tiers for one session: root baseline, optional static
+ *  force override, then capped by the subagent's OWN model window (ratio ×
+ *  window), so a small-window child model gets proportionally earlier tiers
+ *  instead of inheriting tiers sized for the root model. Scaling can only
+ *  TIGHTEN (min), never loosen; soft/hard shrink by the same factor to
+ *  preserve tier spacing. Window resolution is async, so the render path
+ *  reads a primed cache and primes in the background on miss — first
+ *  renders fall back to the static tiers (fail-open). Shared by the live
+ *  line and the handoff-continuation resume verdict. */
+function subagentTiersFor(ctx, config, state, sessionId) {
+	const th = readThresholds(config);
+	const subForce = readBool(config.wmSubagentCap, true) ? readNumber(config.wmSubagentForceTokens, 0) : 0;
+	return scaleSubagentTiers(
+		subForce > 0 ? { ...th, force: subForce } : { ...th },
+		subagentWindowTokens(ctx, state, sessionId),
+		readNumber(config.wmSubagentWindowRatio, 0.75),
+	);
+}
+
+/** Default per-turn ceiling while a fold engine is active (2026-12-27):
+ *  estimated tokens of read/glob/grep results one turn may bring in before
+ *  further reads are refused and an overshooting result is cut. Sized to
+ *  leave a heavy multi-file turn (many 2-3k-token reads) room while
+ *  refusing bulk ingestion; bash is accounted but never gated, as in the
+ *  no-fold ladder. */
+const WM_FOLD_READ_CAP_TOKENS = 20000;
+
+/** Age limit for a child's context reading at the resume verdict: the
+ *  child has ended, so its last wire-domain sample is simply its last one. */
+const RESUME_SAMPLE_MAX_AGE_MS = 3_600_000;
+
+function renderReadCapTruncated(kept, tokens, cap) {
+	return (
+		`[SWITCHMAN:WATERMARK] read-cap: this turn's reads reached the per-turn guardrail (cap ${Math.round(cap)} tokens), so the result above was cut to ${Math.round(kept)} of its ${Math.round(tokens)} tokens.` +
+		" Read no further this turn — work from what you hold and read on in the next turn; folding manages the context, the cap only bounds one turn, never the task."
+	);
+}
+
+function renderReadCapDeny(used, cap) {
+	return (
+		`[SWITCHMAN:WATERMARK] read-cap: this turn's reads already reached the per-turn guardrail (used ${Math.round(used)} of ${Math.round(cap)} tokens).` +
+		" Read no further this turn — continue in the next turn; folding manages the context, the cap only bounds one turn, never the task."
+	);
+}
+
+/** Keep at most `allowanceTokens` (TOKENS_PER_CHAR estimate) of an accepted
+ *  tool result's text blocks, in order; non-text blocks pass untouched. */
+function truncateReadContent(content, allowanceTokens) {
+	let chars = Math.floor(allowanceTokens / TOKENS_PER_CHAR);
+	const out = [];
+	for (const block of content) {
+		if (block === null || typeof block !== "object" || block.type !== "text" || typeof block.text !== "string") {
+			out.push(block);
+			continue;
+		}
+		if (chars <= 0) continue;
+		if (block.text.length <= chars) {
+			chars -= block.text.length;
+			out.push(block);
+			continue;
+		}
+		out.push({ ...block, text: block.text.slice(0, chars) });
+		chars = 0;
+	}
+	return out;
 }
 
 /** Freshness TTL for resolved subagent model windows (same cadence as the
@@ -668,21 +770,11 @@ function renderWatermarkContext(ctx, config, state, agent) {
 		const { used, warm } = measureReading(ctx, agent);
 		if (used === null) return "";
 		if (!isRoot(ctx, agent)) {
-			// Subagent tiers: root baseline, optional static force override, then
-			// capped by the subagent's OWN model window (ratio × window), so a
-			// small-window child model gets proportionally earlier tiers instead
-			// of inheriting tiers sized for the root model. Scaling can only
-			// TIGHTEN (min), never loosen; soft/hard shrink by the same factor to
-			// preserve tier spacing. Window resolution is async, so the render
-			// path reads a primed cache and primes in the background on miss —
-			// first renders fall back to the static tiers (fail-open).
-			const subForce = readBool(config.wmSubagentCap, true) ? readNumber(config.wmSubagentForceTokens, 0) : 0;
-			const subTh = scaleSubagentTiers(
-				subForce > 0 ? { ...th, force: subForce } : { ...th },
-				subagentWindowTokens(ctx, state, sessionId),
-				readNumber(config.wmSubagentWindowRatio, 0.75),
-			);
-			return renderSubWatermark(levelOf(used, subTh));
+			const subTh = subagentTiersFor(ctx, config, state, sessionId);
+			// Fold mode (2026-12-27): soft/hard stay silent for a child too —
+			// folding manages its context — so only the force line (a
+			// HANDOFF) and the read-cap line can arrive.
+			return renderSubWatermark(levelOf(used, subTh), { foldUnavailable: foldUnavailableOf(config) });
 		}
 		// Soft-tier start-of-session baseline (see SOFT_HEADROOM_TOKENS): the
 		// first PROVIDER-ANCHORED (warm) root reading of a session is its
@@ -708,6 +800,10 @@ function renderWatermarkContext(ctx, config, state, agent) {
 		noteNoFoldLadder(ctx, config, state, sessionId);
 		if (level === "ok") return "";
 		if (state.paused.has(sessionId)) return PAUSED_LINE;
+		// Fold mode (2026-12-27): the root's soft/hard lines stay silent too —
+		// folding manages the context; only the force line (a handover) and
+		// the read-cap line can arrive (PROTOCOL_ROOT_TEXT).
+		if (!foldUnavailableOf(config) && level !== "force") return "";
 		const live = handoverOf(sessionId);
 		const elapsed = Date.now() - (state.lastHandover.get(sessionId) ?? 0);
 		return renderRootWatermark(level, {
@@ -813,7 +909,7 @@ function applyContextWatch(ctx, config) {
 		name: "switchman:watermark",
 		order: 10500,
 		interpolate: false,
-		text: (context) => (isRoot(ctx, context?.agent) ? rootProtocolText(config) : PROTOCOL_SUB_TEXT),
+		text: (context) => (isRoot(ctx, context?.agent) ? rootProtocolText(config) : subProtocolText(config)),
 	});
 	// Capability check first: on a host without the runtime-context API an
 	// optional chain would short-circuit silently — the live watermark line
@@ -835,6 +931,19 @@ function applyContextWatch(ctx, config) {
 			warn(`watermark context registration failed: ${error?.message ?? error}`);
 		}
 	}
+	// --- handoff continuation (2026-12-27) -----------------------------------
+	// Mechanical half of "handoff is not completion" (host/doctrine.js §2):
+	// tracks the partial HANDOFF blocks children return and keeps a
+	// [SWITCHMAN:HANDOFF] runtime line in the parent until it dispatches the
+	// continuation. Observe-only — nothing here starts or resumes a child.
+	applyHandoffContinuation(ctx, {
+		sessionIdOf,
+		foldUnavailableOf: () => foldUnavailableOf(config),
+		// Resume-verdict inputs: the child's last measured context (wire
+		// domain) against its own scaled soft tier.
+		contextTokensOf: (childId) => recentTrimPromptTokensOf(childId, RESUME_SAMPLE_MAX_AGE_MS),
+		softTierOf: (childId) => subagentTiersFor(ctx, config, state, childId).soft,
+	});
 
 	// --- C. handover execution: borrow the session's own /compact -----------
 	// The desktop profile provides compaction ONLY inside each preset's
@@ -1289,14 +1398,35 @@ function applyContextWatch(ctx, config) {
 		}
 	};
 
+	/** Fold-mode guardrail, post-execute (2026-12-27): an accepted
+	 *  read/glob/grep result that pushes the turn past wmFoldReadCapTokens is
+	 *  cut to the remaining room and the read-cap notice appended; the
+	 *  account drops the cut part (the model never sees it). Runs the
+	 *  pipeline first — same reason as the no-fold warning branch below. */
+	const foldReadCapAfter = (exec, result, entry, tokens, next) => {
+		const cap = readNumber(config.wmFoldReadCapTokens, WM_FOLD_READ_CAP_TOKENS);
+		const over = entry.used - cap;
+		if (!(over > 0) || !Array.isArray(result?.content)) return next();
+		const kept = Math.max(0, tokens - over);
+		entry.used -= over;
+		return (async () => {
+			const downstream = await next();
+			const base = downstream !== null && typeof downstream === "object" && downstream.kind === "accept" && Array.isArray(downstream.content) ? downstream : result;
+			return { kind: "accept", content: [...truncateReadContent(base.content, kept), { type: "text", text: renderReadCapTruncated(kept, tokens, cap) }] };
+		})();
+	};
+
 	// --- B+C. post-execute: account reads, cap-warn, trigger handover --------
 	ctx.on("tools/post-execute", (exec, result, next) => {
 		try {
 			maybeAutoHandover(exec?.agent);
 			const sessionId = sessionIdOf(exec?.agent);
 			if (sessionId !== null && ACCOUNT_TOOLS.has(exec?.name ?? "")) {
-				const entry = accountRead(state, sessionId, resultTokens(result));
+				const tokens = resultTokens(result);
+				const entry = accountRead(state, sessionId, tokens);
 				if (GATED_TOOLS.has(exec.name) && !state.paused.has(sessionId)) {
+					// Fold mode: the per-turn guardrail replaces the tier gate.
+					if (!foldUnavailableOf(config)) return foldReadCapAfter(exec, result, entry, tokens, next);
 					const budget = readNumber(config.wmReadBudgetTokens, 3500);
 					const ceiling = budget * CEILING_MULTIPLE;
 					const used = measureNow(ctx, exec.agent);
@@ -1344,6 +1474,16 @@ function applyContextWatch(ctx, config) {
 			if (!GATED_TOOLS.has(exec?.name ?? "")) return next();
 			const sessionId = sessionIdOf(exec?.agent);
 			if (sessionId === null || state.paused.has(sessionId)) return next();
+			// Fold mode (2026-12-27): a hard per-turn ceiling on
+			// read/glob/grep replaces the tier gate — folding manages the
+			// context, the cap only bounds one turn. Independent of
+			// wmDenyMode: past the cap a read is refused outright.
+			if (!foldUnavailableOf(config)) {
+				const cap = readNumber(config.wmFoldReadCapTokens, WM_FOLD_READ_CAP_TOKENS);
+				const used = turnUsed(state, sessionId);
+				if (used >= cap) return { kind: "deny", reason: renderReadCapDeny(used, cap) };
+				return next();
+			}
 			const budget = readNumber(config.wmReadBudgetTokens, 3500);
 			if (turnUsed(state, sessionId) < budget * CEILING_MULTIPLE) return next();
 			const used = measureNow(ctx, exec.agent);
@@ -1493,8 +1633,14 @@ export {
 	PROTOCOL_ROOT_TEXT,
 	rootProtocolText,
 	PROTOCOL_SUB_TEXT,
+	PROTOCOL_SUB_FOLD_TEXT,
+	subProtocolText,
 	renderRootWatermark,
 	renderSubWatermark,
+	renderReadCapTruncated,
+	renderReadCapDeny,
+	truncateReadContent,
+	WM_FOLD_READ_CAP_TOKENS,
 	recordSample,
 	readDynamicConfig,
 	noteCacheWindow,

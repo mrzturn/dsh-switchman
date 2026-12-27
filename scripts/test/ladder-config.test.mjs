@@ -57,6 +57,7 @@ function fullValues(overrides = {}) {
 		wmHardTokens: 120000,
 		wmForceTokens: 150000,
 		wmReadBudgetTokens: 3000,
+		wmFoldReadCapTokens: 20000,
 		wmSubagentForceTokens: 0,
 		wmSubagentWindowRatio: 0.75,
 		wmDynamicEnabled: false,
@@ -125,6 +126,8 @@ test("coerceValues round-trips every trim field the client page sends", () => {
 	assert.equal(coerced.trimLadderEnabled, true);
 	assert.equal(coerced.trimProtectTaskIntent, true);
 	assert.equal(coerced.trimCriticalRelief, true);
+	// The fold-mode per-turn read guardrail (handoff-continuation design).
+	assert.equal(coerced.wmFoldReadCapTokens, 20000);
 	// Named pins for the newer observation switches (structural round-trip
 	// alone would not catch a field dropped from fullValues).
 	assert.equal(coerced.wmCacheAdaptive, false);

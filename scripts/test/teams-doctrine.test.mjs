@@ -390,8 +390,10 @@ test("watermark lines answer pressure with narrower reads, never with a delegati
 		// (dynamic_cost, phase lines, …) cannot reintroduce one unnoticed.
 		assert.doesNotMatch(line, /\d/u, `${name} must be digit-free`);
 	}
-	// The protocol paraphrase describes the soft line as narrowing reads.
-	assert.match(PROTOCOL_ROOT_TEXT, /a soft line asks you to narrow the reads now/u);
+	// The no-fold protocol paraphrase describes the soft line as narrowing
+	// reads; the fold head promises that no soft or hard line arrives.
+	assert.match(PROTOCOL_ROOT_NO_FOLD_TEXT, /a soft line asks you to narrow the reads now/u);
+	assert.match(PROTOCOL_ROOT_TEXT, /no soft or hard line arrives while folding is active/u);
 	// The pressure response is the self-first one: narrow reads + persist.
 	assert.match(renderRootWatermark("soft", {}), /narrow the reads now/u);
 	assert.match(renderRootWatermark("soft", {}), /\.dsh-switchman\//u);
@@ -400,14 +402,16 @@ test("watermark lines answer pressure with narrower reads, never with a delegati
 
 // ---- 4d. fold-unavailable valve (2026-12-25) ----------------------------------
 
-test("fold-unavailable watermark copy: default bytes untouched, narrow valve only", () => {
+test("fold-unavailable watermark copy: the hard line prepares the change of hands, narrow valve only", () => {
 	const OFF = { foldUnavailable: true };
-	// Fold available (the default argument): the pre-valve bytes, pinned
-	// exactly — sessions with context trimming on must see zero diff.
+	// Fold available (the default argument): the soft line keeps its bytes;
+	// the hard line changed once on 2026-12-27 — pressure is a change of
+	// hands, never a wrap-up (handoff-continuation design), a sanctioned
+	// prefix invalidation (cache-safe design §4.1).
 	const SOFT =
 		"[SWITCHMAN:WATERMARK] soft tier: narrow the reads now — targeted ranges over whole files, conclusions persisted under .dsh-switchman/ — so folding stays cheap; delegate only bulk low-value ingestion whose raw output would bury the thread's key facts.";
 	const HARD =
-		"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and start wrapping up. " +
+		"[SWITCHMAN:WATERMARK] hard tier: stop broad reading (read/glob/grep are budget-limited this turn) and prepare the change of hands — open no new ground, persist the task ledger under .dsh-switchman/ (done / not done, with file:line facts), and finish the step in progress; the task is not complete, a handover or a HANDOFF block carries it on. " +
 		"If a fold or handover was committed within the last turn, this tier may reflect pre-fold pressure — the next turn carries the reduced history; do not re-verify with broad reads.";
 	assert.equal(renderRootWatermark("soft", {}), SOFT);
 	assert.equal(renderRootWatermark("hard", {}), HARD);
@@ -469,14 +473,15 @@ test("foldUnavailableOf: trimming off or measure-only means no fold engine", () 
 
 // ---- 4e. fold-unavailable head protocol (2026-12-25) --------------------------
 
-test("head protocol: fold-available bytes are the pre-2026-12-25 literal; the no-fold head names the real regime", () => {
-	// Golden: the fold head is composed from shared fragments — these bytes
-	// must equal the earlier literal exactly, so every trimming-on session
-	// keeps its prompt-cache prefix across the upgrade.
+test("head protocol: the fold head promises silent soft/hard lines; the no-fold head names the real regime", () => {
+	// Golden: the fold head is composed from shared fragments. Its bytes
+	// changed once on 2026-12-27 (handoff-continuation design: folding
+	// manages the context, so no tier limits reading and soft/hard stay
+	// silent) — a plugin upgrade is a sanctioned prefix invalidation.
 	assert.equal(
 		PROTOCOL_ROOT_TEXT,
-		"[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically (folding runs before you notice; a handover may run when needed). You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.\n" +
-			"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: a soft line asks you to narrow the reads now (targeted ranges over whole files, conclusions persisted) so folding stays cheap; a hard line says broad reading is budget-limited this turn and it is time to start wrapping up; a force line is a MANDATORY wrap-up — produce the final answer from what you already hold. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
+		"[SWITCHMAN:WATERMARK] protocol: this session's context is managed automatically (folding runs before you notice; a handover may run when needed), so no watermark tier limits what you read or write or ends the work — a line only decides where work changes hands. You will never receive token counts, percentages, or progress numbers — none exist in this protocol, and no pacing decision is yours to make from them.\n" +
+			"Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: no soft or hard line arrives while folding is active; a read-cap line says this turn's reads reached the per-turn guardrail and the read was cut or refused — read no further this turn, work from what you hold, and read on in the next turn; a force line is a MANDATORY change of hands — end this turn promptly from what you already hold and state plainly which parts of the task are unfinished; the handover carries the unfinished part on, and the task is NOT complete because this line arrived. /ctx-pause pauses every watermark enforcement (measurement continues), /ctx-resume restores it, /ctx-handover starts a handover immediately.",
 	);
 	const off = PROTOCOL_ROOT_NO_FOLD_TEXT;
 	// The fold head's two promises are exactly what goes false without a
@@ -488,7 +493,7 @@ test("head protocol: fold-available bytes are the pre-2026-12-25 literal; the no
 	// The hard clause only paraphrases the valve the hard line carries.
 	assert.match(off, /may additionally release a narrow carrying-cost dispatch of self-contained multi-step work/u);
 	// Shared sentences keep one source: no numbers, force line, commands.
-	for (const shared of ["You will never receive token counts", "a force line is a MANDATORY wrap-up", "/ctx-handover starts a handover immediately"]) {
+	for (const shared of ["You will never receive token counts", "a force line is a MANDATORY change of hands", "the task is NOT complete because this line arrived", "/ctx-handover starts a handover immediately"]) {
 		assert.ok(PROTOCOL_ROOT_TEXT.includes(shared), `fold head keeps: ${shared}`);
 		assert.ok(off.includes(shared), `no-fold head shares: ${shared}`);
 	}

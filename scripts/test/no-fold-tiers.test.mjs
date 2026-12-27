@@ -250,13 +250,16 @@ test("end to end: the same session reads soft, hard and force earlier with no fo
 	// hard moves to the derived line (90k) only under derivation
 	assert.equal(tierOf(derived.read(91000)), "hard", "derived hard line: hard");
 	assert.match(derived.read(91000), /self-contained subtask needing several tool steps/u, "the hard line carries the valve");
-	assert.equal(tierOf(folding.read(91000)), "soft", "fold engine: hard stays at 100k");
+	// With a fold engine no soft or hard line renders at all (2026-12-27
+	// handoff-continuation design): only the force line survives.
+	assert.equal(tierOf(folding.read(91000)), "ok", "fold engine: no soft or hard line while folding is active");
 	assert.equal(tierOf(raw.read(91000)), "soft", "inherit: hard stays at 100k");
 	// force moves to the derived line (180k) only under derivation
 	assert.equal(tierOf(derived.read(185000)), "force", "derived force line: force");
-	assert.equal(tierOf(folding.read(185000)), "hard", "fold engine: force stays at 200k");
+	assert.equal(tierOf(folding.read(185000)), "ok", "fold engine: force stays at 200k");
 	assert.equal(tierOf(raw.read(185000)), "hard", "inherit: force stays at 200k");
 	assert.equal(tierOf(raw.read(205000)), "force");
+	assert.equal(tierOf(folding.read(205000)), "force", "fold engine: the force line still renders");
 	// inherit restores the ladder, not the fold engine: its soft wording is
 	// still the no-fold wording, because nothing folds in that session either
 	assert.match(raw.read(85000), /nothing folds this context before the handover/u);

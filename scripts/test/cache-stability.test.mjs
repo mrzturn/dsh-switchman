@@ -58,6 +58,7 @@ const EXPECTED_ENTRIES = [
 	["switchman:constraints-live", 320],
 	["switchman:pool-feedback-live", 330],
 	["switchman:pool-differentiation-live", 340],
+	["switchman:handoff", 346],
 	["switchman:dispatch-route", 350],
 	["switchman:teams-hits", 360],
 	["switchman:lang-ask", 370],
@@ -151,7 +152,7 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	const host = fakeHost({ config, diffEntries: DIFF_ENTRIES });
 	host.mount();
 
-	// (a) one snapshot joins all eight entries, ordered 300..370, required.
+	// (a) one snapshot joins all nine entries, ordered 300..370, required.
 	assert.equal(host.contexts.length, EXPECTED_ENTRIES.length);
 	assert.deepEqual(
 		[...host.contexts].sort((a, b) => a.order - b.order).map((c) => [c.name, c.order]),

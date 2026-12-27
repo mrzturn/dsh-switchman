@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.19.0] — 2026-12-27
+
+### Added
+
+- **Handoff continuation: a subagent that returns at its watermark now hands the task over instead of ending it.** When a subagent exits at its force line with a `[SWITCHMAN:HANDOFF] status: partial` block, the parent's context carries a runtime line naming the child, the remainder, the progress count and the verdict; the doctrine makes the continuation a duty ("Handoff is not completion", "Continuation dispatch"), and the line carries the exact `[SWITCHMAN:HANDOFF] continue-from <id>` tag for the next dispatch — a fresh subagent by default, the same child via `child_message` only while folding is on and its context sits at or below its soft line. Three continuations in a row without the remainder shrinking turn the line into STOP: the parent asks the user instead of dispatching again, and a disobedient dispatch does not clear it. An unitemized `remaining` list counts as no progress (it cannot show a shrink; numbered items count wherever they sit — `remaining:` on its own line, behind a bullet marker or inline, as in `- remaining: 1) a 2) b`), a user turn restarts the count, and a dispatch DSH refuses leaves the reminder in place — it clears when the continuation child really starts, and a `child_message` clears it only once delivered (a refused delivery leaves it). A continuation child that ends in error re-opens the reminder on the last handoff. Every bound is explicit (64 parents, 32 lineages, 16 children per lineage, 16 pending items, 8 tags, 4 rendered lines; 30-minute reminders, 5-minute tags), every listener fails open, and eviction never removes a STOP line; the watermark lines themselves stay number-free — the handoff line may count.
+- **交接续派：子代理到水位返回时是换班，不是结束。** 子代理在 force 线带 `[SWITCHMAN:HANDOFF] status: partial` 退出时，父会话上下文出现一条实时行，写明子代理、剩余项、进度计数与续派判定；doctrine 新增 "Handoff is not completion" 与 "Continuation dispatch" 两条款，行内直接给出 `[SWITCHMAN:HANDOFF] continue-from <id>` 标签——默认续派新子代理，仅在折叠开启且该子代理上下文不高于其 soft 线时才用 `child_message` 续跑。连续 3 次续派剩余项没有缩减，该行变为 STOP：父会话转而询问用户，违规续派也不会清掉它。未分项的 `remaining` 列表算作无进展（它无法证明缩减；编号项写在哪里都算——`remaining:` 独占一行、带项目符号或行内均可，如 `- remaining: 1) a 2) b`）；用户回合后重新计数；被 DSH 拒绝的派发不会清掉提醒——续派子代理真正启动时才清除，`child_message` 则在送达成功后才清除（投递被拒就保留）。续派子代理出错时，提醒按最后一次交接重开。所有上界显式（64 个父会话、32 条谱系、每谱系 16 个子代理、16 条待办、8 个标签、最多渲染 4 行；提醒 30 分钟、标签 5 分钟），监听器全部 fail open，任何驱逐都不会移除 STOP 行；水位行本身仍不带数字——交接行可以计数。
+- **Fold-mode read cap** (`wmFoldReadCapTokens`, default `20000`): with context folding on, the subagent soft and hard lines stay silent (the fold engine manages context) and `read` / `glob` / `grep` results are capped per turn — an oversized result is cut with a notice in a second block, further reads are refused for the turn, `bash` is counted but never cut. Without a fold engine the cap is not applied.
+- **折叠模式读取上限**（`wmFoldReadCapTokens`，默认 `20000`）：上下文折叠开启时，子代理的 soft/hard 线保持静默（由折叠引擎管理上下文），`read` / `glob` / `grep` 结果按回合封顶——超限结果被截断并在第二块给出提示，本回合后续读取被拒，`bash` 只计数不截断。无折叠引擎时不应用该上限。
+
+### Changed
+
+- The hard and force watermark lines no longer say "start wrapping up" / "produce the final answer" — they say **change of hands**: write the HANDOFF block (the hard line asks for it to be recorded under `.dsh-switchman/` first). The root force line still triggers the automatic handover.
+- hard / force 水位线文案不再说 "start wrapping up" / "produce the final answer"，改为**换班**：写出 HANDOFF 块（hard 线要求先落账到 `.dsh-switchman/`）。根会话的 force 线仍触发自动交接。
+- **One-time prompt-cache miss at upgrade**: the doctrine §2 text and the subagent watermark heads changed, so each session's cached prefix invalidates once after the update.
+- **升级后一次性缓存失效**：doctrine §2 与子代理水位头文本变化，升级后每个会话的缓存前缀失效一次。
+
+### Fixed
+
+- `parseHandoff` could loop forever on a handoff text that began with the header at position 0 (`lastIndexOf` with a negative `fromIndex` clamps to 0) — caught by the new tests before release.
+- 内部评审修复：子代理结算消息触发的 inbox claim 不再清掉刚打开的提醒（只有用户回合清除）；标签队列、谱系子代理列表与 `childIndex` 均有上界。
+
 ## [1.18.0] — 2026-12-26
 
 ### Added

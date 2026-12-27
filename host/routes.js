@@ -136,6 +136,7 @@ const WM_BOUNDED_NUMBER_FIELDS = [
 	{ field: "wmHardTokens", min: 2000, max: 10000000, def: 100000 },
 	{ field: "wmForceTokens", min: 3000, max: 10000000, def: 200000 },
 	{ field: "wmReadBudgetTokens", min: 200, max: 10000000, def: 3500 },
+	{ field: "wmFoldReadCapTokens", min: 1000, max: 10000000, def: 20000 },
 	{ field: "wmSubagentForceTokens", min: 0, max: 10000000, def: 0 },
 	{ field: "wmSubagentWindowRatio", min: 0.1, max: 1, def: 0.75 },
 	// Dynamic watermark knobs (guide §4.3) — mirror host/config.js bounds.

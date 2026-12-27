@@ -228,6 +228,9 @@ test("render path: the first measurement is the baseline, a fold never lowers it
 	// Drive the real renderWatermarkContext through applyContextWatch with a
 	// mutable meter, so the start-of-session baseline is recorded exactly
 	// as in production (root path only).
+	// Since 2026-12-27 the soft/hard lines render only without a fold engine
+	// (handoff-continuation design), so the ladder tests run with trimming
+	// off and the raw ladder values (inherit keeps derive from moving hard).
 	const ROOT = { session: { id: "s-soft" } };
 	const contexts = [];
 	const ctx = {
@@ -245,6 +248,8 @@ test("render path: the first measurement is the baseline, a fold never lowers it
 		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
 	};
 	applyContextWatch(ctx, {
+		trimEnabled: false,
+		wmNoFoldTiers: "inherit",
 		wmDynamicEnabled: false,
 		wmAutoHandover: false,
 		wmSoftTokens: 80000,
@@ -310,6 +315,8 @@ test("cold start end to end: a fresh session stays silent through its opening ju
 		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
 	};
 	applyContextWatch(ctx, {
+		trimEnabled: false,
+		wmNoFoldTiers: "inherit",
 		wmDynamicEnabled: true,
 		wmDynamicTurnsExpected: 3,
 		wmAutoHandover: false,
@@ -365,6 +372,8 @@ test("cold readings still feed the fixed ladder", () => {
 		tokenMeter: { measure: () => ({ totalTokens: 0 }) },
 	};
 	applyContextWatch(ctx, {
+		trimEnabled: false,
+		wmNoFoldTiers: "inherit",
 		wmDynamicEnabled: true,
 		wmDynamicTurnsExpected: 3,
 		wmAutoHandover: false,
