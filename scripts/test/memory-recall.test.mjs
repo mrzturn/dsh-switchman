@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GLOBAL_PROJECT, MemoryStore } from "../../host/memory/store.js";
-import { MEMORY_LIVE_ORDER, MEMORY_ORDER, MEMORY_PROTOCOL, applyMemory, renderMemoryIndex } from "../../host/memory/recall.js";
+import { MEMORY_LIVE_ORDER, MEMORY_ORDER, MEMORY_PROTOCOL, applyMemory, renderMemoryIndex, renderMemoryLanguage } from "../../host/memory/recall.js";
 
 /** Config stub with the two fields recall reads. */
 const configOf = ({ enabled = true, max = 12 } = {}) => ({
@@ -147,6 +147,36 @@ test("a project without a root path is labelled with the cwd; an unresolvable cw
 		const payload = none.contexts[0].text(assembly("/repo"));
 		assert.ok(payload.startsWith("Memory index (global, 1/1):"), payload);
 		assert.deepEqual(touched, [], "an unresolvable cwd touches nothing");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("memory language: a set language opens the payload with one self-explanatory line, before the index and even with nothing filed; unset and auto add nothing", () => {
+	const root = tempRoot();
+	try {
+		const store = new MemoryStore({ root });
+		store.touchProject("proj-a", { path: "/repo", cwd: "/repo" });
+		const host = fakeHost();
+		applyMemory(host.ctx, configOf(), { store, resolveProject: () => ({ key: "proj-a", path: "/repo" }) });
+		assert.equal(host.contexts[0].text(assembly("/repo")), "", "nothing filed and no language: still no payload at all");
+		store.setMemoryLanguage(GLOBAL_PROJECT, "ja");
+		const inherited = host.contexts[0].text(assembly("/repo"));
+		assert.ok(inherited.startsWith("Memory language: Japanese — the user set Japanese for every project (the global memory setting),"), inherited);
+		store.save(GLOBAL_PROJECT, { name: "alpha", type: "user", description: "prefers concise answers", body: "x", status: "filed" });
+		const withIndex = host.contexts[0].text(assembly("/repo"));
+		assert.ok(withIndex.startsWith("Memory language: Japanese"), withIndex);
+		assert.ok(withIndex.includes("\n\nMemory index (proj-a + global, 1/1):"), withIndex);
+		store.setMemoryLanguage("proj-a", "auto");
+		assert.ok(host.contexts[0].text(assembly("/repo")).startsWith("Memory index ("), "auto at the project tier drops the line: the model decides");
+		store.setMemoryLanguage("proj-a", "de");
+		assert.ok(host.contexts[0].text(assembly("/repo")).startsWith("Memory language: German — the user set German for this project,"), "the project's own setting names the project");
+		const bare = fakeHost();
+		applyMemory(bare.ctx, configOf(), { store, resolveProject: () => null });
+		assert.ok(bare.contexts[0].text(assembly("/repo")).startsWith("Memory language: Japanese"), "a session without a usable cwd follows the global tier");
+		assert.equal(renderMemoryLanguage("", "global"), "");
+		assert.equal(renderMemoryLanguage("klingon", "project"), "", "an unknown code renders nothing");
+		assert.equal(/[\u3400-\u9fff]/.test(renderMemoryLanguage("zh-hans", "project")), false, "the injected line names the language in English");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

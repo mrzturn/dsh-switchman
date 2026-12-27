@@ -487,10 +487,26 @@
 		// also ends in `projects`, and the fetch mock keys by path suffix.
 		'memory/projects': {
 			projects: [
-				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '', global: true },
-				{ key: 'demo-project-0123456789abcdef', path: '/home/demo/project', lastCwd: '/home/demo/project', lastSeenAt: '2026-12-25T12:00:00+08:00', global: false },
+				// Shape of GET memory/projects (host/memory/routes.js): every row
+				// carries its inbox count and the memory-language fields.
+				// `registered` is the host's word on whether the row takes a
+				// memory-language setting (false: a folder the registry does not know).
+				{ key: 'global', path: '', lastCwd: '', lastSeenAt: '', registered: true, global: true, inbox: 0, memoryLanguage: 'en', effectiveLanguage: 'en' },
+				{
+					key: 'demo-project-0123456789abcdef',
+					path: '/home/demo/project',
+					lastCwd: '/home/demo/project',
+					lastSeenAt: '2026-12-25T12:00:00+08:00',
+					registered: true,
+					global: false,
+					inbox: 2,
+					memoryLanguage: '',
+					effectiveLanguage: 'en',
+				},
 			],
 		},
+		// GET | PUT memory/language: the stored setting and the one it resolves to.
+		'memory/language': { project: 'demo-project-0123456789abcdef', memoryLanguage: '', effectiveLanguage: 'en' },
 		// Project folders: the demo workspace with one read-only related folder
 		// and one DSH-native (0.4) resource.
 		projects: {
@@ -517,7 +533,9 @@
 		const resourcePath = String(url).split('?')[0];
 		const resource = /\/memory\/projects$/.test(resourcePath)
 			? 'memory/projects'
-			: resourcePath.split('/').pop();
+			: /\/memory\/language$/.test(resourcePath)
+				? 'memory/language'
+				: resourcePath.split('/').pop();
 		const own = Object.prototype.hasOwnProperty.call(ROUTES, resource);
 		const body = own ? ROUTES[resource] : {};
 		return { ok: true, status: 200, json: async () => body };

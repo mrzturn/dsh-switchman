@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 格式参照 Keep a Changelog;版本遵循语义化版本。
 
+## [1.20.0] — 2026-12-27
+
+### Added
+
+- **Memory manager: to-file counts on the project picker.** Every row of the Global / project dropdown ends with its number of entries still waiting to be filed (`inbox` on the `memory/projects` rows, composed by the route from the same `!isFiled` predicate the views use); the client reloads the project list after every write, so the counts follow file / unfile / forget / restore / create.
+- **记忆管理器：项目下拉显示待收纳数量。** 「全局 / 项目」下拉的每一行末尾显示该层尚未收纳的条目数（`memory/projects` 每行的 `inbox`，由路由按视图使用的同一个 `!isFiled` 判定拼装）；客户端在每次写入后重拉项目列表，收纳 / 取消收纳 / 遗忘 / 恢复 / 新建之后数量随之更新。
+- **A pending alert at the picker.** While any project has to-file entries, a status pill under the picker states the project count and the entry total — across projects, not only the open one — with a **Handle** button that switches to the to-file view of a pending project.
+- **项目选择器处的待处理提示。** 任一项目存在待收纳记忆时，选择器下方出现状态提示条：项目数与条目总数（跨项目统计，不限于当前打开的项目），并提供「去处理」按钮一键切到待收纳项目的待收纳视图。
+- **Memory language (global default, per-project override).** A new selector beside the project picker sets the language new memory entries are written in: a global default, which a project may override (`inherit` by default), `auto` = the model decides (overriding an inherited global setting), or one of a closed whitelist of ten languages (endonyms shown, codes stored — never free text). The resolved language is one line of the tail context `switchman:memory-index` (`Memory language: Japanese — the user set Japanese for this project, so write every memory entry's description and body in Japanese; the entry name stays an ASCII slug.`); unset → no line, exactly as before; the static head section is untouched. Stored in `meta.json` (`projects[key].memoryLanguage`, the global tier under the reserved key `projects.global`) as a preference — no CAS stamp, the last write wins — through `GET` / `PUT /api/dsh-switchman/memory/language`.
+- **记忆语言（全局默认、单项目覆盖）。** 项目下拉旁新增语言选择器，设定新写入记忆条目所用的语言：全局默认，单项目可覆盖（默认 `inherit`）、`auto` = 由模型决定（覆盖继承来的全局设置）、或封闭白名单中的十种语言之一（显示本名、存储代码，不接受自由文本）。解析出的语言作为尾部上下文 `switchman:memory-index` 的一行注入（`Memory language: Japanese — the user set Japanese for this project, so write every memory entry's description and body in Japanese; the entry name stays an ASCII slug.`）；未设置时不加任何行，行为与之前一致；头部静态段不动。存储在 `meta.json`（`projects[key].memoryLanguage`，全局层位于保留键 `projects.global`），是偏好而非内容——不带 CAS 戳、后写覆盖——通过 `GET` / `PUT /api/dsh-switchman/memory/language` 读写。
+- **Unsaved-changes dot on the sidebar entry.** The **Switchman** row in the sidebar navigation shows a red dot while the settings page holds unsaved changes (the `sidebar.panellist.trailing` slot, registered with the panel's own id; decorative and non-interactive by contract). The flag is the union over every mounted instance of the settings page, which can be mounted up to three times.
+- **侧栏入口的未保存红点。** 设置页有未保存改动时，侧栏「调度中心」入口显示红点（`sidebar.panellist.trailing` 槽位，以面板自身 id 注册；按契约为装饰性、不可交互）。脏标记取所有已挂载设置页实例的并集——该页最多同时挂载三份。
+
+### Changed
+
+- **Fold-mode read cap is a per-result cut, no longer a per-turn account.** In 1.19.0 `wmFoldReadCapTokens` (default `20000`) accumulated over one turn and refused every later read of the turn once crossed, so a long task stopped and waited for the user's next turn. Now one result over the cap is cut to the cap and followed by a notice that spells out the next `offset` / `limit` (`readProgressOf`: the last line shown, so a half-cut line is read whole); nothing is refused up front or later in the turn — "the cap shapes one result, never the turn or the task". The two protocol heads and the setting's label / help in all 11 dictionaries say the same. The offset advice never points back at a line the model already has (a read without an `offset` starts at line 1; a first line that alone fills the cut gets no offset advice), a cut never ends on half a surrogate pair, a `block` or a value replacement from a later post-execute handler is handed back untouched, and a cut that throws fails open — the whole result reaches the model and the account takes the cut part back.
+- **折叠模式读取上限改为单次结果截断，不再是每轮累计。** 1.19.0 的 `wmFoldReadCapTokens`（默认 `20000`）按一轮累计，一旦超限本轮后续所有读取都被拒，长任务被迫停下等用户下一轮。现在单个结果超限即截到上限，并在提示里给出下一步的 `offset` / `limit`（`readProgressOf` 取已显示的最后一行，被截半的行会整行重读）；事前不拒绝、本轮后续也不拒绝——"上限只塑造一个结果，从不停下这一轮或任务"。两个协议头与 11 个字典里该项的标签 / 说明同步更新。offset 建议不会把模型指回它已经读过的行（未带 `offset` 的读取从第 1 行开始；首行独自撑满截断时不给 offset 建议）；截断不会切在代理对中间；下游 post-execute 处理器给出的 `block` 或值替换原样放行；截断步骤抛错时开放失败——整份结果照常到达模型，账目把截掉的部分记回。
+
+### Fixed
+
+- **A session without a working directory lost its whole memory payload.** The tail context threw on `normalizeProjectKey(null)` and its fail-open path turned that into an empty index; such a session now resolves to the global tier (`tierKeyOf`).
+- **无工作目录的会话丢失整份记忆载荷。** 尾部上下文在 `normalizeProjectKey(null)` 处抛错，fail-open 路径把它变成空索引；此类会话现在回退到全局层（`tierKeyOf`）。
+- **Memory manager head row: the picker labels no longer break into two lines** in a narrow or CJK layout (`white-space: nowrap` on both labels); the pending alert text is count-neutral in the seven European dictionaries ("To file: 2 entries in 1 project(s)").
+- **记忆管理器头部行：选择器标签不再在窄屏 / CJK 下折成两行**（两个标签加 `white-space: nowrap`）；待处理提示在七个西方语言字典里改为与单复数无关的句式（"To file: 2 entries in 1 project(s)"）。
+- **Both watermark tool middlewares run the pipeline exactly once.** `tools/post-execute` and `tools/pre-execute` made their decision inside their `try` and called `next()` there as well; a downstream handler throwing synchronously was caught, and the pipeline ran a second time. The decision is now made inside the `try`, `next()` is called exactly once outside it, and a downstream throw propagates to the host as it expects.
+- **两个水位线工具中间件管线恰好跑一次。** `tools/post-execute` 与 `tools/pre-execute` 过去在 `try` 内做决定、也在 `try` 内调用 `next()`；下游处理器同步抛错时被捕获，管线会再跑一遍。现在决定在 `try` 内做出，`next()` 在其外恰好调用一次，下游抛错按宿主预期向上传播。
+- **Memory language picker only where the setting can be written.** A project listed from its folder alone (`meta.json` has no row for it — `registered: false` on the `memory/projects` rows) takes no memory-language setting: the host refuses the write with `INVALID_PROJECT` 400 instead of creating a registry row shown as a bare key, and the picker is hidden there, as it is on a host older than 1.20.0.
+- **记忆语言选择器只在可写入处显示。** 仅有目录、`meta.json` 没有登记行的项目（`memory/projects` 行上 `registered: false`）不接受记忆语言设置：宿主以 `INVALID_PROJECT` 400 拒绝写入，而不是写出一条显示为裸 key 的登记行；此类行与 1.20.0 之前的宿主一样不显示选择器。
+- **zh-TW dictionary: nine 1.20.0 keys were Simplified Chinese.** They are Traditional now, and `scripts/test/i18n-zh-tw.test.mjs` refuses simplified-only characters inside the zh-TW dictionary.
+- **zh-TW 字典：1.20.0 的九个键误为简体。** 已改为繁体，并新增 `scripts/test/i18n-zh-tw.test.mjs` 拒绝 zh-TW 字典中出现简体专属字符。
+
 ## [1.19.0] — 2026-12-27
 
 ### Added

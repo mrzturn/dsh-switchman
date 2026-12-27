@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { MEMORY_LANGUAGES } from "../../host/memory/store.js";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const source = readFileSync(join(ROOT, "client.js"), "utf8");
@@ -208,4 +209,60 @@ test("the create form opens on request, files the new memory and folds again", (
 	assert.match(manager, /setDraft\(\{ name: '', type: 'project', description: '', body: '' \}\);\s*setCreating\(false\);\s*switchView\('filed'\);/);
 	assert.match(manager, /function cancelCreate\(\) \{\s*setCreating\(false\);\s*setFormError\(''\);\s*\}/);
 	assert.match(manager, /button\(t\('memoryBtnCancel'\), \(\) => cancelCreate\(\)\)/);
+});
+
+test("the picker shows each tier's inbox count, flags pending entries beside it, and sets the memory language through the language route", () => {
+	const manager = bodyOf("MemoryManager");
+	// The counts ride the project list: the first load reports its failure,
+	// every later reload refetches the list and keeps the rows shown.
+	assert.match(manager, /async function loadProjects\(first = false\)/);
+	assert.match(manager, /if \(first\) setLoadState\('ready'\);/);
+	assert.match(manager, /accept\(reply\.value\);\s*\/\/[^\n]*\n\s*loadProjects\(\);/);
+	// An option label is the row's path, then its pending count.
+	assert.match(manager, /function projectOption\(row\)/);
+	assert.match(manager, /Number\.isInteger\(row\.inbox\) && row\.inbox > 0 \? `\$\{label\} · \$\{t\('memoryProjectInboxCount', \{ count: row\.inbox \}\)\}` : label/);
+	// The alert is a status region beside the picker; it opens the inbox of
+	// the tier shown when that one has pending entries, else the first that has.
+	assert.match(manager, /role: 'status', style: MEMORY_STYLE\.pending, 'data-dsh-switchman': 'memory-inbox-alert'/);
+	assert.match(manager, /t\('memoryInboxAlert', \{ count: pendingTotal, projects: pending\.length \}\)/);
+	assert.match(manager, /const target = pending\.find\(\(row\) => row\.key === project\) \?\? pending\[0\];/);
+	assert.match(manager, /if \(target\.key !== project\) switchProject\(target\.key\);\s*setView\('inbox'\);/);
+	assert.match(manager, /languagePicker,\s*pendingAlert,\s*h\('span', \{ style: MCP_STYLE\.fill \}\),/);
+	// Language: one PUT to the language route carries the option value; the
+	// global row sets the default, a project row inherits, overrides or sets its own.
+	assert.match(manager, /write\(api\.put\(`memory\/language\?project=\$\{enc\(project\)\}`, \{ language: event\.target\.value \}\), 'language', t\('memoryLanguageSaved'\)\);/);
+	assert.match(manager, /isGlobal \? null : languageOption\('inherit', inheritLabel\)/);
+	// A host older than 1.20.0 ships no field and no route: the picker hides
+	// instead of offering a choice whose every write fails.
+	assert.match(manager, /const languageSupported = typeof globalRow\?\.memoryLanguage === 'string';/);
+	// A project the host has no registry row for (`registered: false`) takes
+	// no setting: the host refuses the write, so no picker is offered there.
+	assert.match(manager, /const languageWritable = projectRow !== null && projectRow\.registered === true;/);
+	assert.match(manager, /!languageWritable \|\| !languageSupported\s*\n\s*\? null/, 'the picker is hidden without the host field or a registered project');
+	assert.match(manager, /languageOption\(isGlobal \? '' : 'auto', isGlobal \? t\('memoryLanguageAuto'\) : t\('memoryLanguageAutoOverride'\)\)/);
+	// The whitelist is the host's: the picker spells exactly its codes.
+	const at = source.indexOf("const LANGUAGE_ENDONYMS = Object.freeze({");
+	assert.notEqual(at, -1, "the endonym table exists");
+	const table = source.slice(at, source.indexOf("});", at));
+	const codes = [...table.matchAll(/^\t\t\t'?([\w-]+)'?: /gm)].map((match) => match[1]);
+	assert.deepEqual(codes, Object.keys(MEMORY_LANGUAGES));
+});
+
+test("the sidebar entry dot reads a module-level union of the mounted settings pages' unsaved state", () => {
+	const page = bodyOf("SwitchmanSettingsPage");
+	assert.match(page, /const dirtyToken = React\.useState\(nextPanelDirtyToken\)\[0\];/);
+	assert.match(page, /usePublishPanelDirty\(dirtyToken, Object\.values\(tabDirty\)\.some\(Boolean\)\);/);
+	// Every instance owns a token and withdraws it on unmount, so three
+	// mounts never overwrite one another.
+	assert.match(source, /function usePublishPanelDirty\(token, dirty\) \{\s*React\.useEffect\(\(\) => \{\s*publishPanelDirty\(token, dirty\);\s*return \(\) => publishPanelDirty\(token, false\);/);
+	const dot = bodyOf("SwitchmanPanelUnsavedDot");
+	assert.match(dot, /React\.useSyncExternalStore\(subscribePanelDirty, panelDirtySnapshot\)/);
+	assert.match(dot, /if \(!dirty\) return null;/);
+	assert.match(dot, /'aria-hidden': 'true'/);
+	assert.match(dot, /t\('tabUnsaved'\)/);
+	// Registered under the panel's id, like the icon; the row stays the shell's.
+	assert.match(
+		source,
+		/ctx\.slots\.inject\('sidebar\.panellist\.trailing', \(\) =>\s*ctx\.slots\.register\(\s*\{\s*name: 'sidebar\.panellist\.trailing',\s*id: 'dsh-switchman',\s*locale: NS,\s*\},\s*\(kit\) => h\(SwitchmanPanelUnsavedDot, \{ \.\.\.kit, t \}\),/,
+	);
 });

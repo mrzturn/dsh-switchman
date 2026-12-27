@@ -17,6 +17,7 @@ import {
 	formatDocument,
 	formatTimestamp,
 	indexLine,
+	normalizeMemoryLanguage,
 	parseDocument,
 	projectKeyFor,
 	rankEntries,
@@ -160,11 +161,54 @@ test("save writes the flat frontmatter, the index, and the registry; an agent wr
 		store.touchProject("demo-0123456789abcdef", { path: "/code/demo", cwd: "/code/demo/src" });
 		const projects = store.listProjects();
 		assert.equal(projects.length, 2);
-		assert.deepEqual(projects[0], { key: GLOBAL_PROJECT, path: "", lastCwd: "", lastSeenAt: "", global: true });
+		assert.deepEqual(projects[0], { key: GLOBAL_PROJECT, path: "", lastCwd: "", lastSeenAt: "", registered: true, global: true, memoryLanguage: "", effectiveLanguage: "" });
 		assert.equal(projects[1].key, "demo-0123456789abcdef");
 		assert.equal(projects[1].path, "/code/demo");
 		assert.equal(projects[1].lastCwd, "/code/demo/src");
 		assert.notEqual(projects[1].lastSeenAt, "");
+		assert.equal(projects[1].registered, true, "a project the registry knows takes a memory-language setting");
+		// A folder without a registry row (entries saved by a caller naming the
+		// project) is listed for those entries, but takes no setting.
+		mkdirSync(store.resolvePath("projects", "folder-only-0123456789abcdef"), { recursive: true });
+		const listed = store.listProjects().find((row) => row.key === "folder-only-0123456789abcdef");
+		assert.deepEqual(listed, { key: "folder-only-0123456789abcdef", path: "", lastCwd: "", lastSeenAt: "", registered: false, global: false, memoryLanguage: "", effectiveLanguage: "" }, "a folder-only tier is listed last, unregistered");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("memory language: a tier's setting resolves through inherit and auto, survives a registry rebuild, refuses an unknown code; countInbox counts the pending entries", () => {
+	const root = tempRoot();
+	try {
+		const store = new MemoryStore({ root, now: clock() });
+		assert.equal(store.memoryLanguageSetting("demo"), "", "unset by default");
+		assert.equal(store.memoryLanguageOf("demo"), "", "unset = the model decides");
+		store.setMemoryLanguage(GLOBAL_PROJECT, "ja");
+		assert.equal(store.memoryLanguageOf("demo"), "ja", "a project follows the global tier");
+		assert.equal(store.memoryLanguageOf(null), "ja", "a session without a usable cwd reads the global tier");
+		store.touchProject("demo", { path: "/code/demo", cwd: "/code/demo" });
+		store.setMemoryLanguage("demo", "auto");
+		assert.equal(store.memoryLanguageSetting("demo"), "auto");
+		assert.equal(store.memoryLanguageOf("demo"), "", "auto overrides the global tier: the model decides");
+		store.touchProject("demo", { path: "/code/demo", cwd: "/code/demo/sub" });
+		assert.equal(store.memoryLanguageSetting("demo"), "auto", "a registry rebuild carries the setting over");
+		assert.deepEqual(store.setMemoryLanguage("demo", "ko"), { memoryLanguage: "ko", effectiveLanguage: "ko" }, "the project's own setting wins");
+		assert.equal(store.memoryLanguageOf(GLOBAL_PROJECT), "ja", "and leaves the global tier alone");
+		store.setMemoryLanguage("demo", "inherit");
+		assert.equal(store.memoryLanguageOf("demo"), "ja", "inherit follows the global tier again");
+		assert.equal(store.readMeta().projects.demo.memoryLanguage, undefined, "an unset tier stores no field");
+		assert.equal(store.readMeta().projects[GLOBAL_PROJECT].memoryLanguage, "ja", "the global tier keeps its record under the reserved key");
+		assert.equal(normalizeMemoryLanguage("zh-hans"), "zh-hans");
+		assert.equal(normalizeMemoryLanguage("inherit"), "", "inherit and blank both mean unset");
+		assert.throws(() => store.setMemoryLanguage("demo", "klingon"), (err) => err instanceof MemoryError && err.code === "INVALID_LANGUAGE" && err.status === 400);
+		assert.throws(() => normalizeMemoryLanguage("Klingon"), (err) => err.code === "INVALID_LANGUAGE", "the whitelist is exact");
+		assert.throws(() => store.setMemoryLanguage("ghost", "ja"), (err) => err instanceof MemoryError && err.code === "INVALID_PROJECT" && err.status === 400, "an unknown project gets no phantom row");
+		assert.equal(store.readMeta().projects.ghost, undefined, "the refusal writes nothing");
+		assert.equal(store.countInbox("demo"), 0);
+		store.save("demo", { name: "pending", type: "project", description: "waits" });
+		store.save("demo", { name: "kept", type: "project", description: "filed", origin: "user" });
+		assert.equal(store.countInbox("demo"), 1, "only the inbox entry counts");
+		assert.equal(store.countInbox("nowhere"), 0, "an unknown tier has nothing pending");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

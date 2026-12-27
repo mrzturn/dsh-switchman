@@ -1182,8 +1182,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: '达到后建议写交接文档并压缩（可设为自动）。',
 				wmReadBudgetLabel: '单次读取预算',
 				wmReadBudgetHelp: '每次读取的 token 预算；每轮上限为其两倍。',
-				wmFoldReadCapLabel: '裁剪模式单轮读取上限',
-				wmFoldReadCapHelp: '开启上下文裁剪时，每轮 read/glob/grep 结果的硬上限（token）：超出部分被截断，本轮内后续读取被拒绝，下一轮恢复。默认 20000。',
+				wmFoldReadCapLabel: '裁剪模式单次读取上限',
+				wmFoldReadCapHelp: '开启上下文裁剪时，单次 read/glob/grep 结果的上限（token）：超出的结果只保留前一部分，并提示用更小的范围（下一个 offset/limit 或更窄的查询）在同一轮内继续读取；不会拒绝后续读取。默认 20000。',
 				wmNumberInvalid: '请输入不小于 {min} 的整数。',
 				wmNumberInvalidMax: '请输入 {min} 到 {max} 之间的数。',
 				wmOrderInvalid: '三档水位需严格递增：soft < hard < force。',
@@ -1455,6 +1455,15 @@ window.__ModuleLoader__.load({
 					'浏览、编辑、收纳或遗忘某一项目的记忆。已收纳的条目会注入模型；待收纳的已保存但不注入，收纳后生效，或后续会话再次保存同一记忆时自动收纳；遗忘的进「回收站」。勾选多条可批量处理。改动立即保存，不经页面级保存栏。',
 				memoryProjectLabel: '项目',
 				memoryProjectGlobal: '全局',
+				memoryProjectInboxCount: '{count} 条待收纳',
+				memoryInboxAlert: '{projects} 个项目共 {count} 条记忆待收纳，收纳后才会注入提示词',
+				memoryInboxHandle: '去处理',
+				memoryLanguageLabel: '记忆语言',
+				memoryLanguageAuto: '由模型决定',
+				memoryLanguageAutoOverride: '由模型决定（覆盖全局设置）',
+				memoryLanguageInherit: '跟随全局设置',
+				memoryLanguageSaved: '记忆语言已保存，下一次回复起生效',
+				memoryLanguageHelp: '新写入的记忆条目的描述与正文使用该语言；未设置时由模型决定，项目设置优先于全局设置。',
 				memoryBtnRefresh: '刷新',
 				memoryTrashTitle: '回收站',
 				memoryLoading: '正在加载记忆…',
@@ -1775,8 +1784,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Past this, write the handover doc and compact (can be automatic).',
 				wmReadBudgetLabel: 'Read budget',
 				wmReadBudgetHelp: 'Token budget per read; each round caps at twice this.',
-				wmFoldReadCapLabel: 'Trim-mode per-turn read cap',
-				wmFoldReadCapHelp: 'Hard per-turn ceiling in tokens on read/glob/grep results while context trimming is active: an overshooting result is cut and further reads are refused until the next turn. Default 20000.',
+				wmFoldReadCapLabel: 'Trim-mode per-read cap',
+				wmFoldReadCapHelp: 'Ceiling in tokens on one read/glob/grep result while context trimming is active: an overshooting result keeps its first part and is told where to go on (the next offset and limit, or a narrower query) in the same turn; nothing is refused. Default 20000.',
 				wmNumberInvalid: 'Enter a whole number of {min} or more.',
 				wmNumberInvalidMax: 'Enter a number between {min} and {max}.',
 				wmOrderInvalid: 'The three tiers must strictly ascend: soft < hard < force.',
@@ -2048,6 +2057,15 @@ window.__ModuleLoader__.load({
 					'Browse, edit, file or forget the memories of one project. Filed entries are injected into the model; To file entries are stored but not injected until they are filed, or until a later session saves one of them again; forgotten ones sit in the Recycle bin. Tick several to handle them at once. Changes save at once; they do not go through the page-level save bar.',
 				memoryProjectLabel: 'Project',
 				memoryProjectGlobal: 'Global',
+				memoryProjectInboxCount: '{count} to file',
+				memoryInboxAlert: 'To file: {count} entries in {projects} project(s) — only filed memories reach the prompt',
+				memoryInboxHandle: 'Handle now',
+				memoryLanguageLabel: 'Memory language',
+				memoryLanguageAuto: 'Model decides',
+				memoryLanguageAutoOverride: 'Model decides (overrides the global setting)',
+				memoryLanguageInherit: 'Follow the global setting',
+				memoryLanguageSaved: 'Memory language saved; it applies from the next reply on',
+				memoryLanguageHelp: 'New memory entries are written in this language. Unset means the model decides; a project’s setting wins over the global one.',
 				memoryBtnRefresh: 'Refresh',
 				memoryTrashTitle: 'Recycle bin',
 				memoryLoading: 'Loading memories…',
@@ -2379,8 +2397,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: '達到後建議寫交接文件並壓縮（可設為自動）。',
 				wmReadBudgetLabel: '單次讀取預算',
 				wmReadBudgetHelp: '每次讀取的 token 預算；每輪上限為其兩倍。',
-				wmFoldReadCapLabel: '裁剪模式單輪讀取上限',
-				wmFoldReadCapHelp: '開啟內容裁剪時，每輪 read/glob/grep 結果的硬上限（token）：超出部分被截斷，本輪內後續讀取被拒絕，下一輪恢復。預設 20000。',
+				wmFoldReadCapLabel: '裁剪模式單次讀取上限',
+				wmFoldReadCapHelp: '開啟內容裁剪時，單次 read/glob/grep 結果的上限（token）：超出的結果只保留前一部分，並提示用更小的範圍（下一個 offset/limit 或更窄的查詢）在同一輪內繼續讀取；不會拒絕後續讀取。預設 20000。',
 				wmNumberInvalid: '請輸入不小於 {min} 的整數。',
 				wmNumberInvalidMax: '請輸入 {min} 到 {max} 之間的數。',
 				wmOrderInvalid: '三檔水位需嚴格遞增：soft < hard < force。',
@@ -2598,6 +2616,15 @@ window.__ModuleLoader__.load({
 					'瀏覽、編輯、歸檔或遺忘某一專案的記憶。已歸檔的條目會注入模型；待歸檔的已儲存但不注入，歸檔後生效，或後續會話再次儲存同一記憶時自動歸檔；遺忘的進「回收站」。勾選多則可批次處理。改動立即儲存，不經頁面級儲存列。',
 				memoryProjectLabel: '專案',
 				memoryProjectGlobal: '全域',
+				memoryProjectInboxCount: '{count} 條待歸檔',
+				memoryInboxAlert: '{projects} 個專案共 {count} 則記憶待歸檔，歸檔後才會注入提示詞',
+				memoryInboxHandle: '前往處理',
+				memoryLanguageLabel: '記憶語言',
+				memoryLanguageAuto: '由模型決定',
+				memoryLanguageAutoOverride: '由模型決定（覆寫全域設定）',
+				memoryLanguageInherit: '跟隨全域設定',
+				memoryLanguageSaved: '記憶語言已儲存，下一次回覆起生效',
+				memoryLanguageHelp: '新寫入的記憶條目的描述與內文使用該語言；未設定時由模型決定，專案設定優先於全域設定。',
 				memoryBtnRefresh: '重新整理',
 				memoryTrashTitle: '回收站',
 				memoryLoading: '正在載入記憶…',
@@ -2950,8 +2977,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: '超えると引き継ぎ文書の作成と圧縮が推奨されます（自動化可能）。',
 				wmReadBudgetLabel: '読み取り予算',
 				wmReadBudgetHelp: '1 回の読み取りあたりの token 予算です。各ラウンドの上限はその 2 倍です。',
-				wmFoldReadCapLabel: 'トリムモードの 1 ターン読み取り上限',
-				wmFoldReadCapHelp: 'コンテキストのトリムが有効な間の、1 ターンあたりの read/glob/grep 結果の上限（トークン）です。超過分は切り詰められ、次のターンまでそれ以上の読み取りは拒否されます。既定 20000。',
+				wmFoldReadCapLabel: 'トリムモードの 1 回あたり読み取り上限',
+				wmFoldReadCapHelp: 'コンテキストのトリムが有効な間の、1 回の read/glob/grep 結果の上限（トークン）です。超えた結果は前半だけを残し、同じターン内でより小さい範囲（次の offset と limit、またはより狭いクエリ）から読み続けるよう案内します。読み取りが拒否されることはありません。既定 20000。',
 				wmNumberInvalid: '{min} 以上の整数を入力してください。',
 				wmNumberInvalidMax: '{min} から {max} の間の数値を入力してください。',
 				wmOrderInvalid: '3 段階の水位は厳密に昇順にしてください：soft < hard < force。',
@@ -3169,6 +3196,15 @@ window.__ModuleLoader__.load({
 					'あるプロジェクトのメモリを閲覧・編集・整理・忘却します。整理済みの項目はモデルに注入されます。整理待ちの項目は保存されますが注入されず、整理するか、後のセッションで同じ項目が再度保存されると整理済みになります。忘却したものは「ゴミ箱」に入ります。複数選択して一括処理できます。変更は即時に保存され、ページ単位の保存バーは使いません。',
 				memoryProjectLabel: 'プロジェクト',
 				memoryProjectGlobal: 'グローバル',
+				memoryProjectInboxCount: '未整理 {count} 件',
+				memoryInboxAlert: '{projects} プロジェクトに未整理のメモリ {count} 件 — 整理したものだけがプロンプトに入ります',
+				memoryInboxHandle: '整理する',
+				memoryLanguageLabel: 'メモリの言語',
+				memoryLanguageAuto: 'モデルに任せる',
+				memoryLanguageAutoOverride: 'モデルに任せる（グローバル設定を上書き）',
+				memoryLanguageInherit: 'グローバル設定に従う',
+				memoryLanguageSaved: 'メモリの言語を保存しました。次の応答から反映されます',
+				memoryLanguageHelp: '新しく書き込むメモリの説明と本文はこの言語になります。未設定ならモデルが決め、プロジェクト設定がグローバル設定より優先されます。',
 				memoryBtnRefresh: '更新',
 				memoryTrashTitle: 'ゴミ箱',
 				memoryLoading: 'メモリを読み込み中…',
@@ -3509,8 +3545,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: '넘으면 핸드오버 문서 작성 후 압축을 권장합니다(자동화 가능).',
 				wmReadBudgetLabel: '읽기 예산',
 				wmReadBudgetHelp: '한 번 읽기당 토큰 예산입니다. 매 라운드 상한은 그 두 배입니다.',
-				wmFoldReadCapLabel: '트림 모드 턴당 읽기 상한',
-				wmFoldReadCapHelp: '컨텍스트 트림이 활성화된 동안 한 턴의 read/glob/grep 결과에 적용되는 상한(토큰)입니다. 초과분은 잘리고 다음 턴까지 추가 읽기가 거부됩니다. 기본값 20000.',
+				wmFoldReadCapLabel: '트림 모드 단일 읽기 상한',
+				wmFoldReadCapHelp: '컨텍스트 트림이 활성화된 동안 read/glob/grep 결과 하나에 적용되는 상한(토큰)입니다. 초과한 결과는 앞부분만 남고, 같은 턴에서 더 작은 범위(다음 offset과 limit, 또는 더 좁은 쿼리)로 이어 읽도록 안내합니다. 읽기가 거부되지는 않습니다. 기본값 20000.',
 				wmNumberInvalid: '{min} 이상의 정수를 입력하세요.',
 				wmNumberInvalidMax: '{min}부터 {max}까지의 숫자를 입력하세요.',
 				wmOrderInvalid: '세 수위는 엄격히 증가해야 합니다: soft < hard < force.',
@@ -3735,6 +3771,15 @@ window.__ModuleLoader__.load({
 					'한 프로젝트의 메모리를 찾아보고, 편집하고, 보관하거나 잊습니다. 보관됨 항목은 모델에 주입됩니다. 보관 대기 항목은 저장되지만 주입되지 않으며, 보관하거나 이후 세션에서 같은 항목을 다시 저장하면 보관됨이 됩니다. 잊은 항목은 휴지통에 있습니다. 여러 개를 선택해 한 번에 처리할 수 있습니다. 변경은 즉시 저장되며 페이지 단위 저장 표시줄을 거치지 않습니다.',
 				memoryProjectLabel: '프로젝트',
 				memoryProjectGlobal: '전역',
+				memoryProjectInboxCount: '정리 대기 {count}개',
+				memoryInboxAlert: '프로젝트 {projects}개에 정리 대기 메모리 {count}개 — 정리된 메모리만 프롬프트에 들어갑니다',
+				memoryInboxHandle: '정리하러 가기',
+				memoryLanguageLabel: '메모리 언어',
+				memoryLanguageAuto: '모델이 결정',
+				memoryLanguageAutoOverride: '모델이 결정 (전역 설정 무시)',
+				memoryLanguageInherit: '전역 설정 따르기',
+				memoryLanguageSaved: '메모리 언어가 저장되었습니다. 다음 응답부터 적용됩니다',
+				memoryLanguageHelp: '새로 작성하는 메모리의 설명과 본문에 이 언어가 사용됩니다. 설정하지 않으면 모델이 결정하며, 프로젝트 설정이 전역 설정보다 우선합니다.',
 				memoryBtnRefresh: '새로고침',
 				memoryTrashTitle: '휴지통',
 				memoryLoading: '메모리 불러오는 중…',
@@ -4067,8 +4112,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Danach Übergabedokument schreiben und komprimieren (automatisch möglich).',
 				wmReadBudgetLabel: 'Lese-Budget',
 				wmReadBudgetHelp: 'Token-Budget pro Lesevorgang; jede Runde ist auf das Doppelte gedeckelt.',
-				wmFoldReadCapLabel: 'Lese-Limit pro Runde im Trim-Modus',
-				wmFoldReadCapHelp: 'Harte Obergrenze in Tokens für read/glob/grep-Ergebnisse pro Runde, solange Kontext-Trimmen aktiv ist: ein überschreitendes Ergebnis wird gekürzt, weitere Lesevorgänge bis zur nächsten Runde abgelehnt. Standard 20000.',
+				wmFoldReadCapLabel: 'Lese-Limit pro Lesevorgang im Trim-Modus',
+				wmFoldReadCapHelp: 'Obergrenze in Tokens für ein einzelnes read/glob/grep-Ergebnis, solange Kontext-Trimmen aktiv ist: Ein überschreitendes Ergebnis behält seinen Anfang und nennt, wie in derselben Runde weitergelesen wird (nächster offset und limit oder eine engere Abfrage); nichts wird abgelehnt. Standard 20000.',
 				wmNumberInvalid: 'Geben Sie eine ganze Zahl von mindestens {min} ein.',
 				wmNumberInvalidMax: 'Geben Sie eine Zahl zwischen {min} und {max} ein.',
 				wmOrderInvalid: 'Die drei Stufen müssen strikt aufsteigen: soft < hard < force.',
@@ -4293,6 +4338,15 @@ window.__ModuleLoader__.load({
 					'Einträge eines Projekts ansehen, bearbeiten, ablegen oder vergessen. Abgelegte Einträge werden dem Modell injiziert; Einträge unter Noch abzulegen sind gespeichert, werden aber erst injiziert, wenn man sie ablegt oder eine spätere Sitzung einen davon erneut speichert; vergessene liegen im Papierkorb. Mehrere Einträge markieren, um sie auf einmal zu bearbeiten. Änderungen werden sofort gespeichert, nicht über die Seiten-Speichernleiste.',
 				memoryProjectLabel: 'Projekt',
 				memoryProjectGlobal: 'Global',
+				memoryProjectInboxCount: '{count} abzulegen',
+				memoryInboxAlert: 'Abzulegen: {count} Einträge in {projects} Projekt(en) — nur abgelegte Erinnerungen erreichen den Prompt',
+				memoryInboxHandle: 'Jetzt erledigen',
+				memoryLanguageLabel: 'Sprache der Erinnerungen',
+				memoryLanguageAuto: 'Das Modell entscheidet',
+				memoryLanguageAutoOverride: 'Das Modell entscheidet (überschreibt die globale Einstellung)',
+				memoryLanguageInherit: 'Der globalen Einstellung folgen',
+				memoryLanguageSaved: 'Sprache der Erinnerungen gespeichert; gilt ab der nächsten Antwort',
+				memoryLanguageHelp: 'Neue Erinnerungen werden in dieser Sprache geschrieben. Nicht gesetzt heißt: Das Modell entscheidet; die Einstellung eines Projekts geht der globalen vor.',
 				memoryBtnRefresh: 'Aktualisieren',
 				memoryTrashTitle: 'Papierkorb',
 				memoryLoading: 'Speicher wird geladen…',
@@ -4628,8 +4682,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Al superarlo, escribe el documento de traspaso y compacta (puede ser automático).',
 				wmReadBudgetLabel: 'Presupuesto de lectura',
 				wmReadBudgetHelp: 'Presupuesto de tokens por lectura; cada ronda se limita al doble.',
-				wmFoldReadCapLabel: 'Límite de lectura por turno en modo de recorte',
-				wmFoldReadCapHelp: 'Techo estricto en tokens por turno para los resultados de read/glob/grep mientras el recorte de contexto está activo: un resultado que lo exceda se recorta y las demás lecturas se rechazan hasta el siguiente turno. Por defecto 20000.',
+				wmFoldReadCapLabel: 'Límite de lectura por operación en modo de recorte',
+				wmFoldReadCapHelp: 'Techo en tokens para un único resultado de read/glob/grep mientras el recorte de contexto está activo: un resultado que lo exceda conserva su principio e indica cómo seguir en el mismo turno (siguiente offset y limit, o una consulta más estrecha); no se rechaza nada. Por defecto 20000.',
 				wmNumberInvalid: 'Introduce un número entero de {min} o más.',
 				wmNumberInvalidMax: 'Introduzca un número entre {min} y {max}.',
 				wmOrderInvalid: 'Los tres niveles deben ascender estrictamente: soft < hard < force.',
@@ -4854,6 +4908,15 @@ window.__ModuleLoader__.load({
 					'Explora, edita, archiva u olvida los recuerdos de un proyecto. Los archivados se inyectan en el modelo; los de Por archivar están guardados pero no se inyectan hasta archivarlos o hasta que una sesión posterior guarde uno de nuevo; los olvidados están en la Papelera. Marca varios para tratarlos a la vez. Los cambios se guardan de inmediato, sin pasar por la barra de guardado de la página.',
 				memoryProjectLabel: 'Proyecto',
 				memoryProjectGlobal: 'Global',
+				memoryProjectInboxCount: '{count} por archivar',
+				memoryInboxAlert: 'Por archivar: {count} entradas en {projects} proyecto(s) — solo las memorias archivadas llegan al prompt',
+				memoryInboxHandle: 'Gestionar ahora',
+				memoryLanguageLabel: 'Idioma de la memoria',
+				memoryLanguageAuto: 'Lo decide el modelo',
+				memoryLanguageAutoOverride: 'Lo decide el modelo (ignora el ajuste global)',
+				memoryLanguageInherit: 'Seguir el ajuste global',
+				memoryLanguageSaved: 'Idioma de la memoria guardado; se aplica a partir de la próxima respuesta',
+				memoryLanguageHelp: 'Las memorias nuevas se escriben en este idioma. Sin ajuste lo decide el modelo; el ajuste de un proyecto prevalece sobre el global.',
 				memoryBtnRefresh: 'Actualizar',
 				memoryTrashTitle: 'Papelera',
 				memoryLoading: 'Cargando recuerdos…',
@@ -5190,8 +5253,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Au-delà, écrivez le document de remise et compactez (peut être automatique).',
 				wmReadBudgetLabel: 'Budget de lecture',
 				wmReadBudgetHelp: 'Budget de tokens par lecture ; chaque tour plafonne au double.',
-				wmFoldReadCapLabel: 'Plafond de lecture par tour en mode de rognage',
-				wmFoldReadCapHelp: 'Plafond strict en tokens par tour pour les résultats de read/glob/grep tant que le rognage de contexte est actif : un résultat qui le dépasse est tronqué et les autres lectures sont refusées jusqu’au tour suivant. Par défaut 20000.',
+				wmFoldReadCapLabel: 'Plafond de lecture par opération en mode de rognage',
+				wmFoldReadCapHelp: 'Plafond en tokens pour un seul résultat read/glob/grep tant que le rognage de contexte est actif : un résultat qui le dépasse garde son début et indique comment continuer dans le même tour (prochain offset et limit, ou une requête plus étroite) ; rien n’est refusé. Par défaut 20000.',
 				wmNumberInvalid: 'Saisissez un nombre entier d’au moins {min}.',
 				wmNumberInvalidMax: 'Saisissez un nombre compris entre {min} et {max}.',
 				wmOrderInvalid: 'Les trois paliers doivent strictement monter : soft < hard < force.',
@@ -5416,6 +5479,15 @@ window.__ModuleLoader__.load({
 					'Parcourir, modifier, classer ou oublier les souvenirs d’un projet. Les souvenirs classés sont injectés au modèle ; ceux d’À classer sont enregistrés sans être injectés, jusqu’à ce que vous les classiez ou qu’une session ultérieure en enregistre un de nouveau ; les oubliés sont dans la Corbeille. Cochez-en plusieurs pour les traiter d’un coup. Les changements sont enregistrés immédiatement, sans passer par la barre de sauvegarde de la page.',
 				memoryProjectLabel: 'Projet',
 				memoryProjectGlobal: 'Global',
+				memoryProjectInboxCount: '{count} à classer',
+				memoryInboxAlert: 'À classer : {count} entrées dans {projects} projet(s) — seuls les souvenirs classés atteignent le prompt',
+				memoryInboxHandle: 'Traiter maintenant',
+				memoryLanguageLabel: 'Langue des souvenirs',
+				memoryLanguageAuto: 'Le modèle décide',
+				memoryLanguageAutoOverride: 'Le modèle décide (remplace le réglage global)',
+				memoryLanguageInherit: 'Suivre le réglage global',
+				memoryLanguageSaved: 'Langue des souvenirs enregistrée ; appliquée dès la prochaine réponse',
+				memoryLanguageHelp: 'Les nouveaux souvenirs sont écrits dans cette langue. Sans réglage, le modèle décide ; le réglage d’un projet prime sur le réglage global.',
 				memoryBtnRefresh: 'Actualiser',
 				memoryTrashTitle: 'Corbeille',
 				memoryLoading: 'Chargement des souvenirs…',
@@ -5752,8 +5824,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Superata, scrittura del documento di handover e compattazione (può essere automatica).',
 				wmReadBudgetLabel: 'Budget di lettura',
 				wmReadBudgetHelp: 'Budget di token per lettura; ogni turno arriva al massimo al doppio.',
-				wmFoldReadCapLabel: 'Limite di lettura per turno in modalità di riduzione',
-				wmFoldReadCapHelp: 'Tetto rigido in token per turno sui risultati di read/glob/grep mentre la riduzione del contesto è attiva: un risultato che lo supera viene tagliato e le altre letture sono rifiutate fino al turno successivo. Predefinito 20000.',
+				wmFoldReadCapLabel: 'Limite di lettura per operazione in modalità di riduzione',
+				wmFoldReadCapHelp: 'Tetto in token per un singolo risultato read/glob/grep mentre la riduzione del contesto è attiva: un risultato che lo supera conserva l’inizio e indica come continuare nello stesso turno (prossimo offset e limit, o una query più ristretta); nulla viene rifiutato. Predefinito 20000.',
 				wmNumberInvalid: 'Inserisci un numero intero di almeno {min}.',
 				wmNumberInvalidMax: 'Inserisci un numero compreso tra {min} e {max}.',
 				wmOrderInvalid: 'Le tre soglie devono salire rigorosamente: soft < hard < force.',
@@ -5978,6 +6050,15 @@ window.__ModuleLoader__.load({
 					'Sfoglia, modifica, archivia o dimentica i ricordi di un progetto. I ricordi archiviati sono iniettati nel modello; quelli da archiviare sono salvati ma non iniettati finché non li archivi o una sessione successiva non ne salva di nuovo uno; i dimenticati stanno nel Cestino. Selezionane più di uno per gestirli insieme. Le modifiche si salvano subito, senza passare dalla barra di salvataggio della pagina.',
 				memoryProjectLabel: 'Progetto',
 				memoryProjectGlobal: 'Globale',
+				memoryProjectInboxCount: '{count} da archiviare',
+				memoryInboxAlert: 'Da archiviare: {count} voci in {projects} progetto(i) — solo le memorie archiviate arrivano al prompt',
+				memoryInboxHandle: 'Gestisci ora',
+				memoryLanguageLabel: 'Lingua delle memorie',
+				memoryLanguageAuto: 'Decide il modello',
+				memoryLanguageAutoOverride: 'Decide il modello (ignora l’impostazione globale)',
+				memoryLanguageInherit: 'Segui l’impostazione globale',
+				memoryLanguageSaved: 'Lingua delle memorie salvata; vale dalla prossima risposta',
+				memoryLanguageHelp: 'Le nuove memorie vengono scritte in questa lingua. Senza impostazione decide il modello; l’impostazione di un progetto prevale su quella globale.',
 				memoryBtnRefresh: 'Aggiorna',
 				memoryTrashTitle: 'Cestino',
 				memoryLoading: 'Caricamento ricordi…',
@@ -6314,8 +6395,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Além dele, escrita do documento de handover e compactação (pode ser automática).',
 				wmReadBudgetLabel: 'Orçamento de leitura',
 				wmReadBudgetHelp: 'Orçamento de tokens por leitura; cada turno se limita ao dobro disso.',
-				wmFoldReadCapLabel: 'Limite de leitura por turno no modo de corte',
-				wmFoldReadCapHelp: 'Teto rígido em tokens por turno para os resultados de read/glob/grep enquanto o corte de contexto está ativo: um resultado que o exceda é cortado e novas leituras são recusadas até o próximo turno. Padrão 20000.',
+				wmFoldReadCapLabel: 'Limite de leitura por operação no modo de corte',
+				wmFoldReadCapHelp: 'Teto em tokens para um único resultado de read/glob/grep enquanto o corte de contexto está ativo: um resultado que o exceda mantém o início e indica como continuar no mesmo turno (próximo offset e limit, ou uma consulta mais estreita); nada é recusado. Padrão 20000.',
 				wmNumberInvalid: 'Informe um número inteiro de {min} ou mais.',
 				wmNumberInvalidMax: 'Informe um número entre {min} e {max}.',
 				wmOrderInvalid: 'Os três limiares devem subir estritamente: soft < hard < force.',
@@ -6540,6 +6621,15 @@ window.__ModuleLoader__.load({
 					'Explore, edite, arquive ou esqueça as memórias de um projeto. As arquivadas são injetadas no modelo; as de Para arquivar estão salvas, mas não são injetadas até você arquivá-las ou uma sessão posterior salvar uma delas de novo; as esquecidas estão na Lixeira. Marque várias para tratar de uma vez. As alterações salvam imediatamente, sem passar pela barra de salvar da página.',
 				memoryProjectLabel: 'Projeto',
 				memoryProjectGlobal: 'Global',
+				memoryProjectInboxCount: '{count} a arquivar',
+				memoryInboxAlert: 'A arquivar: {count} entradas em {projects} projeto(s) — só as memórias arquivadas chegam ao prompt',
+				memoryInboxHandle: 'Tratar agora',
+				memoryLanguageLabel: 'Idioma da memória',
+				memoryLanguageAuto: 'O modelo decide',
+				memoryLanguageAutoOverride: 'O modelo decide (ignora a configuração global)',
+				memoryLanguageInherit: 'Seguir a configuração global',
+				memoryLanguageSaved: 'Idioma da memória salvo; vale a partir da próxima resposta',
+				memoryLanguageHelp: 'Novas memórias são escritas neste idioma. Sem configuração o modelo decide; a configuração de um projeto prevalece sobre a global.',
 				memoryBtnRefresh: 'Atualizar',
 				memoryTrashTitle: 'Lixeira',
 				memoryLoading: 'Carregando memórias…',
@@ -6876,8 +6966,8 @@ window.__ModuleLoader__.load({
 				wmForceHelp: 'Выше неё — запись документа передачи и сжатие (может быть автоматически).',
 				wmReadBudgetLabel: 'Бюджет чтения',
 				wmReadBudgetHelp: 'Бюджет токенов на одно чтение; каждый ход ограничен удвоенным значением.',
-				wmFoldReadCapLabel: 'Лимит чтения за ход в режиме обрезки',
-				wmFoldReadCapHelp: 'Жёсткий потолок в токенах за ход для результатов read/glob/grep, пока обрезка контекста активна: результат сверх лимита обрезается, дальнейшее чтение отклоняется до следующего хода. По умолчанию 20000.',
+				wmFoldReadCapLabel: 'Лимит одного чтения в режиме обрезки',
+				wmFoldReadCapHelp: 'Потолок в токенах для одного результата read/glob/grep, пока обрезка контекста активна: результат сверх лимита сохраняет начало и подсказывает, как продолжить в том же ходе (следующие offset и limit или более узкий запрос); ничего не отклоняется. По умолчанию 20000.',
 				wmNumberInvalid: 'Введите целое число не меньше {min}.',
 				wmNumberInvalidMax: 'Введите число от {min} до {max}.',
 				wmOrderInvalid: 'Три линии должны строго возрастать: soft < hard < force.',
@@ -7102,6 +7192,15 @@ window.__ModuleLoader__.load({
 					'Просматривайте, редактируйте, раскладывайте или забывайте записи памяти одного проекта. Записи «В архиве» внедряются в модель; записи «Во входящих» сохранены, но не внедряются, пока вы не перенесёте их в архив или пока поздняя сессия не сохранит одну из них снова; забытые — в корзине. Отметьте несколько, чтобы обработать их разом. Изменения сохраняются сразу, минуя панель сохранения страницы.',
 				memoryProjectLabel: 'Проект',
 				memoryProjectGlobal: 'Глобальные',
+				memoryProjectInboxCount: 'Классифицировать: {count}',
+				memoryInboxAlert: 'Записей к классификации: {count} · проектов: {projects} — в промпт попадают только классифицированные',
+				memoryInboxHandle: 'Обработать',
+				memoryLanguageLabel: 'Язык воспоминаний',
+				memoryLanguageAuto: 'Решает модель',
+				memoryLanguageAutoOverride: 'Решает модель (перекрывает глобальную настройку)',
+				memoryLanguageInherit: 'Как в глобальной настройке',
+				memoryLanguageSaved: 'Язык воспоминаний сохранён; действует со следующего ответа',
+				memoryLanguageHelp: 'Новые воспоминания записываются на этом языке. Без настройки решает модель; настройка проекта приоритетнее глобальной.',
 				memoryBtnRefresh: 'Обновить',
 				memoryTrashTitle: 'Корзина',
 				memoryLoading: 'Загрузка памяти…',
@@ -8269,6 +8368,81 @@ window.__ModuleLoader__.load({
 			} catch {
 				return h('span', null, fallback);
 			}
+		}
+
+		/** Unsaved-changes marks of the mounted settings pages, for the sidebar
+		 * entry dot. The page may be mounted more than once (main panel,
+		 * settings section, bundle config), so every instance owns a token
+		 * and the dot reads the union. Module-level on purpose: three mounts
+		 * must not overwrite one another. */
+		const panelDirty = new Map();
+		const panelDirtyListeners = new Set();
+		let panelDirtyToken = 0;
+		function nextPanelDirtyToken() {
+			panelDirtyToken += 1;
+			return panelDirtyToken;
+		}
+		function panelDirtySnapshot() {
+			for (const dirty of panelDirty.values()) if (dirty) return true;
+			return false;
+		}
+		function publishPanelDirty(token, dirty) {
+			if (dirty) panelDirty.set(token, true);
+			else panelDirty.delete(token);
+			for (const listener of panelDirtyListeners) listener();
+		}
+		/** A settings page reports its unsaved state under its own token. */
+		function usePublishPanelDirty(token, dirty) {
+			React.useEffect(() => {
+				publishPanelDirty(token, dirty);
+				return () => publishPanelDirty(token, false);
+			}, [token, dirty]);
+		}
+		const subscribePanelDirty = (listener) => {
+			panelDirtyListeners.add(listener);
+			return () => {
+				panelDirtyListeners.delete(listener);
+			};
+		};
+
+		/** Unsaved-changes dot in the panel row's trailing corner
+		 * (sidebar.panellist.trailing contract: inline and non-interactive;
+		 * the shell's .panelTrailing wrapper owns the collapsed-rail
+		 * position). The dot is decorative, the hidden text carries the
+		 * meaning. Shown while any mounted settings page has unsaved
+		 * changes. */
+		function SwitchmanPanelUnsavedDot({ t }) {
+			const dirty = React.useSyncExternalStore(subscribePanelDirty, panelDirtySnapshot);
+			if (!dirty) return null;
+			return h(
+				'span',
+				{ style: { display: 'inline-flex', alignItems: 'center' }, 'data-dsh-switchman': 'panel-unsaved-dot' },
+				h('span', {
+					'aria-hidden': 'true',
+					style: {
+						width: '8px',
+						height: '8px',
+						borderRadius: '50%',
+						background: '#e5484d',
+						// A ring of the row's own surface keeps the dot legible over the icon in the collapsed rail.
+						boxShadow: '0 0 0 2px var(--dsw-alias-bg-surface, #fff)',
+						flex: 'none',
+					},
+				}),
+				h('span', {
+					style: {
+						position: 'absolute',
+						width: '1px',
+						height: '1px',
+						margin: '-1px',
+						padding: 0,
+						overflow: 'hidden',
+						clip: 'rect(0 0 0 0)',
+						whiteSpace: 'nowrap',
+						border: 0,
+					},
+				}, t('tabUnsaved')),
+			);
 		}
 
 		/** Home-sidebar panel icon (sidebar.panellist contract): the shell
@@ -9833,6 +10007,22 @@ window.__ModuleLoader__.load({
 					: `HTTP ${reply.status}`;
 		const MEMORY_STYLE = {
 			manager: { marginTop: '24px' },
+			// A CJK label may break between its characters, so a wrapping head
+			// row shrinks it instead of wrapping the row: keep each label whole.
+			nowrapLabel: { ...MCP_STYLE.label, whiteSpace: 'nowrap' },
+			pending: {
+				display: 'inline-flex',
+				alignItems: 'center',
+				gap: '8px',
+				padding: '3px 10px',
+				borderRadius: '999px',
+				background: 'var(--dsw-alias-warning-subtle, rgba(245, 158, 11, 0.16))',
+				color: 'var(--dsw-alias-warning, #b45309)',
+				fontSize: '12px',
+				fontWeight: 500,
+				lineHeight: 1.4,
+			},
+			pendingDot: { width: '8px', height: '8px', borderRadius: '50%', background: 'currentColor', flex: 'none' },
 			row: { display: 'grid', gap: '6px', padding: '10px 0', borderTop: '1px solid var(--dsw-alias-separator-primary)' },
 			nameButton: { ...STYLE.buttonBase, ...STYLE.buttonSecondary, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 },
 			actions: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' },
@@ -10281,7 +10471,22 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 		);
 	}
 
-	function MemoryManager({ id, active, t }) {
+		/** The endonyms of the memory-language picker: one spelling in every
+		 * UI locale. The keys are the host's MEMORY_LANGUAGES codes. */
+		const LANGUAGE_ENDONYMS = Object.freeze({
+			'zh-hans': '简体中文',
+			'zh-hant': '繁體中文',
+			en: 'English',
+			ja: '日本語',
+			ko: '한국어',
+			fr: 'Français',
+			de: 'Deutsch',
+			es: 'Español',
+			ru: 'Русский',
+			pt: 'Português',
+		});
+
+		function MemoryManager({ id, active, t }) {
 			const [projects, setProjects] = React.useState([]);
 			const [project, setProject] = React.useState('global');
 			const [rows, setRows] = React.useState([]);
@@ -10345,26 +10550,38 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			function acceptTrash(sheet) {
 				setTrash(Array.isArray(sheet?.entries) ? sheet.entries.filter((row) => row !== null && typeof row === 'object' && typeof row.name === 'string') : []);
 			}
+			/** Fetch the project list: every row carries its inbox count and
+			 *  memory-language fields. `first` marks the first load, whose
+			 *  failure is reported; a later reload keeps the rows shown. */
+			async function loadProjects(first = false) {
+				const reply = await api.get('memory/projects');
+				if (!alive.current) return reply;
+				if (!reply.ok) {
+					if (first) {
+						setLoadError(memoryFailText(reply, t));
+						setLoadState('failed');
+					}
+					return reply;
+				}
+				setProjects(Array.isArray(reply.value?.projects) ? reply.value.projects.filter((row) => row && typeof row.key === 'string') : []);
+				if (first) setLoadState('ready');
+				return reply;
+			}
 			// Load the project list once, the first time the tab is shown.
 			React.useEffect(() => {
 				if (!active || loadState !== 'idle') return;
 				setLoadState('loading');
-				api.get('memory/projects').then((reply) => {
-					if (!alive.current) return;
-					if (!reply.ok) {
-						setLoadError(memoryFailText(reply, t));
-						setLoadState('failed');
-						return;
-					}
-					setProjects(Array.isArray(reply.value?.projects) ? reply.value.projects.filter((row) => row && typeof row.key === 'string') : []);
-					setLoadState('ready');
-				});
+				loadProjects(true);
 			}, [active, loadState]);
 			/** Reload the entries and the bin of `key`; a failed reload is reported. */
 			async function refresh(key = project) {
 				const generationAtStart = generation.current;
 				const reply = await api.get(`memory?project=${enc(key)}`);
-				if (alive.current && generationAtStart === generation.current && reply.ok) accept(reply.value);
+				if (alive.current && generationAtStart === generation.current && reply.ok) {
+					accept(reply.value);
+					// The inbox counts ride the project list: refetch it with every reload.
+					loadProjects();
+				}
 				if (alive.current && generationAtStart === generation.current) loadTrash(key);
 				return reply;
 			}
@@ -10589,6 +10806,95 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 			const isBusy = (key) => busy[key] === true;
 
 			const locked = isBusy('batch');
+			const projectRow = projects.find((row) => row.key === project) ?? null;
+			/** The picker label of a project row, with its inbox count. */
+			function projectOption(row) {
+				const label = row.global ? t('memoryProjectGlobal') : row.path === '' ? row.key : `${row.key} — ${row.path}`;
+				return h(
+					'option',
+					{ key: row.key, value: row.key },
+					Number.isInteger(row.inbox) && row.inbox > 0 ? `${label} · ${t('memoryProjectInboxCount', { count: row.inbox })}` : label,
+				);
+			}
+			/** Every tier with pending entries, in list order, and their total. */
+			const pending = projects.filter((row) => Number.isInteger(row.inbox) && row.inbox > 0);
+			const pendingTotal = pending.reduce((sum, row) => sum + row.inbox, 0);
+			/** Open the inbox to handle: the tier shown if it has pending
+			 *  entries, else the first one that has. */
+			function handlePending() {
+				const target = pending.find((row) => row.key === project) ?? pending[0];
+				if (target === undefined) return;
+				if (target.key !== project) switchProject(target.key);
+				setView('inbox');
+				setSelected(new Set());
+				setNotice(null);
+			}
+			const pendingAlert =
+				pendingTotal === 0
+					? null
+					: h(
+							'span',
+							{ role: 'status', style: MEMORY_STYLE.pending, 'data-dsh-switchman': 'memory-inbox-alert' },
+							h('span', { style: MEMORY_STYLE.pendingDot, 'aria-hidden': 'true' }),
+							t('memoryInboxAlert', { count: pendingTotal, projects: pending.length }),
+							button(t('memoryInboxHandle'), handlePending, { disabled: locked }),
+						);
+			/** The language picker: the global row sets the default, a project
+			 *  row follows it, overrides it with "the model decides", or sets
+			 *  its own. The host keeps the whitelist; the picker only spells
+			 *  its codes. `""` is unset (and, on the global row, the same as
+			 *  `auto`), which the picker shows as the first option. */
+			const globalRow = projects.find((row) => row.global) ?? null;
+			/** The host ships the setting since 1.20.0. An older host sends rows without
+			 *  the field and has no language route: the picker stays hidden rather than
+			 *  offer a choice every write of which would fail. */
+			const languageSupported = typeof globalRow?.memoryLanguage === 'string';
+			/** A project the host has no registry row for (`registered: false`: its
+			 *  folder exists, `meta.json` does not know it) takes no setting — the
+			 *  host refuses the write — so the picker is not offered there either. */
+			const languageWritable = projectRow !== null && projectRow.registered === true;
+			/** A non-string reads as unset (the picker then never turns into an
+			 *  uncontrolled select). */
+			const ownLanguage = typeof projectRow?.memoryLanguage === 'string' ? projectRow.memoryLanguage : '';
+			const globalEffective = typeof globalRow?.effectiveLanguage === 'string' ? globalRow.effectiveLanguage : '';
+			const inheritedLanguage = ownLanguage === '' ? globalEffective : '';
+			const inheritLabel = `${t('memoryLanguageInherit')} · ${
+				inheritedLanguage === '' ? t('memoryLanguageAuto') : LANGUAGE_ENDONYMS[inheritedLanguage] ?? inheritedLanguage
+			}`;
+			const isGlobal = project === 'global';
+			const languageValue =
+				ownLanguage === '' || (isGlobal && ownLanguage === 'auto')
+					? isGlobal
+						? ''
+						: 'inherit'
+					: ownLanguage;
+			/** One language write: the host answers the stored and the effective
+			 *  setting, and the following reload brings both into the rows. */
+			function setLanguage(event) {
+				write(api.put(`memory/language?project=${enc(project)}`, { language: event.target.value }), 'language', t('memoryLanguageSaved'));
+			}
+			const languageOption = (value, label) => h('option', { key: value, value }, label);
+			const languagePicker =
+				!languageWritable || !languageSupported
+					? null
+					: h(
+							'label',
+							{ style: MEMORY_STYLE.nowrapLabel, title: t('memoryLanguageHelp') },
+							t('memoryLanguageLabel'),
+							h(
+								'select',
+								{
+									value: languageValue,
+									onChange: setLanguage,
+									style: STYLE.control,
+									disabled: locked || isBusy('language'),
+									'data-dsh-switchman': 'memory-language',
+								},
+								isGlobal ? null : languageOption('inherit', inheritLabel),
+								languageOption(isGlobal ? '' : 'auto', isGlobal ? t('memoryLanguageAuto') : t('memoryLanguageAutoOverride')),
+								...Object.entries(LANGUAGE_ENDONYMS).map(([code, name]) => languageOption(code, name)),
+							),
+						);
 			const live = view !== 'trash';
 			const shown = rowsOf(view);
 			const chosen = shown.filter((row) => selected.has(row.name)).length;
@@ -10727,7 +11033,7 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 					{ style: MCP_STYLE.head },
 					h(
 						'label',
-						{ style: MCP_STYLE.label },
+						{ style: MEMORY_STYLE.nowrapLabel },
 						t('memoryProjectLabel'),
 						h(
 							'select',
@@ -10742,9 +11048,11 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 								style: STYLE.control,
 								disabled: loadState !== 'ready',
 							},
-							projects.length === 0 ? h('option', { value: 'global' }, t('memoryProjectGlobal')) : projects.map((row) => h('option', { key: row.key, value: row.key }, row.global ? t('memoryProjectGlobal') : row.path === '' ? row.key : `${row.key} — ${row.path}`)),
+							projects.length === 0 ? h('option', { value: 'global' }, t('memoryProjectGlobal')) : projects.map(projectOption),
 						),
 					),
+					languagePicker,
+					pendingAlert,
 					h('span', { style: MCP_STYLE.fill }),
 					button(t('memoryBtnRefresh'), () => refresh(), { disabled: locked }),
 				),
@@ -11760,6 +12068,10 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 				]),
 			);
 			const activeTabDirty = tabDirty[activeTab];
+			// Any tab's unsaved changes light the sidebar entry dot; this
+			// page instance reports under its own token.
+			const dirtyToken = React.useState(nextPanelDirtyToken)[0];
+			usePublishPanelDirty(dirtyToken, Object.values(tabDirty).some(Boolean));
 			/** Per-tab validity. The draft is one object shared by all tabs, but
 			 * an invalid field is never written to the wire (save() ships its
 			 * last saved value instead), so a problem only blocks the Save
@@ -14637,6 +14949,19 @@ const picked = await api.post(PROJECT_ROUTES.pick, { workspaceId: project.worksp
 							locale: NS,
 						},
 						SwitchmanPanelIcon,
+					),
+				);
+				// The unsaved-changes dot rides the same row's trailing corner;
+				// the shell renders it inside the row button, so it stays
+				// non-interactive and the shell handles the collapsed rail.
+				ctx.slots.inject('sidebar.panellist.trailing', () =>
+					ctx.slots.register(
+						{
+							name: 'sidebar.panellist.trailing',
+							id: 'dsh-switchman',
+							locale: NS,
+						},
+						(kit) => h(SwitchmanPanelUnsavedDot, { ...kit, t }),
 					),
 				);
 				ctx.slots.inject('main', () =>

@@ -45,6 +45,25 @@ export const MEMORY_ORIGINS = Object.freeze(["user", "agent", "import"]);
 export const FILED = "filed";
 export const INBOX = "inbox";
 export const MEMORY_STATUSES = Object.freeze([FILED, INBOX]);
+
+/** The languages a tier's memories can be written in, by code. The name is
+ *  what the model is told (injected text stays English); the client mirrors
+ *  the codes to show each language in its own words. */
+export const MEMORY_LANGUAGES = Object.freeze({
+	"zh-hans": "Simplified Chinese",
+	"zh-hant": "Traditional Chinese",
+	en: "English",
+	ja: "Japanese",
+	ko: "Korean",
+	fr: "French",
+	de: "German",
+	es: "Spanish",
+	ru: "Russian",
+	pt: "Portuguese",
+});
+/** The one setting that is neither a language nor "not set": the model
+ *  decides for this tier even where the tier above it names a language. */
+export const MEMORY_LANGUAGE_AUTO = "auto";
 /** Where a new entry lands when the write does not say: only the user files a
  * memory by writing it; agent and imported writes wait in the inbox. */
 const DEFAULT_STATUS_BY_ORIGIN = Object.freeze({ user: FILED, agent: INBOX, import: INBOX });
@@ -325,6 +344,32 @@ export function normalizeStatus(value, fallback = "") {
 /** Whether an entry is effective, that is part of the injected index. */
 export function isFiled(entry) {
 	return entry?.status === FILED;
+}
+
+/** A memory-language setting as it is stored: "" (not set — a project then
+ *  follows the global tier), "auto", or a code of MEMORY_LANGUAGES. "inherit"
+ *  reads as not set. Anything else is an INVALID_LANGUAGE. */
+export function normalizeMemoryLanguage(value) {
+	const text = String(value ?? "").trim().toLowerCase();
+	if (text === "" || text === "inherit") return "";
+	if (text === MEMORY_LANGUAGE_AUTO || Object.hasOwn(MEMORY_LANGUAGES, text)) return text;
+	throw new MemoryError("INVALID_LANGUAGE", `language must be "auto" or one of: ${Object.keys(MEMORY_LANGUAGES).join(", ")}`, 400);
+}
+
+/** The key a tier is stored under: no project (a session without a usable
+ *  cwd) means the global tier. */
+function tierKeyOf(projectKey) {
+	return projectKey === null || projectKey === undefined || projectKey === "" ? GLOBAL_PROJECT : normalizeProjectKey(projectKey);
+}
+
+/** The setting as read back from disk: a value that cannot be understood
+ *  reads as not set rather than failing every listing. */
+function storedMemoryLanguage(value) {
+	try {
+		return normalizeMemoryLanguage(value);
+	} catch {
+		return "";
+	}
 }
 
 /** Judge the content of a real write. A status-only write skips this: its
@@ -671,38 +716,117 @@ export class MemoryStore {
 		writeFileAtomic(this.resolvePath("meta.json"), `${JSON.stringify(meta, null, "\t")}\n`);
 	}
 
-	/** Every known project, `global` first, then most recently seen. */
+	/** The meta.json record of one tier. `global` keeps a record under its
+	 *  reserved key like every project does — it is never a project row
+	 *  (`listProjects` skips the key, `touchProject` leaves it alone). */
+	tierRecord(meta, projectKey) {
+		const record = meta.projects[tierKeyOf(projectKey)];
+		return isPlainObject(record) ? record : {};
+	}
+
+	/** Every known project, `global` first, then most recently seen. A row
+	 *  carries the tier's own `memoryLanguage` setting and the
+	 *  `effectiveLanguage` it resolves to, and `registered`: whether
+	 *  `meta.json` has a row for the project (`touchProject`). A project known
+	 *  only by its folder — entries saved without a session resolving it — is
+	 *  listed for those entries but takes no memory-language setting
+	 *  (`setMemoryLanguage` refuses it), so the client offers no picker there.
+	 *  No entry is read here: the inbox count is asked for separately
+	 *  (`countInbox`). */
 	listProjects() {
-		const { projects } = this.readMeta();
+		const meta = this.readMeta();
+		const { projects } = meta;
 		const rows = new Map();
 		for (const [key, info] of Object.entries(projects)) {
 			if (key === GLOBAL_PROJECT || !PROJECT_KEY_RE.test(key)) continue;
-			rows.set(key, { key, path: asString(info?.path), lastCwd: asString(info?.lastCwd), lastSeenAt: asString(info?.lastSeenAt) });
+			rows.set(key, { key, path: asString(info?.path), lastCwd: asString(info?.lastCwd), lastSeenAt: asString(info?.lastSeenAt), registered: true });
 		}
 		const projectsDir = this.resolvePath("projects");
 		if (existsSync(projectsDir)) {
 			for (const ent of readdirSync(projectsDir, { withFileTypes: true })) {
 				if (ent.isDirectory() && ent.name !== GLOBAL_PROJECT && PROJECT_KEY_RE.test(ent.name) && !rows.has(ent.name)) {
-					rows.set(ent.name, { key: ent.name, path: "", lastCwd: "", lastSeenAt: "" });
+					rows.set(ent.name, { key: ent.name, path: "", lastCwd: "", lastSeenAt: "", registered: false });
 				}
 			}
 		}
 		const sorted = [...rows.values()].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt) || a.key.localeCompare(b.key));
-		return [{ key: GLOBAL_PROJECT, path: "", lastCwd: "", lastSeenAt: "", global: true }, ...sorted.map((row) => ({ ...row, global: false }))];
+		const described = (row) => ({ ...row, memoryLanguage: this.memoryLanguageSettingOf(meta, row.key), effectiveLanguage: this.resolveMemoryLanguage(meta, row.key) });
+		return [
+			described({ key: GLOBAL_PROJECT, path: "", lastCwd: "", lastSeenAt: "", registered: true, global: true }),
+			...sorted.map((row) => described({ ...row, global: false })),
+		];
 	}
 
-	/** Record that a session resolved `key` from `cwd`. */
+	/** Record that a session resolved `key` from `cwd`. The record is rebuilt,
+	 *  so the memory-language setting is carried over. */
 	touchProject(projectKey, { path, cwd } = {}) {
 		const key = normalizeProjectKey(projectKey);
 		if (key === GLOBAL_PROJECT) return;
 		const meta = this.readMeta();
-		const previous = isPlainObject(meta.projects[key]) ? meta.projects[key] : {};
+		const previous = this.tierRecord(meta, key);
+		const memoryLanguage = storedMemoryLanguage(previous.memoryLanguage);
 		meta.projects[key] = {
 			path: path ?? asString(previous.path),
 			lastCwd: cwd ?? asString(previous.lastCwd),
 			lastSeenAt: formatTimestamp(this.now()),
+			...(memoryLanguage ? { memoryLanguage } : {}),
 		};
 		this.writeMeta(meta);
+	}
+
+	/** The memory-language setting of one tier as stored: "" (not set),
+	 *  "auto" or a language code. */
+	memoryLanguageSettingOf(meta, projectKey) {
+		return storedMemoryLanguage(this.tierRecord(meta, projectKey).memoryLanguage);
+	}
+
+	/** The setting of one tier, read from disk. */
+	memoryLanguageSetting(projectKey) {
+		return this.memoryLanguageSettingOf(this.readMeta(), projectKey);
+	}
+
+	/** The language the memories of one tier are written in — a language code,
+	 *  or "" when the model decides. The tier's own setting wins; a project
+	 *  without one follows the global tier, which has nothing above it. */
+	resolveMemoryLanguage(meta, projectKey) {
+		const key = tierKeyOf(projectKey);
+		const own = this.memoryLanguageSettingOf(meta, key);
+		if (own === MEMORY_LANGUAGE_AUTO) return "";
+		if (own !== "" || key === GLOBAL_PROJECT) return own;
+		const inherited = this.memoryLanguageSettingOf(meta, GLOBAL_PROJECT);
+		return inherited === MEMORY_LANGUAGE_AUTO ? "" : inherited;
+	}
+
+	/** The language the memories of `projectKey`'s tier are written in ("" =
+	 *  the model decides). */
+	memoryLanguageOf(projectKey) {
+		return this.resolveMemoryLanguage(this.readMeta(), projectKey);
+	}
+
+	/** Set the memory-language setting of one tier and return the setting
+	 *  with the language it resolves to. A preference rather than content:
+	 *  the last write wins, there is no compare-and-set. */
+	setMemoryLanguage(projectKey, value) {
+		const key = tierKeyOf(projectKey);
+		const language = normalizeMemoryLanguage(value);
+		const meta = this.readMeta();
+		// A project without a registry row is not one the picker can offer: writing
+		// the setting would create a row with no path, shown as a bare key.
+		if (key !== GLOBAL_PROJECT && !isPlainObject(meta.projects[key])) {
+			throw new MemoryError("INVALID_PROJECT", "unknown memory project", 400);
+		}
+		const record = this.tierRecord(meta, key);
+		if (language === "") delete record.memoryLanguage;
+		else record.memoryLanguage = language;
+		meta.projects[key] = record;
+		this.writeMeta(meta);
+		return { memoryLanguage: language, effectiveLanguage: this.resolveMemoryLanguage(meta, key) };
+	}
+
+	/** Live entries of one tier that are not filed yet — the count the
+	 *  manager's project picker shows. Reads the tier's entries. */
+	countInbox(projectKey) {
+		return this.list(projectKey).filter((entry) => !isFiled(entry)).length;
 	}
 
 	// -- entries -------------------------------------------------------------

@@ -460,13 +460,14 @@ function composeRootProtocol(manage, legend) {
  *  numbers, so the request head stays byte-identical for the whole session
  *  (KV-cache invariant). Since 2026-12-27 (handoff-continuation design)
  *  folding manages the context, so no tier limits what is read or written
- *  and soft/hard stay silent: only the per-turn read guardrail and the
- *  force line (a handover) can arrive. The 2026-12-25 bytes changed once
- *  with that behaviour — a plugin upgrade is a sanctioned prefix
- *  invalidation (cache-safe design §4.1). */
+ *  and soft/hard stay silent: only the per-read guardrail and the force
+ *  line (a handover) can arrive. The bytes changed with that behaviour on
+ *  2026-12-25 and once more on 2026-12-27, when the guardrail stopped
+ *  bounding a turn and started shaping one read — a plugin upgrade is a
+ *  sanctioned prefix invalidation (cache-safe design §4.1). */
 const PROTOCOL_ROOT_TEXT = composeRootProtocol(
 	"this session's context is managed automatically (folding runs before you notice; a handover may run when needed), so no watermark tier limits what you read or write or ends the work — a line only decides where work changes hands.",
-	"no soft or hard line arrives while folding is active; a read-cap line says this turn's reads reached the per-turn guardrail and the read was cut or refused — read no further this turn, work from what you hold, and read on in the next turn",
+	"no soft or hard line arrives while folding is active; a read-cap line says one read was over the per-read guardrail and was cut — go on reading in this same turn with the smaller reads the line spells out (the next offset and limit, or a narrower query), never re-reading the same range",
 );
 
 /** The fold-unavailable variant (2026-12-25; handoff semantics 2026-12-27):
@@ -500,11 +501,11 @@ const SUB_PROTOCOL_HEAD =
 const SUB_HANDOFF_LEGEND =
 	"A watermark line never finishes the task — it only decides where the work changes hands: whenever you return before the task is complete, end the FINAL message with a HANDOFF block (header '[SWITCHMAN:HANDOFF] status: partial' or 'status: complete', then completed / key findings (file:line) / remaining with one bullet per open item / next steps) so a continuation can pick the remaining up.";
 
-/** With a fold engine: soft/hard stay silent, the per-turn read guardrail
- *  bounds one turn, and the force line is a handoff. */
+/** With a fold engine: soft/hard stay silent, the per-read guardrail shapes
+ *  one result, and the force line is a handoff. */
 const PROTOCOL_SUB_FOLD_TEXT = [
 	SUB_PROTOCOL_HEAD,
-	`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: no soft or hard line arrives while folding is active; a read-cap line says this turn's reads reached the per-turn guardrail and the read was cut or refused — read no further this turn and read on in the next turn; a force line says stop reading and return now with the HANDOFF block. ${SUB_HANDOFF_LEGEND}`,
+	`Only BEHAVIORAL directives arrive, as [SWITCHMAN:WATERMARK] lines inside the appended runtime-context snapshot, when enforcement changes: no soft or hard line arrives while folding is active; a read-cap line says one read was over the per-read guardrail and was cut — go on reading in this same turn with the smaller reads the line spells out, never re-reading the same range; a force line says stop reading and return now with the HANDOFF block. ${SUB_HANDOFF_LEGEND}`,
 ].join("\n");
 
 /** Without one: the pre-2026-12-27 ladder, with handoff semantics. */
@@ -645,29 +646,73 @@ function subagentTiersFor(ctx, config, state, sessionId) {
 	);
 }
 
-/** Default per-turn ceiling while a fold engine is active (2026-12-27):
- *  estimated tokens of read/glob/grep results one turn may bring in before
- *  further reads are refused and an overshooting result is cut. Sized to
- *  leave a heavy multi-file turn (many 2-3k-token reads) room while
- *  refusing bulk ingestion; bash is accounted but never gated, as in the
- *  no-fold ladder. */
+/** Default per-read ceiling while a fold engine is active (2026-12-27; per
+ *  read instead of per turn since 2026-12-27): estimated tokens one
+ *  read/glob/grep result may show. A larger result is cut to the cap and the
+ *  notice names where to go on — the turn is never refused, because the
+ *  fold engine applies its view before every model request and so keeps up
+ *  with a turn that reads on chunk by chunk. The first cut, a per-turn
+ *  ceiling, stopped the turn instead and left the task waiting for the
+ *  next user message. bash is accounted but never cut, as in the no-fold
+ *  ladder. */
 const WM_FOLD_READ_CAP_TOKENS = 20000;
 
 /** Age limit for a child's context reading at the resume verdict: the
  *  child has ended, so its last wire-domain sample is simply its last one. */
 const RESUME_SAMPLE_MAX_AGE_MS = 3_600_000;
 
-function renderReadCapTruncated(kept, tokens, cap) {
-	return (
-		`[SWITCHMAN:WATERMARK] read-cap: this turn's reads reached the per-turn guardrail (cap ${Math.round(cap)} tokens), so the result above was cut to ${Math.round(kept)} of its ${Math.round(tokens)} tokens.` +
-		" Read no further this turn — work from what you hold and read on in the next turn; folding manages the context, the cap only bounds one turn, never the task."
-	);
+/** The `offset` a cut read asked for (1-based line number). A call that names
+ *  none starts at the first line, and so does one naming anything but a
+ *  positive integer: both read as 1. `ToolExecutionInput.arguments`,
+ *  object-shaped or JSON text. */
+function requestedOffsetOf(exec) {
+	const raw = exec?.arguments;
+	let args = raw;
+	if (typeof raw === "string") {
+		try {
+			args = JSON.parse(raw);
+		} catch {
+			return 1;
+		}
+	}
+	const offset = args !== null && typeof args === "object" && !Array.isArray(args) ? Number(args.offset) : NaN;
+	return Number.isInteger(offset) && offset > 0 ? offset : 1;
 }
 
-function renderReadCapDeny(used, cap) {
+/** Where a cut `read` result continues. The read tool prints every line
+ *  with its number in a gutter (`NNN: text`): the last number the kept
+ *  text shows is where the next chunk starts (that line's own text may be
+ *  cut), and how many numbered lines fit, less a margin, is the limit to
+ *  suggest. An unnumbered result (grep, glob) reads as unknown. */
+function readProgressOf(exec, content) {
+	let last = null;
+	let lines = 0;
+	for (const block of Array.isArray(content) ? content : []) {
+		if (block?.type !== "text" || typeof block.text !== "string") continue;
+		for (const line of block.text.split("\n")) {
+			const match = /^\s*(\d{1,7})[:\t→│|]/.exec(line);
+			if (!match) continue;
+			last = Number(match[1]);
+			lines += 1;
+		}
+	}
+	if (last === null) return null;
+	// The first requested line alone filled the cut: its number IS the
+	// requested offset, and "read from there again" would repeat the same
+	// cut. No offset advice then — the notice falls back to smaller reads.
+	if (!(last > requestedOffsetOf(exec))) return null;
+	return { next: last, limit: Math.max(20, Math.floor(lines * 0.9)) };
+}
+
+function renderReadCapTruncated(kept, tokens, cap, progress = null) {
+	const head = `[SWITCHMAN:WATERMARK] read-cap: this one read is over the per-read guardrail (cap ${Math.round(cap)} tokens), so the result above keeps its first ${Math.round(kept)} of its ${Math.round(tokens)} tokens.`;
+	const how = progress
+		? ` Go on reading in this same turn, in chunks that fit: read with offset ${progress.next} and limit ${progress.limit}, step the offset forward by the lines each chunk shows, and stop at the end of the file — never re-read the same range.`
+		: " Go on in this same turn with smaller reads: narrow the pattern, the path or the include filter, or read the file in ranges — never re-run the same query.";
 	return (
-		`[SWITCHMAN:WATERMARK] read-cap: this turn's reads already reached the per-turn guardrail (used ${Math.round(used)} of ${Math.round(cap)} tokens).` +
-		" Read no further this turn — continue in the next turn; folding manages the context, the cap only bounds one turn, never the task."
+		head +
+		how +
+		" Folding runs between steps: the cap shapes one result, never the turn or the task."
 	);
 }
 
@@ -687,10 +732,38 @@ function truncateReadContent(content, allowanceTokens) {
 			out.push(block);
 			continue;
 		}
-		out.push({ ...block, text: block.text.slice(0, chars) });
+		let text = block.text.slice(0, chars);
+		// A cut between the two units of a surrogate pair would end the
+		// result on a lone high surrogate; that unit waits for the next chunk.
+		const last = text.charCodeAt(text.length - 1);
+		if (last >= 0xd800 && last <= 0xdbff) text = text.slice(0, -1);
+		out.push({ ...block, text });
 		chars = 0;
 	}
 	return out;
+}
+
+/** What the later `tools/post-execute` handlers decided, when a branch that
+ *  appends to or cuts the content must hand it back untouched. DSH's decision
+ *  is `accept` or `block` (`PostToolDecision`): a `block` — the content must
+ *  not reach the model — and an `accept` that replaces the value would both
+ *  be undone by building on the tool's own content again. Null otherwise. */
+function untouchedDecision(downstream) {
+	if (downstream === null || typeof downstream !== "object") return null;
+	if (downstream.kind === "block") return downstream;
+	if (downstream.kind === "accept" && Object.hasOwn(downstream, "value")) return downstream;
+	return null;
+}
+
+/** The accept a content branch builds on: the downstream accept — the content
+ *  it replaced, or else the tool's own content under its other fields (its
+ *  additional contexts) — or, when nothing downstream decided, a fresh accept
+ *  around the tool's content. Call it after `untouchedDecision`. */
+function contentBase(downstream, result) {
+	if (downstream !== null && typeof downstream === "object" && downstream.kind === "accept") {
+		return Array.isArray(downstream.content) ? downstream : { ...downstream, content: result.content };
+	}
+	return { kind: "accept", content: result.content };
 }
 
 /** Freshness TTL for resolved subagent model windows (same cadence as the
@@ -1398,26 +1471,42 @@ function applyContextWatch(ctx, config) {
 		}
 	};
 
-	/** Fold-mode guardrail, post-execute (2026-12-27): an accepted
-	 *  read/glob/grep result that pushes the turn past wmFoldReadCapTokens is
-	 *  cut to the remaining room and the read-cap notice appended; the
-	 *  account drops the cut part (the model never sees it). Runs the
+	/** Fold-mode guardrail, post-execute (2026-12-27; per read since
+	 *  2026-12-27): an accepted read/glob/grep result larger than
+	 *  wmFoldReadCapTokens is cut to the cap and the read-cap notice
+	 *  appended with where to go on; nothing is refused, the turn reads on.
+	 *  The account drops the cut part (the model never sees it). Runs the
 	 *  pipeline first — same reason as the no-fold warning branch below. */
 	const foldReadCapAfter = (exec, result, entry, tokens, next) => {
 		const cap = readNumber(config.wmFoldReadCapTokens, WM_FOLD_READ_CAP_TOKENS);
-		const over = entry.used - cap;
-		if (!(over > 0) || !Array.isArray(result?.content)) return next();
-		const kept = Math.max(0, tokens - over);
-		entry.used -= over;
+		if (!(cap > 0) || !(tokens > cap) || !Array.isArray(result?.content)) return next();
+		entry.used -= tokens - cap;
 		return (async () => {
 			const downstream = await next();
-			const base = downstream !== null && typeof downstream === "object" && downstream.kind === "accept" && Array.isArray(downstream.content) ? downstream : result;
-			return { kind: "accept", content: [...truncateReadContent(base.content, kept), { type: "text", text: renderReadCapTruncated(kept, tokens, cap) }] };
+			const untouched = untouchedDecision(downstream);
+			if (untouched !== null) return untouched;
+			const base = contentBase(downstream, result);
+			try {
+				const content = truncateReadContent(base.content, cap);
+				return { ...base, content: [...content, { type: "text", text: renderReadCapTruncated(cap, tokens, cap, readProgressOf(exec, content)) }] };
+			} catch (error) {
+				// Fail open: the model gets the whole result after all, so the
+				// account takes the cut part back.
+				entry.used += tokens - cap;
+				warn(`read cap cut failed open: ${error?.message ?? error}`);
+				return base;
+			}
 		})();
 	};
 
 	// --- B+C. post-execute: account reads, cap-warn, trigger handover --------
 	ctx.on("tools/post-execute", (exec, result, next) => {
+		// [2026-12-27]-[the fold branch used to `return next()` inside the
+		// try]-[a downstream handler throwing synchronously was caught and
+		// the pipeline ran a second time. The decision is made inside the
+		// try; `next()` is called exactly once, outside it — the rule the
+		// handoff middlewares follow.]
+		let settle = null;
 		try {
 			maybeAutoHandover(exec?.agent);
 			const sessionId = sessionIdOf(exec?.agent);
@@ -1426,13 +1515,15 @@ function applyContextWatch(ctx, config) {
 				const entry = accountRead(state, sessionId, tokens);
 				if (GATED_TOOLS.has(exec.name) && !state.paused.has(sessionId)) {
 					// Fold mode: the per-turn guardrail replaces the tier gate.
-					if (!foldUnavailableOf(config)) return foldReadCapAfter(exec, result, entry, tokens, next);
+					if (!foldUnavailableOf(config)) settle = () => foldReadCapAfter(exec, result, entry, tokens, next);
 					const budget = readNumber(config.wmReadBudgetTokens, 3500);
 					const ceiling = budget * CEILING_MULTIPLE;
-					const used = measureNow(ctx, exec.agent);
+					// Fold mode has settled above: no tier measurement there.
+					const used = settle !== null ? null : measureNow(ctx, exec.agent);
 					const th = readThresholds(config);
 					const wmLevel = used === null ? "ok" : rootTierOf(state, config, sessionId, used, th, false).level;
 					if (
+						settle === null &&
 						entry.used >= ceiling &&
 						used !== null &&
 						(wmLevel === "hard" || wmLevel === "force") &&
@@ -1445,11 +1536,13 @@ function applyContextWatch(ctx, config) {
 						// accounting, subagent model annotation) on exactly the
 						// turns that read the most. Run the pipeline first, then
 						// append the warning to whatever the pipeline accepted.]
-						return (async () => {
+						settle = () => (async () => {
 							const downstream = await next();
-							const base = downstream !== null && typeof downstream === "object" && downstream.kind === "accept" && Array.isArray(downstream.content) ? downstream : result;
+							const untouched = untouchedDecision(downstream);
+							if (untouched !== null) return untouched;
+							const base = contentBase(downstream, result);
 							return {
-								kind: "accept",
+								...base,
 								content: [
 									...base.content,
 									{
@@ -1465,43 +1558,44 @@ function applyContextWatch(ctx, config) {
 		} catch (error) {
 			warn(`post-execute accounting failed: ${error?.message ?? error}`);
 		}
+		if (settle !== null) return settle();
 		return next();
 	});
 
 	// --- B. pre-execute: deny over-budget reads at tier >= hard --------------
 	ctx.on("tools/pre-execute", (exec, next) => {
+		// [2026-12-27]-[the gate used to `return next()` inside the try]-[a
+		// downstream handler throwing synchronously was caught and the
+		// pipeline ran a second time. The decision is made inside the try;
+		// `next()` is called exactly once, outside it — the handoff rule.]
+		let deny = null;
 		try {
-			if (!GATED_TOOLS.has(exec?.name ?? "")) return next();
-			const sessionId = sessionIdOf(exec?.agent);
-			if (sessionId === null || state.paused.has(sessionId)) return next();
-			// Fold mode (2026-12-27): a hard per-turn ceiling on
-			// read/glob/grep replaces the tier gate — folding manages the
-			// context, the cap only bounds one turn. Independent of
-			// wmDenyMode: past the cap a read is refused outright.
-			if (!foldUnavailableOf(config)) {
-				const cap = readNumber(config.wmFoldReadCapTokens, WM_FOLD_READ_CAP_TOKENS);
-				const used = turnUsed(state, sessionId);
-				if (used >= cap) return { kind: "deny", reason: renderReadCapDeny(used, cap) };
-				return next();
+			if (GATED_TOOLS.has(exec?.name ?? "")) {
+				const sessionId = sessionIdOf(exec?.agent);
+				if (sessionId !== null && !state.paused.has(sessionId)) {
+					// Without a fold engine this tier gate is the guardrail,
+					// refusing a read up front. With one nothing is refused
+					// before the read: the cap is applied per read after
+					// execution (post-execute) and a cut read goes on in the
+					// same turn, so the gate must stay off in fold mode.
+					if (foldUnavailableOf(config)) {
+						const budget = readNumber(config.wmReadBudgetTokens, 3500);
+						const ceiling = budget * CEILING_MULTIPLE;
+						const used = turnUsed(state, sessionId) < ceiling ? null : measureNow(ctx, exec.agent);
+						const level = used === null ? "ok" : rootTierOf(state, config, sessionId, used, readThresholds(config), false).level;
+						if (used !== null && (level === "hard" || level === "force") && readString(config.wmDenyMode) === "deny") {
+							deny =
+								`[SWITCHMAN:WATERMARK] read budget exhausted this turn (used ${Math.round(turnUsed(state, sessionId))}/${Math.round(ceiling)}).` +
+								` Wrap up, or narrow the remaining reading to targeted ranges.`;
+						}
+					}
+				}
 			}
-			const budget = readNumber(config.wmReadBudgetTokens, 3500);
-			if (turnUsed(state, sessionId) < budget * CEILING_MULTIPLE) return next();
-			const used = measureNow(ctx, exec.agent);
-			if (used === null) return next();
-			const level = rootTierOf(state, config, sessionId, used, readThresholds(config), false).level;
-			if (level !== "hard" && level !== "force") return next();
-			if (readString(config.wmDenyMode) !== "deny") return next();
-			const ceiling = budget * CEILING_MULTIPLE;
-			return {
-				kind: "deny",
-				reason:
-					`[SWITCHMAN:WATERMARK] read budget exhausted this turn (used ${Math.round(turnUsed(state, sessionId))}/${Math.round(ceiling)}).` +
-					` Wrap up, or narrow the remaining reading to targeted ranges.`,
-			};
 		} catch (error) {
 			warn(`read gate failed open: ${error?.message ?? error}`);
-			return next();
 		}
+		if (deny !== null) return { kind: "deny", reason: deny };
+		return next();
 	});
 
 	// --- turn reset: a claimed inbox batch starts a fresh accounting turn ----
@@ -1637,8 +1731,9 @@ export {
 	subProtocolText,
 	renderRootWatermark,
 	renderSubWatermark,
+	requestedOffsetOf,
+	readProgressOf,
 	renderReadCapTruncated,
-	renderReadCapDeny,
 	truncateReadContent,
 	WM_FOLD_READ_CAP_TOKENS,
 	recordSample,

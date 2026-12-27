@@ -25,7 +25,8 @@ import {
 	WM_FOLD_READ_CAP_TOKENS,
 	applyContextWatch,
 	foldUnavailableOf,
-	renderReadCapDeny,
+	requestedOffsetOf,
+	readProgressOf,
 	renderReadCapTruncated,
 	renderSubWatermark,
 	subProtocolText,
@@ -556,6 +557,7 @@ function tailHarness(config, sessionId) {
 		ROOT,
 		run,
 		emitAll,
+		handlers,
 		read(used) {
 			ctx.tokenMeter.measure = () => ({ totalTokens: used });
 			return tail.text({ agent: ROOT });
@@ -653,12 +655,19 @@ test("ledger: a STOP line survives the pending cap and the lineage cap — only 
 	assert.equal(h.line("P"), "", "a user turn clears it");
 });
 
-// ---- the per-turn read guardrail ----------------------------------------------
+// ---- the per-read guardrail --------------------------------------------------
 
-test("read guardrail texts and truncation: the notice names the cap; the cut keeps TOKENS_PER_CHAR of text and passes other blocks", () => {
-	assert.match(renderReadCapTruncated(100, 5000, 20000), /^\[SWITCHMAN:WATERMARK\] read-cap: this turn's reads reached the per-turn guardrail \(cap 20000 tokens\), so the result above was cut to 100 of its 5000 tokens\. /u);
-	assert.match(renderReadCapTruncated(100, 5000, 20000), /never the task\.$/u);
-	assert.match(renderReadCapDeny(21000, 20000), /^\[SWITCHMAN:WATERMARK\] read-cap: this turn's reads already reached the per-turn guardrail \(used 21000 of 20000 tokens\)\. /u);
+test("read guardrail texts and truncation: the notice names the cap and where to go on; the cut keeps TOKENS_PER_CHAR of text and passes other blocks", () => {
+	const generic = renderReadCapTruncated(100, 5000, 20000);
+	assert.match(generic, /^\[SWITCHMAN:WATERMARK\] read-cap: this one read is over the per-read guardrail \(cap 20000 tokens\), so the result above keeps its first 100 of its 5000 tokens\. /u);
+	assert.match(generic, /narrow the pattern/u, "an unnumbered result (grep, glob) is told to narrow the query");
+	assert.match(generic, /never the turn or the task\.$/u);
+	const read = renderReadCapTruncated(100, 5000, 20000, { next: 451, limit: 400 });
+	assert.match(read, /Go on reading in this same turn, in chunks that fit: read with offset 451 and limit 400,/u, "a numbered read is told its next chunk");
+	assert.doesNotMatch(read, /next turn|no further/u, "the turn is never ended by the notice");
+	assert.deepEqual(readProgressOf({ arguments: { offset: 1 } }, [{ type: "text", text: "  1: a\n  2: b\n(End of file)" }]), { next: 2, limit: 20 }, "the next chunk starts at the last line shown, which may be cut");
+	assert.equal(readProgressOf({ arguments: { offset: 1 } }, [{ type: "text", text: "src/a.js:1:x" }]), null, "no gutter, no offset advice");
+	assert.equal(readProgressOf({}, [{ type: "image", source: {} }]), null);
 	const out = truncateReadContent([{ type: "text", text: "x".repeat(1000) }, { type: "image", source: {} }, { type: "text", text: "y".repeat(1000) }], 100);
 	assert.equal(out.length, 2);
 	assert.equal(out[0].text, "x".repeat(350), "100 tokens of room keep 350 characters");
@@ -667,35 +676,135 @@ test("read guardrail texts and truncation: the notice names the cap; the cut kee
 	assert.equal(truncateReadContent([{ type: "text", text: "short" }], 100)[0].text, "short", "a fitting block passes unchanged");
 });
 
-test("fold mode: an overshooting read/glob/grep is cut to the remaining room and further ones are refused for the turn", async () => {
+test("fold mode: an overshooting read is cut to the cap and told where to go on; the same turn reads on, nothing is refused", async () => {
 	assert.equal(WM_FOLD_READ_CAP_TOKENS, 20000);
 	const h = tailHarness({ trimEnabled: true }, "s-cap");
-	const big = { content: [{ type: "text", text: "x".repeat(77_000) }] }; // 22k tokens by the TOKENS_PER_CHAR estimate
-	const cut = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js" } }, big);
+	const numbered = Array.from({ length: 3000 }, (_, i) => `${String(i + 1).padStart(6)}: ${"x".repeat(30)}`).join("\n"); // 33k tokens by the TOKENS_PER_CHAR estimate
+	const cut = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js" } }, { content: [{ type: "text", text: numbered }] });
 	assert.equal(cut.kind, "accept");
 	assert.equal(cut.content.length, 2);
 	assert.equal(cut.content[0].text.length, 70_000, "20k tokens of room keep 70k characters");
-	assert.match(cut.content[1].text, /^\[SWITCHMAN:WATERMARK\] read-cap: this turn's reads reached the per-turn guardrail \(cap 20000 tokens\), so the result above was cut to 20000 of its 22000 tokens\./u);
-	// the cut part never counts: the turn sits exactly at the cap, the next
-	// read is refused, other tools pass
-	const denied = await h.run("tools/pre-execute", { agent: h.ROOT, name: "grep", arguments: { pattern: "x" } });
-	assert.equal(denied.kind, "deny");
-	assert.match(denied.reason, /^\[SWITCHMAN:WATERMARK\] read-cap: this turn's reads already reached the per-turn guardrail \(used 20000 of 20000 tokens\)\./u);
+	assert.match(cut.content[1].text, /^\[SWITCHMAN:WATERMARK\] read-cap: this one read is over the per-read guardrail \(cap 20000 tokens\), so the result above keeps its first 20000 of its \d+ tokens\. Go on reading in this same turn, in chunks that fit: read with offset \d+ and limit \d+,/u);
+	const shown = Number(/offset (\d+)/u.exec(cut.content[1].text)[1]);
+	assert.ok(shown > 1700 && shown < 1800, "the next chunk starts at the last line the kept text shows");
+	// the cut part never counts and nothing is refused: the next reads go
+	// through in the same turn, whatever their size or the deny mode
+	const again = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js", offset: shown, limit: 200 } }, { content: [{ type: "text", text: "x".repeat(7000) }] });
+	assert.equal(again, "downstream", "a fitting chunk passes untouched");
 	assert.equal(await h.run("tools/pre-execute", { agent: h.ROOT, name: "bash", arguments: { command: "ls" } }), "downstream");
-	h.emitAll("agent/inbox/claimed", { agent: h.ROOT, message: { source: { kind: "user" } }, turn: 2 });
-	assert.equal(await h.run("tools/pre-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "b.js" } }), "downstream", "a new turn starts with an empty account");
+	assert.equal(await h.run("tools/pre-execute", { agent: h.ROOT, name: "grep", arguments: { pattern: "x" } }), "downstream");
 });
 
-test("read guardrail: bash counts toward the turn and is never cut; a configured cap is honoured; the no-fold regime never applies it", async () => {
+test("read guardrail: bash is accounted and never cut; a configured cap is honoured per read; the no-fold regime never applies it", async () => {
 	const h = tailHarness({ trimEnabled: true, wmFoldReadCapTokens: 5000, wmDenyMode: "deny" }, "s-cap-2");
 	const shell = { content: [{ type: "text", text: "y".repeat(17_500) }] }; // 5k tokens
 	assert.equal(await h.run("tools/post-execute", { agent: h.ROOT, name: "bash", arguments: { command: "ls" } }, shell), "downstream", "a bash result passes untouched, deny mode or not");
-	const denied = await h.run("tools/pre-execute", { agent: h.ROOT, name: "glob", arguments: { pattern: "**/*.js" } });
-	assert.equal(denied.kind, "deny", "…but its tokens filled the turn");
-	assert.match(denied.reason, /used 5000 of 5000 tokens/u);
+	const cut = await h.run("tools/post-execute", { agent: h.ROOT, name: "glob", arguments: { pattern: "**/*.js" } }, { content: [{ type: "text", text: "x".repeat(17_850) }] }); // 5.1k tokens
+	assert.equal(cut.content[0].text.length, 17_500, "…and the account does not gate: the next read is cut to its own 5k cap");
+	assert.match(cut.content[1].text, /narrow the pattern, the path or the include filter/u, "an unnumbered result gets the generic advice");
+	assert.equal(await h.run("tools/pre-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "b.js" } }), "downstream", "deny mode or not, fold mode refuses nothing up front");
 	const raw = tailHarness({ trimEnabled: false, wmNoFoldTiers: "inherit" }, "s-raw-cap");
 	assert.equal(await raw.run("tools/post-execute", { agent: raw.ROOT, name: "read", arguments: { file_path: "a.js" } }, { content: [{ type: "text", text: "x".repeat(77_000) }] }), "downstream", "without a fold engine the 22k-token read passes whole");
 	assert.equal(await raw.run("tools/pre-execute", { agent: raw.ROOT, name: "read", arguments: { file_path: "b.js" } }), "downstream", "and the legacy tier gate (hard tier at 0 used) refuses nothing");
+});
+
+test("read guardrail review fixes: the cut never splits a surrogate pair; a first line that fills the cut gets no offset advice; both middlewares run the pipeline exactly once; the legacy gate still denies without a fold engine", async () => {
+	// the cut ends before a lone high surrogate: the pair waits for the next chunk
+	const pair = truncateReadContent([{ type: "text", text: `${"a".repeat(349)}😀${"b".repeat(100)}` }], 100)[0].text;
+	assert.equal(pair, "a".repeat(349), "350 characters of room, the 350th being a high surrogate: 349 are kept");
+	const many = truncateReadContent([{ type: "text", text: `x${"😀".repeat(300)}` }], 100)[0].text;
+	assert.equal(many.length, 349, "a cut inside a pair drops its high unit");
+	assert.equal(/[\ud800-\udbff]$/u.test(many), false, "no lone high surrogate ends the kept text");
+	// offset advice: the last line shown IS the requested offset — reading from there again repeats the cut
+	assert.equal(readProgressOf({ arguments: { offset: 1 } }, [{ type: "text", text: `  1: ${"x".repeat(70000)}` }]), null, "the first requested line alone fills the cut: no offset advice");
+	assert.deepEqual(readProgressOf({ arguments: JSON.stringify({ offset: 5 }) }, [{ type: "text", text: "  5: a\n  6: b" }]), { next: 6, limit: 20 }, "JSON-text arguments read the same; the second line goes on");
+	const h = tailHarness({ trimEnabled: true }, "s-cap-fix");
+	const oneLine = await h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "a.js", offset: 1 } }, { content: [{ type: "text", text: `  1: ${"x".repeat(70000)}` }] });
+	assert.match(oneLine.content[1].text, /Go on in this same turn with smaller reads/u, "a first line that fills the cut is told to read smaller, never to read its own offset again");
+	assert.doesNotMatch(oneLine.content[1].text, /read with offset/u);
+	// `next()` exactly once: a downstream handler that throws synchronously is not caught and replayed
+	let calls = 0;
+	h.handlers.get("tools/post-execute").push(() => {
+		calls += 1;
+		throw new Error("downstream");
+	});
+	assert.throws(() => h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "b.js" } }, { content: [] }), /downstream/u, "a fitting read passes down");
+	assert.equal(calls, 1, "the accounting branch ran the pipeline once");
+	calls = 0;
+	await assert.rejects(
+		h.run("tools/post-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "c.js" } }, { content: [{ type: "text", text: "x".repeat(77000) }] }),
+		/downstream/u,
+		"a cut read awaits the pipeline",
+	);
+	assert.equal(calls, 1, "the fold branch ran the pipeline once");
+	calls = 0;
+	h.handlers.get("tools/pre-execute").push(() => {
+		calls += 1;
+		throw new Error("downstream");
+	});
+	assert.throws(() => h.run("tools/pre-execute", { agent: h.ROOT, name: "read", arguments: { file_path: "d.js" } }), /downstream/u, "fold mode passes a read down");
+	assert.equal(calls, 1, "the gate ran the pipeline once");
+	// the legacy gate still denies without a fold engine: deny mode, force tier, budget spent
+	const raw = tailHarness({ trimEnabled: false, wmNoFoldTiers: "inherit", wmDenyMode: "deny", wmReadBudgetTokens: 100 }, "s-gate");
+	assert.equal(await raw.run("tools/post-execute", { agent: raw.ROOT, name: "read", arguments: { file_path: "a.js" } }, { content: [{ type: "text", text: "x".repeat(7000) }] }), "downstream", "2000 tokens are accounted while the meter reads 0");
+	raw.read(210000);
+	const refused = raw.run("tools/pre-execute", { agent: raw.ROOT, name: "read", arguments: { file_path: "b.js" } });
+	assert.equal(refused.kind, "deny");
+	assert.match(refused.reason, /read budget exhausted this turn \(used \d+\/240\)/u);
+	raw.read(35000);
+	assert.equal(raw.run("tools/pre-execute", { agent: raw.ROOT, name: "read", arguments: { file_path: "b.js" } }), "downstream", "at a low tier the same spent budget passes");
+});
+
+test("read guardrail re-review: an omitted offset reads as line 1; a cut step that throws fails open; a downstream block or value replacement is handed back untouched", async () => {
+	// An omitted offset starts at line 1: the advice must not send the model back to it
+	assert.equal(requestedOffsetOf({ arguments: { file_path: "a.js" } }), 1, "no offset in the call: the read tool starts at the first line");
+	assert.equal(requestedOffsetOf({ arguments: JSON.stringify({ offset: 0 }) }), 1, "a non-positive offset reads the same");
+	assert.equal(requestedOffsetOf({ arguments: "not json" }), 1, "so does a call whose arguments do not parse");
+	assert.equal(readProgressOf({ arguments: { file_path: "a.js" } }, [{ type: "text", text: `  1: ${"x".repeat(70000)}` }]), null, "the first line is the requested one: no offset advice");
+	assert.deepEqual(readProgressOf({ arguments: { file_path: "a.js" } }, [{ type: "text", text: "  1: a\n  2: b" }]), { next: 2, limit: 20 }, "a second line shown goes on from there");
+	const h = tailHarness({ trimEnabled: true }, "s-cap-rereview");
+	const over = { agent: h.ROOT, name: "read", arguments: { file_path: "a.js" } };
+	const big = { content: [{ type: "text", text: `  1: ${"x".repeat(77000)}` }] };
+	const noOffset = await h.run("tools/post-execute", over, big);
+	assert.match(noOffset.content[1].text, /Go on in this same turn with smaller reads/u, "a cut read without an offset is told to read smaller");
+	assert.doesNotMatch(noOffset.content[1].text, /read with offset/u, "never to read its own first line again");
+	// Fail open: a cut step that throws hands back the whole result
+	const hostile = { agent: h.ROOT, name: "read", get arguments() {
+		throw new Error("cut");
+	} };
+	const guttered = `  1: ${"x".repeat(77000)}`;
+	const whole = await h.run("tools/post-execute", hostile, { content: [{ type: "text", text: guttered }] });
+	assert.equal(whole.kind, "accept");
+	assert.equal(whole.content.length, 1, "no notice is appended");
+	assert.equal(whole.content[0].text, guttered, "the whole result reaches the model");
+	// A downstream block is not turned back into the tool's result
+	const chain = h.handlers.get("tools/post-execute");
+	const block = { kind: "block", feedback: [{ type: "text", text: "blocked" }] };
+	chain.push(() => block);
+	assert.equal(await h.run("tools/post-execute", over, { content: [{ type: "text", text: "x".repeat(77000) }] }), block, "the fold branch hands a block back untouched");
+	chain.pop();
+	// A downstream value replacement is not undone either
+	const valued = { kind: "accept", value: 42 };
+	chain.push(() => valued);
+	assert.equal(await h.run("tools/post-execute", over, { content: [{ type: "text", text: "x".repeat(77000) }] }), valued, "a value replacement passes untouched");
+	chain.pop();
+	// A downstream content replacement with its own contexts: the cut builds on it
+	const contexts = [{ role: "user", content: "ctx" }];
+	const replaced = { kind: "accept", content: [{ type: "text", text: "y".repeat(77000) }], additionalContexts: contexts };
+	chain.push(() => replaced);
+	const cut = await h.run("tools/post-execute", over, { content: [{ type: "text", text: "x".repeat(77000) }] });
+	assert.equal(cut.content[0].text, "y".repeat(70000), "the downstream content is what gets cut");
+	assert.equal(cut.content.length, 2, "and the notice follows it");
+	assert.equal(cut.additionalContexts, contexts, "the downstream accept keeps its other fields");
+	chain.pop();
+	// The warning branch (no fold engine) hands a block back untouched too
+	const raw = tailHarness({ trimEnabled: false, wmNoFoldTiers: "inherit", wmReadBudgetTokens: 100 }, "s-warn-block");
+	raw.read(130000);
+	const spent = { agent: raw.ROOT, name: "read", arguments: { file_path: "a.js" } };
+	const small = { content: [{ type: "text", text: "x".repeat(4000) }] };
+	assert.match((await raw.run("tools/post-execute", spent, small)).content[1].text, /read budget exceeded/u, "over the budget at the hard tier, the warning is appended");
+	raw.handlers.get("tools/post-execute").push(() => block);
+	assert.equal(await raw.run("tools/post-execute", spent, small), block, "unless a downstream handler blocks: that decision stands");
 });
 
 // ---- the doctrine clause --------------------------------------------------------

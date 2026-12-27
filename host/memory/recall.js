@@ -10,10 +10,16 @@
  *  `host/pool-feedback.js`). The closures stay registered so the runtime
  *  toggle needs no remount. `memoryInjectMax` 0 means protocol and tools
  *  * only (no index lines). Only `filed` entries are indexed: an inbox entry
- * is stored but reaches the model only once the user files it. */
+ * is stored but reaches the model only once the user files it.
+ *
+ * Memory language (2026-12-27): when the project's tier — or the global
+ * tier it follows — has a language set, the tail payload opens with one
+ * self-explanatory `Memory language:` line, before the index and even when
+ * nothing is filed. Unset, the line is absent and the model follows the
+ * conversation; the head protocol never changes with it. */
 
 import { registerTailContext } from "../tail-context.js";
-import { GLOBAL_PROJECT, MemoryStore, indexLine, isFiled, rankEntries, resolveProjectSync } from "./store.js";
+import { GLOBAL_PROJECT, MEMORY_LANGUAGES, MemoryStore, indexLine, isFiled, rankEntries, resolveProjectSync } from "./store.js";
 
 /** Head slot: after the PTC guard (10510). */
 const MEMORY_ORDER = 10520;
@@ -46,6 +52,17 @@ function renderMemoryIndex(store, projectKey, max) {
 	const lines = [`Memory index (${projectKey ? `${projectKey} + global` : "global"}, ${shown.length}/${ranked.length}):`, ...shown];
 	if (ranked.length > cap) lines.push(`(+${ranked.length - cap} more — sw_memory_list)`);
 	return lines.join("\n");
+}
+
+/** The tail line naming the language memories are written in: "" when no
+ * setting resolves (the model follows the conversation), else a directive
+ * that carries its own reason — the head stays byte-stable. `scope` says
+ * whether the project's own setting or the global one is in force. */
+function renderMemoryLanguage(language, scope) {
+	const name = MEMORY_LANGUAGES[language];
+	if (!name) return "";
+	const whose = scope === "project" ? "for this project" : "for every project (the global memory setting)";
+	return `Memory language: ${name} — the user set ${name} ${whose}, so write every memory entry's description and body in ${name}; the entry name stays an ASCII slug.`;
 }
 
 /** Mount the memory layer: head protocol + tail index. Never throws. The
@@ -85,9 +102,14 @@ function applyMemory(ctx, config, { store = new MemoryStore(), resolveProject = 
 		doctrine: () => (enabled() ? MEMORY_PROTOCOL : ""),
 		payload: (context) => {
 			if (!enabled()) return "";
-			return renderMemoryIndex(store, projectKeyOf(context), injectMax());
+			const projectKey = projectKeyOf(context);
+			const meta = store.readMeta();
+			const own = store.memoryLanguageSettingOf(meta, projectKey);
+			const language = renderMemoryLanguage(store.resolveMemoryLanguage(meta, projectKey), own ? "project" : "global");
+			const index = renderMemoryIndex(store, projectKey, injectMax());
+			return language === "" ? index : [language, index].filter(Boolean).join("\n\n");
 		},
 	});
 }
 
-export { MEMORY_ORDER, MEMORY_LIVE_ORDER, MEMORY_PROTOCOL, applyMemory, renderMemoryIndex };
+export { MEMORY_ORDER, MEMORY_LIVE_ORDER, MEMORY_PROTOCOL, applyMemory, renderMemoryIndex, renderMemoryLanguage };

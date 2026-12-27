@@ -15,10 +15,14 @@
  * `POST memory/status` files or unfiles an entry through the same save
  * (new stamp, CAS, history snapshot): the status never changes behind a
  * stale read either.
+ *
+ * `PUT memory/language` sets the language the memories of one tier are
+ * written in (design 2026-12-27-memory-language): a preference, not content,
+ * so the last write wins and there is no stamp.
  */
 import { readFileSync } from "node:fs";
 
-import { GLOBAL_PROJECT, MEMORY_STATUSES, MEMORY_TYPES, MemoryError, MemoryStore, indexLine, isFiled, isPlainObject, parseDocument, rankEntries } from "./store.js";
+import { GLOBAL_PROJECT, MEMORY_LANGUAGES, MEMORY_STATUSES, MEMORY_TYPES, MemoryError, MemoryStore, indexLine, isFiled, isPlainObject, parseDocument, rankEntries } from "./store.js";
 import { isAllowed, readSheetBody, writeJson } from "../routes.js";
 
 /** Exact paths; one registration per path, the handler dispatches on method. */
@@ -31,6 +35,7 @@ export const MEMORY_ROUTES = Object.freeze({
 	restore: "/api/dsh-switchman/memory/restore",
 	purge: "/api/dsh-switchman/memory/purge",
 	status: "/api/dsh-switchman/memory/status",
+	language: "/api/dsh-switchman/memory/language",
 });
 
 /** `code` for the two 400s raised here rather than by the store. */
@@ -143,7 +148,41 @@ export function makeMemoryRoutes(ctx, { store = new MemoryStore() } = {}) {
 			path: MEMORY_ROUTES.projects,
 			handler: safe(async (req, res) => {
 				if (!guard(req, res, "GET")) return;
-				writeJson(res, 200, { projects: store.listProjects() });
+				// The inbox count is assembled here, not in listProjects: the
+				// store's project list stays a meta.json read, and the count
+				// reads every tier's entries — the manager asks for both after
+				// every write (2026-12-27).
+				writeJson(res, 200, { projects: store.listProjects().map((row) => ({ ...row, inbox: store.countInbox(row.key) })) });
+			}),
+		},
+		{
+			// Memory language of one tier (2026-12-27): GET reads the tier's
+			// own setting and the language it resolves to, PUT stores the
+			// setting. Without `project` the global tier is meant. The value
+			// is "inherit" or "" (follow the global tier; nothing at the
+			// global tier), "auto" (the model decides, overriding the global
+			// tier) or a code of MEMORY_LANGUAGES; the store validates.
+			kind: "exact",
+			path: MEMORY_ROUTES.language,
+			handler: safe(async (req, res) => {
+				const query = queryOf(req);
+				const project = String(query.project || GLOBAL_PROJECT).trim() || GLOBAL_PROJECT;
+				if (req.method === "GET") {
+					if (!guard(req, res, "GET")) return;
+					writeJson(res, 200, {
+						project,
+						languages: MEMORY_LANGUAGES,
+						memoryLanguage: store.memoryLanguageSetting(project),
+						effectiveLanguage: store.memoryLanguageOf(project),
+					});
+					return;
+				}
+				if (!guard(req, res, "PUT")) return;
+				const body = await objectBody(req, res);
+				if (body === undefined) return;
+				const target = String(body.project || project).trim() || GLOBAL_PROJECT;
+				const result = store.setMemoryLanguage(target, body.language);
+				writeJson(res, 200, { project: target, ...result });
 			}),
 		},
 		{

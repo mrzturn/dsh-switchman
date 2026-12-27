@@ -11,7 +11,7 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 
 import { MEMORY_ROUTES, applyMemoryRoutes, makeMemoryRoutes } from "../../host/memory/routes.js";
-import { MemoryStore } from "../../host/memory/store.js";
+import { GLOBAL_PROJECT, MemoryStore } from "../../host/memory/store.js";
 
 /** A store under a temp root with a clock the test advances by hand. */
 function makeStore() {
@@ -98,6 +98,65 @@ test("memory routes: GET projects lists global first and every touched project",
 	assert.deepEqual(res.json.projects.slice(1).map((row) => row.key), ["alpha"]);
 	assert.equal(res.json.projects[1].path, "/tmp/alpha");
 	assert.equal(res.json.projects[1].global, false);
+});
+
+test("memory routes: GET projects carries each tier's inbox count and its memory-language fields", async () => {
+	const { store } = makeStore();
+	store.touchProject("alpha", { path: "/tmp/alpha", cwd: "/tmp/alpha" });
+	store.touchProject("beta", { path: "/tmp/beta", cwd: "/tmp/beta" });
+	store.save("alpha", { name: "pending", type: "project", description: "not filed yet", body: "b" });
+	store.save("alpha", { name: "kept", type: "project", description: "filed", body: "b", origin: "user" });
+	store.save(GLOBAL_PROJECT, { name: "gone", type: "project", description: "forgotten", body: "b" });
+	store.forget(GLOBAL_PROJECT, "gone", "test");
+	store.setMemoryLanguage(GLOBAL_PROJECT, "de");
+	store.setMemoryLanguage("alpha", "auto");
+	const res = await call(quiet, store, "GET", MEMORY_ROUTES.projects);
+	assert.equal(res.status, 200);
+	const rows = Object.fromEntries(res.json.projects.map((row) => [row.key, row]));
+	assert.deepEqual(Object.keys(rows), ["global", "beta", "alpha"], "global first, then most recently seen (beta was touched after alpha)");
+	assert.equal(rows.global.inbox, 0, "a trashed entry is not pending");
+	assert.equal(rows.alpha.inbox, 1, "only the inbox entry counts");
+	assert.equal(rows.beta.inbox, 0);
+	assert.deepEqual([rows.global.memoryLanguage, rows.global.effectiveLanguage], ["de", "de"]);
+	assert.deepEqual([rows.alpha.memoryLanguage, rows.alpha.effectiveLanguage], ["auto", ""], "auto overrides the global tier: the model decides");
+	assert.deepEqual([rows.beta.memoryLanguage, rows.beta.effectiveLanguage], ["", "de"], "an unset project follows the global tier");
+	assert.ok(!("memoryLanguage" in store.readMeta().projects.beta), "an unset tier stores nothing");
+	assert.deepEqual([rows.global.registered, rows.alpha.registered, rows.beta.registered], [true, true, true], "every row says whether the registry knows the project");
+});
+
+test("memory routes: the language route reads and sets one tier's memory language; the store's refusal maps to 400", async () => {
+	const { store } = makeStore();
+	store.touchProject("alpha", { path: "/tmp/alpha", cwd: "/tmp/alpha" });
+	store.setMemoryLanguage(GLOBAL_PROJECT, "de");
+	const read = await call(quiet, store, "GET", `${MEMORY_ROUTES.language}?project=alpha`);
+	assert.equal(read.status, 200);
+	assert.equal(read.json.project, "alpha");
+	assert.equal(read.json.memoryLanguage, "");
+	assert.equal(read.json.effectiveLanguage, "de", "the project follows the global tier");
+	assert.equal(read.json.languages.en, "English", "the whitelist travels with the reply");
+	const set = await call(quiet, store, "PUT", MEMORY_ROUTES.language, { body: { project: "alpha", language: "auto" } });
+	assert.equal(set.status, 200);
+	assert.deepEqual([set.json.project, set.json.memoryLanguage, set.json.effectiveLanguage], ["alpha", "auto", ""]);
+	assert.equal(store.memoryLanguageOf("alpha"), "");
+	const back = await call(quiet, store, "PUT", MEMORY_ROUTES.language, { body: { project: "alpha", language: "inherit" } });
+	assert.equal(back.status, 200);
+	assert.equal(back.json.effectiveLanguage, "de", "inherit follows the global tier again");
+	const globalRead = await call(quiet, store, "GET", MEMORY_ROUTES.language);
+	assert.equal(globalRead.json.project, GLOBAL_PROJECT, "without a project the global tier is meant");
+	const bad = await call(quiet, store, "PUT", MEMORY_ROUTES.language, { body: { language: "klingon" } });
+	assert.equal(bad.status, 400);
+	assert.equal(bad.json.code, "INVALID_LANGUAGE");
+	// A folder without a registry row is listed (its entries are reachable)
+	// but takes no setting: the route maps the store's refusal.
+	mkdirSync(store.resolvePath("projects", "folder-only"), { recursive: true });
+	const listed = await call(quiet, store, "GET", MEMORY_ROUTES.projects);
+	assert.equal(listed.json.projects.find((row) => row.key === "folder-only")?.registered, false, "a folder-only tier is listed without the setting");
+	const unknown = await call(quiet, store, "PUT", MEMORY_ROUTES.language, { body: { project: "folder-only", language: "en" } });
+	assert.equal(unknown.status, 400, "the write is refused at the route");
+	assert.equal(unknown.json.code, "INVALID_PROJECT");
+	assert.equal(store.readMeta().projects["folder-only"], undefined, "the refusal writes no registry row");
+	assert.equal((await call(quiet, store, "DELETE", MEMORY_ROUTES.language)).status, 405);
+	assert.equal((await call(quiet, store, "GET", MEMORY_ROUTES.language, { remoteAddress: "10.0.0.9" })).status, 403, "behind the loopback fence");
 });
 
 test("memory routes: GET the collection defaults to global, ranks like the index, and refuses an unknown type", async () => {
