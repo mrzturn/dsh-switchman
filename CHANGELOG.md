@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.1] — 2026-12-28
+
 ### Fixed
 
 - **The PTC guard renders again on every DSH build since 2026-11-27.** The layer decided whether a scope runs in PTC mode through `ctx.tools.selectExecutor(scope).describe([]).knownNames` — a private helper DSH removed upstream in PR #8882 (`74cf97c265`). On the live host the probe failed open, so the `[SWITCHMAN:PTC]` section and its ledger tail rendered as an empty string in every PTC session, while six fixtures that mocked the private method stayed green. The probe now reads the public `ctx.tools.getAll(scope)`: the scope is PTC when the root lists exactly one entry named `run_code` — a reserved name no other registry can register; a missing root, an inclusion cycle or any other unusable shape still fails open. A new integration test drives the probe against the installed host's real `ToolsService` and `PtcToolRegistry` (skipped without the DSH install environment, like the other installed-host fixtures).
@@ -656,7 +658,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[Unreleased]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
+[1.20.1]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
 [1.20.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...v1.19.0
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
