@@ -3,6 +3,8 @@
 > Version: v2.1　　Date: 2026-11-21　　Status: ready for implementation
 > Related modules: `host/tail-context.js` (NEW), `host/ptc-guard.js`, `host/constraints.js`, `host/pool-feedback.js`, `host/pool-differentiation.js`, `host/dispatch.js`, `host/teams.js`, `host/lang.js`, `host/context-watch.js` (reference only, do not modify), `host/context-trim/index.js` (interaction only, do not modify), `scripts/test/*.test.mjs`, `CHANGELOG.md`
 >
+> **Status note (2026-12-28)**: the PTC bindings ledger this document refers to (`host/ptc-bindings.js`, `switchman:ptc-ledger`, S9's tail split) was retired — see `2026-12-28-ptc-guard-0.4-adaptation-design.md`. The §4.1 cache invariant still governs.
+>
 > **Confirmed decisions (2026-11-21, user-approved)**:
 > - **Repo-wide cache-stability invariant (§4.1)**: from now on, ALL session-dynamic prompt content must be delivered through tail-append channels. Head system-prompt sections may only contain byte-stable (per-session) text. The ONLY sanctioned full-prefix invalidation events are: trim fold rebuilds (folding is what decides what is kept/folded), user config edits, teamsMode toggle (tool-list change), and host-level events outside this plugin's control.
 > - **Migration scope is fixed**: the six volatile head sections S1/S3/S4/S5/S6/S9 (§2.2) move their volatile payload to `ctx.systemPrompt.context` tail snapshots. `switchman:lang` ask-guidance (S2) also migrates (it latches on/off mid-session). `switchman:trim` (S7) and `switchman:watermark` (S8) already comply.

@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The PTC guard renders again on every DSH build since 2026-11-27.** The layer decided whether a scope runs in PTC mode through `ctx.tools.selectExecutor(scope).describe([]).knownNames` — a private helper DSH removed upstream in PR #8882 (`74cf97c265`). On the live host the probe failed open, so the `[SWITCHMAN:PTC]` section and its ledger tail rendered as an empty string in every PTC session, while six fixtures that mocked the private method stayed green. The probe now reads the public `ctx.tools.getAll(scope)`: the scope is PTC when the root lists exactly one entry named `run_code` — a reserved name no other registry can register; a missing root, an inclusion cycle or any other unusable shape still fails open. A new integration test drives the probe against the installed host's real `ToolsService` and `PtcToolRegistry` (skipped without the DSH install environment, like the other installed-host fixtures).
+- **PTC 守卫在 2026-11-27 之后的每个 DSH 版本上重新生效。** 该层此前通过 `ctx.tools.selectExecutor(scope).describe([]).knownNames` 判断作用域是否为 PTC 模式——这是 DSH 上游在 PR #8882（`74cf97c265`）移除的私有接口。真机上探测失败后直接放空，于是每个 PTC 会话里的 `[SWITCHMAN:PTC]` 段及其账本尾段都渲染为空字符串，而六个模拟了该私有方法的夹具始终全绿。现在探测改读公开的 `ctx.tools.getAll(scope)`：根注册表恰好只列出一个名为 `run_code` 的条目时即为 PTC——这是其他注册表无法注册的保留名；根缺失、包含环或任何不可用形状仍然放空。新增集成测试在已安装宿主的真实 `ToolsService` 与 `PtcToolRegistry` 上驱动该探测（与其他真机夹具一样，缺少 DSH 安装环境时跳过）。
+
+### Changed
+
+- **The PTC guard restates the host's current `run_code` contract instead of a plugin-private one.** Through 1.20.x the section quoted a denial text DSH no longer emits, forbade redeclaring a top-level name across programs and mandated an async IIFE wrapper — a premise the scoped REPL no longer has: a `let` / `const` / `class` / `function` redeclaration in a later program shadows its copy and a `var` redeclaration keeps the earlier value, so `Identifier 'x' has already been declared` now means a duplicate inside one program. The section quotes the live text (`unknown tool "x"; tools you can call directly: run_code`), states the host's scoped-REPL rules the way its own execution instructions do, and says that only a `run_code` call under the session's standing sandbox policy keeps its declarations — nested, concurrent or escalated calls run in a temporary environment and discard theirs. The `sandbox_permissions` clause now follows the host's own `run_code` guidance instead of a blanket ban: nested SDK calls never carry the two fields (the host strips them from nested schemas), a routine outer call passes only `code`, `description` and `timeoutMs`, and wider access is requested only after evidence of a denial, with both fields together, never while the runtime context says approvals are disabled. The transport rule, the grep-regex escaping advice and the parser-error / long-text advice are unchanged.
+- **PTC 守卫改为复述宿主现行的 `run_code` 契约，不再维护插件私有的一套。** 1.20.x 及以前的段落引用着 DSH 已不再输出的拒绝文本，禁止跨程序重声明顶层名字，并强制 async IIFE 包裹——而 scoped REPL 早已没有这个前提：后续程序里重声明 `let` / `const` / `class` / `function` 会遮蔽此前的副本，重声明 `var` 保留旧值，因此 `Identifier 'x' has already been declared` 现在只意味着同一个程序内部重复声明。段落改为引用现行文本（`unknown tool "x"; tools you can call directly: run_code`），按宿主自身执行指引的口径陈述 scoped REPL 规则，并说明只有处于会话现行沙箱策略下的 `run_code` 调用才保留其声明——嵌套、并发或提权的调用在临时环境中运行并丢弃变量。`sandbox_permissions` 条款从一刀切禁止改为跟随宿主自己的 `run_code` 指引：嵌套 SDK 调用永不携带这两个字段（宿主会从嵌套 schema 中剥离），常规外层调用只传 `code`、`description` 与 `timeoutMs`，仅在已有拒绝证据后请求更宽权限，且两个字段必须同现，运行时上下文声明审批已禁用时绝不请求。传输规则、grep 正则转义建议与解析错误 / 长文本建议不变。
+
+### Removed
+
+- **The per-session PTC binding ledger** (`host/ptc-bindings.js` and the `[SWITCHMAN:PTC-LEDGER]` tail entry). It tracked top-level declarations to recover from cross-program redeclaration errors the host no longer raises, and its reset hook listened for a notice text DSH has since replaced (`aa8992196b`), so on the live host the ledger never cleared. The guard is now a single static head section (`switchman:ptc-guard`, order 10510): nothing dynamic is left on this layer.
+- **按会话的 PTC 绑定账本**（`host/ptc-bindings.js` 与 `[SWITCHMAN:PTC-LEDGER]` 尾段）。它追踪顶层声明以从宿主已不再抛出的跨程序重声明错误中恢复，其清账钩子监听的又是 DSH 后来已更换的通知文本（`aa8992196b`），因此真机上账本从未清空。守卫现在是单个静态头段（`switchman:ptc-guard`，order 10510）：这一层不再有任何动态内容。
+
 ## [1.20.0] — 2026-12-28
 
 ### Added
@@ -641,7 +656,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[1.20.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...v1.19.0
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
 [1.11.7]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.6...v1.11.7

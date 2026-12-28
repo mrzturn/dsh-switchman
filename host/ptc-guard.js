@@ -1,143 +1,125 @@
 /** dsh-switchman PTC direct-call guard layer.
  *
  * Symptom (observed 2026-11-12, session-level): in PTC sessions the model
- * calls a named tool DIRECTLY — e.g. `spawn_teammate` or `skill` after the
- * teams doctrine or the skill catalog names it — and the harness rejects the
- * whole call with `unknown tool "x": only \`run_code\` is callable directly`.
- * The PTC executor's own `PTC_ONLY` section (order 800) states the rule once
- * near the top, but every later doctrine that names tools directly erodes it.
+ * calls a named tool DIRECTLY — e.g. `skill` or `bash` after a doctrine or
+ * the skill catalog names it — and the harness rejects the whole call with
+ * `unknown tool "x"; tools you can call directly: run_code`. The host's own
+ * `tools:ptc-only` section (order 800) states the rule once near the top,
+ * but every later doctrine that names tools directly erodes it.
  *
- * Second symptom (same day, session 22ced69f): the model sets `sandbox_permissions`
- * on a call while the session already runs `danger-full-access`; the escalation
- * request is rejected outright with `sandbox escalation to "workspace-write" is
- * not strictly wider than this call's current "danger-full-access" mode` — an
- * error with no correction hint. The clause below also states the never-set
- * default and the retry-without-the-field fix.
- *
- * Fix: one extra final-say section (order 10510 — AFTER every other
+ * Fix: one final-say head section (order 10510 — AFTER every other
  * dsh-switchman section: teams 10250, lang 10300, dispatch 10400,
- * context-trim 10450, context-watch 10500) that re-states the transport rule
- * whenever the viewing scope actually resolves to the PTC executor. Native
- * scopes render an empty string (status quo). Since the 2026-11-21
- * cache-stability migration the section carries ONLY the byte-stable guard
- * rules: the growing per-session binding ledger travels as a
- * `systemPrompt.context` tail entry (`switchman:ptc-ledger`, order 310) via
- * host/tail-context.js — a growing head section would invalidate the whole
- * cached prompt prefix on every `run_code` program that declares a top-level
- * binding (see the invariant in host/tail-context.js). On hosts without the
- * runtime-context API the helper falls back to the legacy head embedding
- * (guard rules + ledger clause concatenated).
+ * context-trim 10450, context-watch 10500) that re-states the transport
+ * rule whenever the viewing scope resolves to a PTC tool root. Native scopes
+ * render an empty string (status quo). The text is static per scope, so the
+ * head bytes stay stable within a session (the cache invariant of
+ * host/tail-context.js). It restates the host's own scoped-repl state
+ * contract and defers sandbox escalation to the host's `run_code`
+ * guidance, so the two layers never contradict each other.
  *
- * Detection mirrors the ToolsService's own per-scope resolution: the section
- * text closure receives the assemble context, whose `scope` is the viewing
- * Agent/preset scope key; `ctx.tools.selectExecutor(scope)` (TS-private but
- * present at runtime — verified in the packaged app, `selectExecutor` survives
- * bundling) resolves the nearest scoped executor or the deployment default.
- * The executor is then discriminated BEHAVIORALLY via its public `describe()`:
- * the PTC executor declares `knownNames: ["run_code"]` exactly; the native
- * executor returns no `knownNames` at all. No class-name sniffing, no config
- * reads, no false positives for other executor implementations (they simply
- * get no guard).
+ * Detection (adapted to DSH 0.4.0-rc.1, 2026-12-28): `ctx.tools.getAll(scope)`
+ * — the public ToolRegistry read every scope resolves through — lists the
+ * entries of the root the scope selects: a PTC root only its program entry
+ * (`run_code`, a name `ctx.tools.register` refuses; `tools.include()` does not check
+ * it — an included registry offering a lone `run_code` reads as PTC, accepted), a native
+ * root every registration. PTC = exactly one entry named `run_code`. The former probe
+ * (`selectExecutor(scope).describe([])` plus its `knownNames`) was removed
+ * upstream in 74cf97c265 (PR #8882, 2026-11-27); every host since rendered
+ * this section empty while the fixtures, mocking the private method, stayed
+ * green — scripts/test/ptc-scope-integration.test.mjs now drives the real
+ * ToolsService / PtcToolRegistry shapes of the installed app.
  *
- * Fail-open everywhere: a missing/renamed private API, a throwing describe(),
- * or an unavailable executor selection all render "" — the session keeps its
- * current behavior and only loses the mitigation. Zero new dependencies.
+ * Retired with the same change: the per-session binding ledger
+ * (host/ptc-bindings.js, the `switchman:ptc-ledger` tail entry) and the
+ * async-IIFE mandate. The host's scoped-repl no longer carries a copy of a
+ * name a new program redeclares (let / const / class / function), so the
+ * cross-call `Identifier 'x' has already been declared` rejection the ledger
+ * existed for cannot happen any more; only a duplicate inside ONE program
+ * still raises it.
+ *
+ * Fail-open everywhere: a missing service or method, a scope without a
+ * selected root (`ToolRegistryUnavailableError`), a composition error, or a
+ * non-array result all render "" — the session keeps its current behavior
+ * and only loses the mitigation. Zero new dependencies.
  *
  * The clause is English, byte-stable protocol text (same convention as the
  * lang layer) with a `[SWITCHMAN:PTC]` anchor, `interpolate: false` because
  * the text contains braces.
  */
 
-/** Reserved transport-tool name the PTC executor declares as its only direct call. */
+/** Reserved transport-tool name the PTC root declares as its only entry. */
 const RUN_CODE_NAME = "run_code";
-
-import { renderPtcLedgerClause, sessionKeyOf } from "./ptc-bindings.js";
-import { registerTailContext } from "./tail-context.js";
 
 /** Final-say section position: after context-watch (10500), the last existing section. */
 const PTC_GUARD_ORDER = 10510;
 
-/** Tail ledger slot: directly after the watermark's runtime-context entry
- *  (order 300, host/context-watch.js), first of the migrated switchman
- *  payloads (constraints 320 … lang 370). */
-const PTC_LEDGER_ORDER = 310;
-
-/** True when an executor description declares exactly the reserved run_code transport. */
-function isPtcDescription(description) {
-	if (description === null || typeof description !== "object") return false;
-	const known = description.knownNames;
-	return Array.isArray(known) && known.length === 1 && known[0] === RUN_CODE_NAME;
+/** True when a root's entry list is exactly the reserved run_code transport. */
+function isPtcEntryList(entries) {
+	return Array.isArray(entries) && entries.length === 1 && entries[0]?.name === RUN_CODE_NAME;
 }
 
-/** Selected executor for one assemble scope, or null when the private probe
- *  is unusable (missing service, missing/renamed method, unavailable selection). */
-function selectedExecutor(ctx, scope) {
+/** Entries of the root one assemble scope selects, or null when the public
+ *  read is unusable (missing service, missing/renamed method, no selected
+ *  root, composition error, non-array result). */
+function rootEntries(ctx, scope) {
 	const tools = ctx?.tools;
-	if (tools === null || typeof tools !== "object") return null;
-	if (typeof tools.selectExecutor !== "function") return null;
+	if (tools === null || typeof tools !== "object" || typeof tools.getAll !== "function") return null;
 	try {
-		const executor = tools.selectExecutor(scope);
-		return executor === null || typeof executor !== "object" ? null : executor;
+		const entries = tools.getAll(scope);
+		return Array.isArray(entries) ? entries : null;
 	} catch {
 		return null;
 	}
 }
 
-/** True when the scope's selected executor is the PTC executor. `describe([])`
- *  is safe for every known executor: the PTC implementation lazily creates its
- *  transport there (the ToolsService calls it on every model call anyway) and
- *  the native one maps over the empty list. */
+/** True when the scope's selected tool root is a PTC root. */
 function isPtcScope(ctx, scope) {
-	const executor = selectedExecutor(ctx, scope);
-	if (executor === null || typeof executor.describe !== "function") return false;
-	try {
-		return isPtcDescription(executor.describe([]));
-	} catch {
-		return false;
-	}
+	return isPtcEntryList(rootEntries(ctx, scope));
 }
 
-/** Byte-stable protocol clause. The SDK call shape `await tools.name(args)` is
- *  quoted verbatim from the run_code tool's own model-facing description. */
+/** Byte-stable protocol clause. The SDK call shape `await tools.name(args)`
+ *  and the quoted direct-call error are the host's own wording
+ *  (tool-registry-ptc `runCodeFlavor`, `ToolNotFoundError`); the state and
+ *  escalation bullets restate the host's `run_code` description and its
+ *  execution instructions (`ptc-runtime-node` `executionInstructions`). */
 function renderPtcGuard() {
 	return [
-		`[SWITCHMAN:PTC] This session runs in PTC (programmatic tool call) mode: \`${RUN_CODE_NAME}\` is the ONLY tool callable directly.`,
-		`- Every other tool MUST be invoked as an awaited SDK function inside a ${RUN_CODE_NAME} program: \`await tools.name(args)\` — e.g. \`await tools.skill({ name: "git-commit-message" })\` or \`await tools.spawn_teammate({ ... })\`.`,
-		`- A direct call fails with: unknown tool "x": only \`${RUN_CODE_NAME}\` is callable directly — call \`x\` from inside a \`${RUN_CODE_NAME}\` program instead. Never retry the direct form; wrap the call.`,
+		`[SWITCHMAN:PTC] This scope runs in PTC (programmatic tool call) mode: \`${RUN_CODE_NAME}\` is the only tool you can call directly.`,
+		`- Every other tool MUST be invoked as an awaited SDK function inside a ${RUN_CODE_NAME} program: \`await tools.name(args)\` — e.g. \`await tools.skill({ name: "git-commit-message" })\` or \`await tools.bash({ command: "pwd" })\`.`,
+		`- A direct call of a registered tool fails with: unknown tool "x"; tools you can call directly: ${RUN_CODE_NAME} (an unregistered name fails with unknown tool "x" alone) — call \`x\` from inside a ${RUN_CODE_NAME} program instead. Never retry the direct form; wrap the call.`,
 		`- Wherever this prompt says "call the X tool" (skill catalog, doctrines, per-turn reminders), read it as "call X inside a ${RUN_CODE_NAME} program". Batch independent calls as parallel awaits inside ONE program.`,
 		`- \`grep.pattern\` is a regular expression. In a normal JavaScript string inside \`${RUN_CODE_NAME}\`, double backslashes: write \`"\\\\("\` to pass \`\\(\` to grep; \`String.raw\` tagged templates also preserve backslashes. If grep reports \`unclosed group\`, fix the pattern before retrying; never repeat it unchanged.`,
-		`- Unless this call must intentionally retain state across calls (e.g. the one-time CUA bridge initialization), MUST wrap the entire ${RUN_CODE_NAME} program body in an async IIFE: \`await (async () => { ... })();\`. Keep all temporary \`const\`/\`let\`/\`class\` declarations inside it; this makes reusing local names such as \`res\` safe even when an earlier call used them. Top-level bindings persist for this Agent: only create them for intentionally shared state, and never redeclare existing top-level \`const\`/\`let\`/\`class\`; reassign an existing top-level \`var\` or choose a fresh unique name. If \`Identifier ... has already been declared\` occurs, rewrite the program in the IIFE rather than merely rerunning it—the SyntaxError happens before the body runs.`,
-		`- For intentional top-level bindings, maintain a ledger of declared names at \`globalThis.__dshSwitchmanPtcBindings\` (initialize idempotently with \`globalThis.__dshSwitchmanPtcBindings ??= new Set()\`). Before emitting a program with top-level declarations, check each name against this ledger and the visible prior \`${RUN_CODE_NAME}\` snippets; after a successful declaration, add the name with \`globalThis.__dshSwitchmanPtcBindings.add("name")\`. This ledger is manually maintained, not automatic introspection: if the old history or ledger is incomplete, do not guess—keep the code in an IIFE or choose a fresh name.`,
-		`- For routine \`${RUN_CODE_NAME}\` calls — including programs that only call SDK tools such as \`tools.skill(...)\` — pass only \`code\`, \`description\`, and \`timeoutMs\`; omit both \`sandbox_permissions\` and \`justification\`. If a call is rejected for invalid justification, never repeat it unchanged; retry without those fields.`,
-		`- If ${RUN_CODE_NAME} returns a parser error such as "Expected ident", treat it as a syntax issue in the submitted code; when present, the appended "File sandbox: ..." reports execution context, not the cause. Correct the code before retrying; never repeat it unchanged.`,
-		`- When a ${RUN_CODE_NAME} program embeds long prompt text, do not hand-write it as a double-quoted JavaScript string if it contains quotes (for example, getResource(".") or System.getProperty("user.dir")): build the text as data, escape the inner quotes, or serialize it with JSON.stringify(text); inspect or syntax-check the complete source before retrying.`,
-		`- Never set \`sandbox_permissions\` on any call, direct or SDK: it is a privilege-escalation request and fails with "not strictly wider than this call's current ... mode" whenever the session already runs at least that access level — retry without the field.`,
+		`- Program state follows the host's scoped-repl contract of a state-retaining runtime (the Node runtime). Top-level \`let\`/\`const\`/\`class\`/\`function\` declarations of a ${RUN_CODE_NAME} program persist for this Agent and are copied into later programs. Redeclaring a name in a new program is legal: a \`let\`/\`const\`/\`class\`/\`function\` redeclaration shadows the copy (do not use the copied value before the new declaration), a \`var\` redeclaration keeps the earlier value. \`Identifier 'x' has already been declared\` therefore means a duplicate declaration inside ONE program — fix that program. Do not declare \`var\` inside blocks; keep shared mutable state in one object; use \`globalThis\` for intentional globals. An async IIFE is optional block scope, never a requirement.`,
+		`- Only a ${RUN_CODE_NAME} call under the session's standing sandbox policy keeps its top-level declarations. A nested, concurrent or escalated ${RUN_CODE_NAME} call runs in a temporary environment and discards its variables afterwards; a reset, a sandbox change or a process failure clears them. Keep what a later call needs in a file or in the returned output.`,
+		`- \`sandbox_permissions\` / \`justification\` follow the host's own ${RUN_CODE_NAME} guidance. Routine calls pass only \`code\`, \`description\` and \`timeoutMs\`. Nested SDK calls never carry the two fields: the host strips them from nested schemas and a program's approved mode is inherited. On the outer ${RUN_CODE_NAME}, request wider access only after evidence of a denial, pass \`sandbox_permissions\` and \`justification\` together (the justification a non-empty sentence), and never request it while the Current runtime context says approval prompts are disabled — such a request is rejected automatically. A request no wider than the current mode is ignored, not an escalation.`,
+		`- If ${RUN_CODE_NAME} returns a parser error such as "Unexpected token" or "Unexpected end of input", treat it as a syntax issue in the submitted code; when present, the appended "File sandbox: ..." reports execution context, not the cause. Correct the code before retrying; never repeat it unchanged.`,
+		`- When a ${RUN_CODE_NAME} program embeds long prompt text, do not hand-write it as a double-quoted JavaScript string if it contains quotes: build the text as data, escape the inner quotes, or serialize it with JSON.stringify(text); inspect or syntax-check the complete source before retrying.`,
 	].join("\n");
 }
 
-/** Mount the PTC guard layer: byte-stable head rules + tail ledger clause.
- *  Registration goes through host/tail-context.js (cache-safe dual-channel
- *  split); every text closure is fully defensive so an assembly in an
- *  unexpected shape renders "". */
+/** Mount the PTC guard layer as one head section. Never throws; a
+ *  registration failure warns and leaves the layer off (same convention as
+ *  every section mount). The text closure is fully defensive so an assembly
+ *  in an unexpected shape renders "". */
 function applyPtcGuard(ctx) {
-	registerTailContext(ctx, {
-		sectionName: "switchman:ptc-guard",
-		sectionOrder: PTC_GUARD_ORDER,
-		contextName: "switchman:ptc-ledger",
-		contextOrder: PTC_LEDGER_ORDER,
-		// Head doctrine: the transport rules, byte-stable within a session.
-		doctrine: (context) => {
-			if (!isPtcScope(ctx, context?.scope)) return "";
-			return renderPtcGuard();
-		},
-		// Tail payload: the no-redeclare ledger for this session's recorded
-		// top-level declarations. No agent on the assemble context (fake
-		// scopes, diagnostics) renders the guard alone with an empty ledger.
-		payload: (context) => {
-			if (!isPtcScope(ctx, context?.scope)) return "";
-			return renderPtcLedgerClause(sessionKeyOf(context?.agent));
-		},
-	});
+	const warn = (message) => ctx?.logger?.warn?.(`dsh-switchman: ${message}`);
+	const text = (context) => {
+		try {
+			return isPtcScope(ctx, context?.scope) ? renderPtcGuard() : "";
+		} catch {
+			return "";
+		}
+	};
+	try {
+		ctx.systemPrompt.section({
+			name: "switchman:ptc-guard",
+			order: PTC_GUARD_ORDER,
+			interpolate: false,
+			text,
+		});
+	} catch (error) {
+		warn(`systemPrompt.section registration failed — switchman:ptc-guard disabled: ${error?.message ?? error}`);
+	}
 }
 
-export { applyPtcGuard, isPtcDescription, isPtcScope, renderPtcGuard, selectedExecutor };
+export { applyPtcGuard, isPtcEntryList, isPtcScope, renderPtcGuard, rootEntries };

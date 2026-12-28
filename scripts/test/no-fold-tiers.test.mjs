@@ -217,7 +217,7 @@ function tailHarness(config, sessionId) {
 			context: (c) => contexts.push(c),
 		},
 		on: () => {},
-		tools: { register: () => {}, selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }) },
+		tools: { register: () => {}, getAll: () => [{ name: "run_code" }] },
 		commands: { register: () => {} },
 		get: () => null,
 		inject: () => {},

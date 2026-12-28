@@ -60,12 +60,12 @@
  * llm service leaves this layer a warn-once no-op — a documented runtime
  * precondition, like sessionQuery/pluginManager above.
  * The PTC direct-call guard (host/ptc-guard.js) is a final-say prompt section
- * (order 10510) rendered only when the viewing scope resolves to the PTC tool
- * executor — detected per assembly via ctx.tools.selectExecutor(context.scope)
- * plus the executor's describe() knownNames — restating that every named tool
- * must be called inside a run_code program (`await tools.name(args)`), so
- * doctrines and skill catalogs that name tools directly can no longer trigger
- * `unknown tool` rejections in PTC sessions.
+ * (order 10510) rendered only when the viewing scope resolves to a PTC tool
+ * root — detected per assembly via the public ctx.tools.getAll(context.scope)
+ * entry list (exactly one entry, the reserved `run_code`) — restating that
+ * every named tool must be called inside a run_code program
+ * (`await tools.name(args)`), so doctrines and skill catalogs that name tools
+ * directly can no longer trigger `unknown tool` rejections in PTC sessions.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -92,7 +92,6 @@ import { applyDispatch } from "./host/dispatch.js";
 import { applyTeams } from "./host/teams.js";
 // PTC direct-call guard (final-say transport rule for PTC-executor scopes).
 import { applyPtcGuard } from "./host/ptc-guard.js";
-import { applyPtcBindings } from "./host/ptc-bindings.js";
 // Subagent model-visibility layer (post-execute `model:` annotation).
 import { applySubagentModel } from "./host/subagent-model.js";
 
@@ -271,7 +270,6 @@ function apply(ctx, config) {
 	applyTeams(ctx, config);
 	applyInstructions(ctx, config);
 	applyPtcGuard(ctx);
-	applyPtcBindings(ctx);
 	applyContextWatch(ctx, config);
 	applyContextTrim(ctx, config);
 	// §4.2 annotation layer: only skills WITH constraints annotations enter

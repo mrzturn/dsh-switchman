@@ -2,6 +2,8 @@
 
 > Version: v0.3 (accepted)　Date: 2026-12-26　Status: accepted — the four questions put to the user in §7 were decided on 2026-12-26; P0 implementation may start　Related modules: `index.js`, `host/config.js`, `host/routes.js`, `host/tail-context.js`, `client.js`
 >
+> **Status note (2026-12-28)**: the PTC ledger assumption R12 below closed differently — `host/ptc-bindings.js` was retired; see `2026-12-28-ptc-guard-0.4-adaptation-design.md`.
+>
 > **Confirmed decisions (2026-12-25, from the user's request):**
 > - **Native capability**: memory becomes a feature of dsh-switchman itself, not a pointer to a third-party plugin.
 > - **Management tab**: the settings page gets one new tab through which the user manages memories.

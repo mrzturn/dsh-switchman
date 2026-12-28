@@ -527,7 +527,7 @@ function tailHarness(config, sessionId) {
 		agents: { roots: () => [ROOT], currentInitiator: () => ROOT },
 		systemPrompt: { section: () => {}, context: (c) => contexts.push(c) },
 		on: (name, fn) => handlers.set(name, [...(handlers.get(name) ?? []), fn]),
-		tools: { register: () => {}, selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }) },
+		tools: { register: () => {}, getAll: () => [{ name: "run_code" }] },
 		commands: { register: () => {} },
 		get: () => null,
 		inject: () => {},

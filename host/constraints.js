@@ -505,7 +505,7 @@ function logHitsOnce(ctx, sessionKey, turnKey, hits) {
 	}
 }
 
-/** First text chunk of a message-content array (ptc-bindings' shape). */
+/** First text chunk of a message-content array (the session-event shape). */
 function contentTextOf(content) {
 	if (!Array.isArray(content)) return "";
 	for (const part of content) {

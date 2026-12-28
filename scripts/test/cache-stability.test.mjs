@@ -24,7 +24,6 @@ import { applyLanguage } from "../../host/lang.js";
 import { applyDispatch } from "../../host/dispatch.js";
 import { applyTeams, teamsDoctrineText, renderTeamsHitsDelta } from "../../host/teams.js";
 import { applyPtcGuard, renderPtcGuard } from "../../host/ptc-guard.js";
-import { applyPtcBindings } from "../../host/ptc-bindings.js";
 import { applyContextWatch } from "../../host/context-watch.js";
 import { applyPoolFeedback, renderPoolFeedbackBlock } from "../../host/pool-feedback.js";
 import { applyPoolDifferentiation, renderPoolDifferentiationBlock } from "../../host/pool-differentiation.js";
@@ -36,7 +35,7 @@ const CONSTRAINTS_ANCHOR =
 	"Per-turn constraint hits and the matched-skills table are delivered in the Current runtime context snapshot at the tail of the conversation; treat them as binding for this turn.";
 
 /** Tokens that must never appear in a head section: per-turn payload bytes
- *  (the teams hit variant, ledger declarations, the route line, verdict
+ *  (the teams hit variant, the route line, verdict
  *  rows, the load marker). The §4.1 invariant in token form. Tag names
  *  themselves are structural — the teams head's NOT-hit trigger policy
  *  names them — so only payload-unique strings are forbidden. */
@@ -54,7 +53,6 @@ const DIFF_ENTRIES = [{ pool: "hard", dispatches: 5, failures: 5, rework: 0, emp
 
 const EXPECTED_ENTRIES = [
 	["switchman:watermark", 300],
-	["switchman:ptc-ledger", 310],
 	["switchman:constraints-live", 320],
 	["switchman:pool-feedback-live", 330],
 	["switchman:pool-differentiation-live", 340],
@@ -109,10 +107,10 @@ function fakeHost({ legacy = false, config, diffEntries }) {
 		},
 		tools: {
 			register: () => {},
-			// PTC executor shape (mirrors ptc-guard.test.mjs): selectExecutor
-			// resolves every scope to an executor whose describe() declares the
-			// reserved run_code transport, so isPtcScope() is true everywhere.
-			selectExecutor: () => ({ describe: () => ({ schemas: [], knownNames: ["run_code"] }) }),
+			// PTC root shape (mirrors ptc-guard.test.mjs): getAll lists exactly
+			// the reserved run_code entry for every scope, so isPtcScope() is
+			// true everywhere.
+			getAll: () => [{ name: "run_code" }],
 		},
 		commands: { register: () => {} },
 		get: () => null,
@@ -126,7 +124,6 @@ function fakeHost({ legacy = false, config, diffEntries }) {
 		applyDispatch(ctx, config);
 		applyTeams(ctx, config);
 		applyPtcGuard(ctx);
-		applyPtcBindings(ctx);
 		applyContextWatch(ctx, config);
 		applyConstraints(ctx, config, SKILLS);
 		applyPoolFeedback(ctx, config, SKILLS);
@@ -137,13 +134,6 @@ function fakeHost({ legacy = false, config, diffEntries }) {
 	return { ctx, sections, contexts, emit, mount, section, entry };
 }
 
-/** Drive the PTC ledger exactly like scripts/test/ptc-bindings.test.mjs. */
-function runCall(emit, agent, code) {
-	const exec = { name: "run_code", arguments: { code, description: "d" }, agent };
-	emit("tools/pre-execute", exec, () => "next");
-	emit("tools/post-execute", exec, { value: { logs: [] } }, () => "next");
-}
-
 const assembly = (agent, model) => ({ agent, modelSelection: { provider: "prov", model } });
 
 test("cache stability: snapshot ordering, head constancy, golden payloads", () => {
@@ -152,7 +142,7 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	const host = fakeHost({ config, diffEntries: DIFF_ENTRIES });
 	host.mount();
 
-	// (a) one snapshot joins all nine entries, ordered 300..370, required.
+	// (a) one snapshot joins all eight entries, ordered 300..370, required.
 	assert.equal(host.contexts.length, EXPECTED_ENTRIES.length);
 	assert.deepEqual(
 		[...host.contexts].sort((a, b) => a.order - b.order).map((c) => [c.name, c.order]),
@@ -161,7 +151,7 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	for (const entry of host.contexts) assert.equal(entry.required, true);
 	assert.equal(host.sections.length, SECTION_NAMES.length);
 
-	// Turn 1 snapshot: fresh ledger, ≥2 structural tags (teams conjunction
+	// Turn 1 snapshot: ≥2 structural tags (teams conjunction
 	// hit), empty stats, unlatched ask, route m1.
 	recordClassifierConstraints("root", "root:no-user", ["parallelizable", "permission_boundary"]);
 	const ctx1 = assembly(ROOT_AGENT, "m1");
@@ -176,7 +166,6 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	}
 
 	// (c) golden per-turn payloads on turn 1.
-	assert.equal(tails1["switchman:ptc-ledger"], ""); // empty ledger → no clause
 	assert.ok(tails1["switchman:constraints-live"].includes("parallelizable"));
 	assert.ok(tails1["switchman:constraints-live"].includes("- db-query: "));
 	assert.equal(tails1["switchman:teams-hits"], renderTeamsHitsDelta(["parallelizable", "permission_boundary"]));
@@ -199,9 +188,8 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	};
 	host.emit("tools/post-execute", askExec, { isError: true }, () => "next");
 
-	// Turn 2 mutations: ledger growth, stats growth, tag variation, route
-	// change; the ask latch flipped above.
-	runCall(host.emit, ROOT_AGENT, "const ledg = 1;");
+	// Turn 2 mutations: stats growth, tag variation, route change; the ask
+	// latch flipped above.
 	recordSkillLoad(SKILLS[0], true);
 	recordSkillLoad(SKILLS[1], true);
 	recordClassifierConstraints("root", "root:no-user", ["capability_gap", "permission_boundary"]);
@@ -216,7 +204,6 @@ test("cache stability: snapshot ordering, head constancy, golden payloads", () =
 	assert.deepEqual(subs2, subs1);
 
 	// (c) turn 2 payloads follow the per-turn state; heads did not.
-	assert.ok(tails2["switchman:ptc-ledger"].includes("ledg"));
 	assert.ok(tails2["switchman:constraints-live"].includes("capability_gap"));
 	assert.ok(!tails2["switchman:constraints-live"].includes("parallelizable"));
 	assert.equal(tails2["switchman:teams-hits"], renderTeamsHitsDelta(["capability_gap", "permission_boundary"]));
@@ -237,9 +224,9 @@ test("legacy fallback: head + blank line + payload reproduces the pre-refactor s
 		[...SECTION_NAMES].sort(),
 	);
 
-	// Grow the shared module state (ledger is global across hosts), then
-	// mount a dual-channel host over the same state for composition.
-	runCall(host.emit, ROOT_AGENT, "const legacyvar = 1;");
+	// Grow the shared module state (the constraint hits are global across
+	// hosts), then mount a dual-channel host over the same state for
+	// composition.
 	recordClassifierConstraints("root", "root:no-user", ["parallelizable", "permission_boundary"]);
 	const dual = fakeHost({ config, diffEntries: DIFF_ENTRIES });
 	dual.mount();
@@ -255,7 +242,6 @@ test("legacy fallback: head + blank line + payload reproduces the pre-refactor s
 		"switchman:pool-differentiation": "switchman:pool-differentiation-live",
 		"switchman:dispatch": "switchman:dispatch-route",
 		"switchman:teams": "switchman:teams-hits",
-		"switchman:ptc-guard": "switchman:ptc-ledger",
 	};
 	for (const [name, entryName] of Object.entries(ENTRY_OF)) {
 		const head = dual.section(name).text(ctxNow);
@@ -270,8 +256,10 @@ test("legacy fallback: head + blank line + payload reproduces the pre-refactor s
 		legacyText("switchman:teams"),
 		`${teamsDoctrineText({ constraintsEnabled: true, hitTags: [] })}\n\n${renderTeamsHitsDelta(["parallelizable", "permission_boundary"])}`,
 	);
-	assert.ok(legacyText("switchman:ptc-guard").startsWith(renderPtcGuard()));
-	assert.ok(legacyText("switchman:ptc-guard").includes("legacyvar"));
+	// The PTC guard is head-only since the ledger retirement: the same static
+	// bytes as the dual-channel host's head, nothing embedded.
+	assert.equal(legacyText("switchman:ptc-guard"), renderPtcGuard());
+	assert.equal(dual.section("switchman:ptc-guard").text(ctxNow), renderPtcGuard());
 
 	// Watermark: no context API → static head protocol only, same bytes as
 	// the dual-channel host's head.

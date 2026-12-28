@@ -1622,7 +1622,7 @@ function applyContextWatch(ctx, config) {
 	});
 
 	// --- session disposal: release this session's per-session Maps (the
-	// intent.js / ptc-bindings.js pattern; the growth-sample buffer is the
+	// intent.js pattern; the growth-sample buffer is the
 	// only new resident — readUsed/lastHandover/paused were process-lifetime
 	// leaks before, now they leave with the session too).
 	ctx.on("session/disposed", (session) => {
