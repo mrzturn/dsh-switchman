@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.2] — 2027-01-02
+
+### Changed
+
+- **The five-saves-per-session cap on `sw_memory_save` is gone.** The cap was an uncalibrated constant from the 1.17.0 design; a long session that genuinely accumulates memories — or corrects filed entries that no longer match reality — burned through it and automatic memory stalled. `sw_memory_save` now succeeds on every qualifying write, and every other guard stands (4 KB body, 200-character description, secret refusal, the `memoryAgentWrite` read-only switch, conflict stamps). Updating a filed entry whose content changed still sends it back to **To file** until it is filed again, exactly as before. The quota mention leaves the settings-page descriptions (all eleven dictionaries) and the README; mid-session writes were already cache-safe — they ride the append-only runtime-context snapshot and never touch the cached prefix.
+- **`sw_memory_save` 每会话五次的保存上限已移除。** 这个上限是 1.17.0 设计里未经校准的常数；真正会不断积累记忆——或修正已收纳但已失实条目——的长会话很快用完额度，自动记忆随之停滞。现在 `sw_memory_save` 对每一次合规写入都会成功，其余护栏全部保留（正文 4 KB、描述 200 字符、密钥拒绝、`memoryAgentWrite` 只读开关、冲突戳）。更新内容已变化的已收纳条目仍会像以前一样退回「待收纳」，等用户再次收纳。十一种语言的设置页描述与 README 去掉了次数措辞；会话中途写记忆本就不影响缓存——它走只追加的运行时上下文快照，从不触碰已缓存前缀。
+
 ## [1.20.1] — 2026-12-28
 
 ### Fixed
@@ -658,7 +665,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **兼容下限**：`engines.dsh` 提升至 `>=0.2.2-rc.1`（原 `>=0.2.1-rc.1`）。`cordis.patch.yml` 的四个预设覆盖与 0.2.2-rc.1 出厂预设逐字段一致：`tool-fs` `applyPatch: false`、`tool-fs-search` `sampleOverCapGlobResults: false`、subagent spawn 行 `modelSelection` + `modelDiscovery`、`profileContext` disabled 表达式守卫、无 `list-agents` 行。
 
-[1.20.1]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...HEAD
+[1.20.2]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.1...v1.20.2
+[1.20.1]: https://github.com/mrzturn/dsh-switchman/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/mrzturn/dsh-switchman/compare/v1.18.0...v1.19.0
 [1.11.8]: https://github.com/mrzturn/dsh-switchman/compare/v1.11.7...v1.11.8
