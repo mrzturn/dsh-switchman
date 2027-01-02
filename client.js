@@ -1432,7 +1432,7 @@ window.__ModuleLoader__.load({
 					'开启后，每个会话步骤会把当前项目与全局记忆的索引（名称 + 一行描述）注入上下文，模型可用 sw_memory_* 工具按需读取或保存全文。关闭 = 不注入、不注册工具。默认开启。',
 				memoryAgentWriteLabel: '允许代理写入记忆',
 				memoryAgentWriteHelp:
-					'开启后，模型可通过 sw_memory_save / sw_memory_forget 新增、更新或遗忘记忆（每个会话最多 5 次保存，含疑似密钥的内容会被拒绝）。关闭 = 对代理只读，仅本页可编辑。',
+					'开启后，模型可通过 sw_memory_save / sw_memory_forget 新增、更新或遗忘记忆（含疑似密钥的内容会被拒绝）。关闭 = 对代理只读，仅本页可编辑。',
 				memoryInjectMaxLabel: '索引注入上限',
 				memoryInjectMaxHelp:
 					'每步最多注入多少条记忆索引（项目与全局合计）。0 = 不注入索引。超出部分以一行提示代替，模型可用 sw_memory_list 查看。',
@@ -2037,7 +2037,7 @@ window.__ModuleLoader__.load({
 					'When on, every step injects an index of the current project\'s and the global memories (name + one-line description) into the context; the model reads or saves full text on demand with the sw_memory_* tools. Off = nothing injected, no tools registered. On by default.',
 				memoryAgentWriteLabel: 'Allow the agent to write memory',
 				memoryAgentWriteHelp:
-					'When on, the model may add, update or forget memories through sw_memory_save / sw_memory_forget (at most 5 saves per session; content that looks like a secret is refused). Off = read-only for the agent; only this page can edit.',
+					'When on, the model may add, update or forget memories through sw_memory_save / sw_memory_forget (content that looks like a secret is refused). Off = read-only for the agent; only this page can edit.',
 				memoryInjectMaxLabel: 'Index injection cap',
 				memoryInjectMaxHelp:
 					'How many memory index lines (project and global together) may be injected per step. 0 = inject no index. Anything beyond the cap is replaced by a single pointer line; the model can call sw_memory_list.',
@@ -2599,7 +2599,7 @@ window.__ModuleLoader__.load({
 					'開啟後，每個會話步驟會把目前專案與全域記憶的索引（名稱 + 一行描述）注入上下文，模型可用 sw_memory_* 工具按需讀取或儲存全文。關閉 = 不注入、不註冊工具。預設開啟。',
 				memoryAgentWriteLabel: '允許代理寫入記憶',
 				memoryAgentWriteHelp:
-					'開啟後，模型可透過 sw_memory_save / sw_memory_forget 新增、更新或遺忘記憶（每個會話最多 5 次儲存，含疑似密鑰的內容會被拒絕）。關閉 = 對代理唯讀，僅本頁可編輯。',
+					'開啟後，模型可透過 sw_memory_save / sw_memory_forget 新增、更新或遺忘記憶（含疑似密鑰的內容會被拒絕）。關閉 = 對代理唯讀，僅本頁可編輯。',
 				memoryInjectMaxLabel: '索引注入上限',
 				memoryInjectMaxHelp:
 					'每步最多注入多少條記憶索引（專案與全域合計）。0 = 不注入索引。超出部分以一行提示代替，模型可用 sw_memory_list 查看。',
@@ -3182,7 +3182,7 @@ window.__ModuleLoader__.load({
 					'オンにすると、各ステップで現在のプロジェクトとグローバルのメモリ索引（名前 + 1 行の説明）をコンテキストに注入し、モデルは sw_memory_* ツールで全文の読み取りや保存を必要に応じて行えます。オフ = 何も注入せず、ツールも登録しません。既定でオンです。',
 				memoryAgentWriteLabel: 'エージェントによるメモリ書き込みを許可',
 				memoryAgentWriteHelp:
-					'オンにすると、モデルは sw_memory_save / sw_memory_forget でメモリの追加・更新・忘却ができます（セッションごとに最大 5 件の保存。秘密鍵らしき内容は拒否されます）。オフ = エージェントには読み取り専用で、このページでのみ編集できます。',
+					'オンにすると、モデルは sw_memory_save / sw_memory_forget でメモリの追加・更新・忘却ができます（秘密鍵らしき内容は拒否されます）。オフ = エージェントには読み取り専用で、このページでのみ編集できます。',
 				memoryInjectMaxLabel: '索引注入の上限',
 				memoryInjectMaxHelp:
 					'1 ステップあたりに注入するメモリ索引の最大行数（プロジェクトとグローバルの合計）。0 = 索引を注入しません。上限を超えた分は 1 行の案内に置き換わり、モデルは sw_memory_list で確認できます。',
@@ -3760,7 +3760,7 @@ window.__ModuleLoader__.load({
 					'켜면 매 단계마다 현재 프로젝트와 전역 메모리의 색인(이름 + 한 줄 설명)을 컨텍스트에 주입하고, 모델은 sw_memory_* 도구로 전문을 필요할 때 읽거나 저장합니다. 끔 = 주입 없음, 도구 미등록. 기본값이 켜짐입니다.',
 				memoryAgentWriteLabel: '에이전트 메모리 쓰기 허용',
 				memoryAgentWriteHelp:
-					'켜면 모델이 sw_memory_save / sw_memory_forget으로 메모리를 추가·갱신·삭제할 수 있습니다(세션당 최대 5회 저장, 비밀값으로 보이는 내용은 거부). 끔 = 에이전트는 읽기 전용, 이 페이지에서만 편집 가능.',
+					'켜면 모델이 sw_memory_save / sw_memory_forget으로 메모리를 추가·갱신·삭제할 수 있습니다(비밀값으로 보이는 내용은 거부). 끔 = 에이전트는 읽기 전용, 이 페이지에서만 편집 가능.',
 				memoryInjectMaxLabel: '색인 주입 상한',
 				memoryInjectMaxHelp:
 					'한 단계에 주입할 메모리 색인 줄 수(프로젝트 + 전역 합계). 0 = 색인을 주입하지 않음. 상한을 넘는 항목은 안내 한 줄로 대체되며 모델은 sw_memory_list로 확인할 수 있습니다.',
@@ -4330,7 +4330,7 @@ window.__ModuleLoader__.load({
 					'Wenn aktiviert, wird in jedem Schritt ein Index der Gedächtniseinträge des aktuellen Projekts und des globalen Bereichs (Name + einzeilige Beschreibung) in den Kontext injiziert; das Modell liest oder speichert Volltexte bei Bedarf mit den sw_memory_*-Werkzeugen. Aus = nichts wird injiziert, keine Werkzeuge. Standardmäßig an.',
 				memoryAgentWriteLabel: 'Agent darf Speicher schreiben',
 				memoryAgentWriteHelp:
-					'Wenn aktiviert, darf das Modell über sw_memory_save / sw_memory_forget Einträge anlegen, aktualisieren oder vergessen (höchstens 5 Speicherungen pro Sitzung; Inhalte, die nach einem Geheimnis aussehen, werden abgelehnt). Aus = für den Agenten schreibgeschützt; nur diese Seite kann bearbeiten.',
+					'Wenn aktiviert, darf das Modell über sw_memory_save / sw_memory_forget Einträge anlegen, aktualisieren oder vergessen (Inhalte, die nach einem Geheimnis aussehen, werden abgelehnt). Aus = für den Agenten schreibgeschützt; nur diese Seite kann bearbeiten.',
 				memoryInjectMaxLabel: 'Obergrenze der Index-Injektion',
 				memoryInjectMaxHelp:
 					'Wie viele Indexzeilen (Projekt und global zusammen) pro Schritt injiziert werden dürfen. 0 = kein Index. Alles darüber wird durch eine einzelne Hinweiszeile ersetzt; das Modell kann sw_memory_list aufrufen.',
@@ -4903,7 +4903,7 @@ window.__ModuleLoader__.load({
 					'Cuando está activado, cada paso inyecta un índice de los recuerdos del proyecto actual y globales (nombre + descripción de una línea) en el contexto; el modelo lee o guarda el texto completo cuando lo necesita con las herramientas sw_memory_*. Desactivado = no se inyecta nada ni se registran herramientas. Activado por defecto.',
 				memoryAgentWriteLabel: 'Permitir que el agente escriba en la memoria',
 				memoryAgentWriteHelp:
-					'Cuando está activado, el modelo puede crear, actualizar u olvidar recuerdos mediante sw_memory_save / sw_memory_forget (como máximo 5 guardados por sesión; el contenido que parece un secreto se rechaza). Desactivado = solo lectura para el agente; solo esta página puede editar.',
+					'Cuando está activado, el modelo puede crear, actualizar u olvidar recuerdos mediante sw_memory_save / sw_memory_forget (el contenido que parece un secreto se rechaza). Desactivado = solo lectura para el agente; solo esta página puede editar.',
 				memoryInjectMaxLabel: 'Límite de inyección del índice',
 				memoryInjectMaxHelp:
 					'Cuántas líneas de índice de recuerdos (proyecto y global juntos) pueden inyectarse por paso. 0 = no inyectar índice. Lo que supere el límite se sustituye por una única línea de aviso; el modelo puede llamar a sw_memory_list.',
@@ -5477,7 +5477,7 @@ window.__ModuleLoader__.load({
 					'Une fois activé, chaque étape injecte dans le contexte un index des souvenirs du projet actuel et globaux (nom + description sur une ligne) ; le modèle lit ou enregistre le texte complet à la demande avec les outils sw_memory_*. Désactivé = rien n\'est injecté, aucun outil n\'est enregistré. Activé par défaut.',
 				memoryAgentWriteLabel: 'Autoriser l\'agent à écrire dans la mémoire',
 				memoryAgentWriteHelp:
-					'Une fois activé, le modèle peut créer, mettre à jour ou oublier des souvenirs via sw_memory_save / sw_memory_forget (5 enregistrements maximum par session ; tout contenu ressemblant à un secret est refusé). Désactivé = lecture seule pour l\'agent ; seule cette page peut modifier.',
+					'Une fois activé, le modèle peut créer, mettre à jour ou oublier des souvenirs via sw_memory_save / sw_memory_forget (tout contenu ressemblant à un secret est refusé). Désactivé = lecture seule pour l\'agent ; seule cette page peut modifier.',
 				memoryInjectMaxLabel: 'Plafond d\'injection de l\'index',
 				memoryInjectMaxHelp:
 					'Nombre maximal de lignes d\'index de souvenirs (projet et global confondus) injectées par étape. 0 = aucun index injecté. Le surplus est remplacé par une unique ligne de renvoi ; le modèle peut appeler sw_memory_list.',
@@ -6051,7 +6051,7 @@ window.__ModuleLoader__.load({
 					'Quando attivo, a ogni passo viene iniettato nel contesto un indice dei ricordi del progetto corrente e globali (nome + descrizione su una riga); il modello legge o salva il testo completo su richiesta con gli strumenti sw_memory_*. Disattivato = nessuna iniezione, nessuno strumento registrato. Attivato per impostazione predefinita.',
 				memoryAgentWriteLabel: 'Consenti all\'agente di scrivere in memoria',
 				memoryAgentWriteHelp:
-					'Quando attivo, il modello può creare, aggiornare o dimenticare ricordi tramite sw_memory_save / sw_memory_forget (al massimo 5 salvataggi per sessione; i contenuti che sembrano segreti vengono rifiutati). Disattivato = sola lettura per l\'agente; solo questa pagina può modificare.',
+					'Quando attivo, il modello può creare, aggiornare o dimenticare ricordi tramite sw_memory_save / sw_memory_forget (i contenuti che sembrano segreti vengono rifiutati). Disattivato = sola lettura per l\'agente; solo questa pagina può modificare.',
 				memoryInjectMaxLabel: 'Limite di iniezione dell\'indice',
 				memoryInjectMaxHelp:
 					'Quante righe di indice dei ricordi (progetto e globale insieme) possono essere iniettate per passo. 0 = nessun indice iniettato. Ciò che supera il limite è sostituito da una singola riga di rinvio; il modello può chiamare sw_memory_list.',
@@ -6625,7 +6625,7 @@ window.__ModuleLoader__.load({
 					'Quando ativada, cada passo injeta no contexto um índice das memórias do projeto atual e globais (nome + descrição de uma linha); o modelo lê ou salva o texto completo sob demanda com as ferramentas sw_memory_*. Desativada = nada é injetado e nenhuma ferramenta é registrada. Ativada por padrão.',
 				memoryAgentWriteLabel: 'Permitir que o agente grave na memória',
 				memoryAgentWriteHelp:
-					'Quando ativada, o modelo pode criar, atualizar ou esquecer memórias por meio de sw_memory_save / sw_memory_forget (no máximo 5 gravações por sessão; conteúdo com aparência de segredo é recusado). Desativada = somente leitura para o agente; só esta página pode editar.',
+					'Quando ativada, o modelo pode criar, atualizar ou esquecer memórias por meio de sw_memory_save / sw_memory_forget (conteúdo com aparência de segredo é recusado). Desativada = somente leitura para o agente; só esta página pode editar.',
 				memoryInjectMaxLabel: 'Limite de injeção do índice',
 				memoryInjectMaxHelp:
 					'Quantas linhas de índice de memórias (projeto e global juntos) podem ser injetadas por passo. 0 = não injetar índice. O que exceder o limite é substituído por uma única linha de aviso; o modelo pode chamar sw_memory_list.',
@@ -7199,7 +7199,7 @@ window.__ModuleLoader__.load({
 					'Когда включено, на каждом шаге в контекст добавляется индекс записей памяти текущего проекта и глобальных (имя + описание в одну строку); модель читает или сохраняет полный текст по необходимости инструментами sw_memory_*. Выкл = ничего не добавляется, инструменты не регистрируются. По умолчанию включено.',
 				memoryAgentWriteLabel: 'Разрешить агенту записывать в память',
 				memoryAgentWriteHelp:
-					'Когда включено, модель может создавать, обновлять или забывать записи через sw_memory_save / sw_memory_forget (не более 5 сохранений за сессию; содержимое, похожее на секрет, отклоняется). Выкл = для агента доступ только для чтения; редактировать можно только на этой странице.',
+					'Когда включено, модель может создавать, обновлять или забывать записи через sw_memory_save / sw_memory_forget (содержимое, похожее на секрет, отклоняется). Выкл = для агента доступ только для чтения; редактировать можно только на этой странице.',
 				memoryInjectMaxLabel: 'Лимит добавления индекса',
 				memoryInjectMaxHelp:
 					'Сколько строк индекса памяти (проект и глобальные вместе) может добавляться за один шаг. 0 = индекс не добавляется. Всё сверх лимита заменяется одной строкой-подсказкой; модель может вызвать sw_memory_list.',

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GLOBAL_PROJECT, MemoryStore, formatTimestamp } from "../../host/memory/store.js";
-import { MEMORY_AGENT_SAVES_PER_SESSION, TOOL_NAMES, applyMemoryTools, toolDefinitions } from "../../host/memory/tools.js";
+import { TOOL_NAMES, applyMemoryTools, toolDefinitions } from "../../host/memory/tools.js";
 
 const configOf = ({ enabled = true, write = true } = {}) => ({
 	memoryEnabled: { get: () => enabled },
@@ -51,7 +51,7 @@ const save = (store, project, name, type, description, body = `body of ${name}`)
 	store.save(project, { name, type, description, body, origin: "user" });
 
 test("every tool name carries the sw_memory_ prefix (no bare memory_* candidate)", () => {
-	const definitions = toolDefinitions({ config: configOf(), store: null, resolve: resolveFor(), saves: new Map() });
+	const definitions = toolDefinitions({ config: configOf(), store: null, resolve: resolveFor() });
 	assert.deepEqual(definitions.map((definition) => definition.name), [...TOOL_NAMES]);
 	for (const name of TOOL_NAMES) {
 		assert.ok(name.startsWith("sw_memory_"), `${name} is sw_memory_*`);
@@ -160,28 +160,20 @@ test("sw_memory_save writes to the current project, returns the index line, and 
 	}
 });
 
-test("the per-session save quota counts successful saves only (a refused save consumes nothing)", async () => {
+test("there is no per-session save quota: a long session may save past the old cap of five", async () => {
 	const root = tempRoot();
 	try {
 		const store = new MemoryStore({ root });
 		const host = fakeHost();
 		applyMemoryTools(host.ctx, configOf(), { store, resolve: resolveFor() });
 		const saveTool = tool(host, "sw_memory_save");
-		const exec = execAt("/repo-a", "session-quota");
-		const input = (name, type = "other") => ({ name, type, description: `entry ${name}`, body: "x" });
-		for (let index = 0; index < MEMORY_AGENT_SAVES_PER_SESSION - 1; index += 1) {
+		const exec = execAt("/repo-a", "session-unlimited");
+		for (let index = 0; index < 6; index += 1) {
 			const result = await saveTool.execute({ name: `n${index}`, type: "other", description: `entry ${index}`, body: "x" }, exec);
 			assert.ok(result.startsWith("sw_memory_save: stored"), result);
+			assert.ok(store.get("proj-a", `n${index}`), `n${index} landed`);
 		}
-		const refused = await saveTool.execute(input("refused", "vibe"), exec);
-		assert.ok(refused.startsWith("sw_memory_save refused:"), refused);
-		const fifth = await saveTool.execute(input("fifth"), exec);
-		assert.ok(fifth.startsWith("sw_memory_save: stored"), `the refusal consumed no quota: ${fifth}`);
-		const over = await saveTool.execute(input("over"), exec);
-		assert.ok(over.includes(`session quota reached (${MEMORY_AGENT_SAVES_PER_SESSION} saves per session)`), over);
-		assert.equal(store.get("proj-a", "over"), null);
-		const otherSession = await saveTool.execute(input("other"), execAt("/repo-a", "session-2"));
-		assert.ok(otherSession.startsWith("sw_memory_save: stored"), otherSession);
+		assert.equal(store.list("proj-a").length, 6, "every save landed and none was refused");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

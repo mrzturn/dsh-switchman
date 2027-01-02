@@ -19,9 +19,6 @@ import { sessionIdOf } from "../context-watch.js";
 import { SWITCHMAN_SETTINGS_NS } from "../teams.js";
 import { GLOBAL_PROJECT, MEMORY_TYPES, MemoryError, MemoryStore, indexLine, isFiled, rankEntries, resolveProjectKey } from "./store.js";
 
-/** Successful saves per session before sw_memory_save answers "quota
- *  reached". Uncalibrated named constant (design §4.3). */
-const MEMORY_AGENT_SAVES_PER_SESSION = 5;
 /** Row cap of sw_memory_list (the tail index is the bounded view). */
 const LIST_MAX_ROWS = 200;
 
@@ -87,7 +84,7 @@ function renderEntry(entry) {
 // Tool definitions
 // ---------------------------------------------------------------------------
 
-function toolDefinitions({ config, store, resolve, saves }) {
+function toolDefinitions({ config, store, resolve }) {
 	const enabled = () => config?.memoryEnabled?.get() === true;
 	const writable = () => enabled() && config?.memoryAgentWrite?.get() !== false;
 	const disabledMessage = (tool) => `${tool}: memory is disabled in the Switchman settings.`;
@@ -119,10 +116,6 @@ function toolDefinitions({ config, store, resolve, saves }) {
 			}
 			const key = explicit !== "" ? explicit : current;
 			const sessionId = sessionIdOf(exec?.agent);
-			const used = typeof sessionId === "string" ? (saves.get(sessionId) ?? 0) : 0;
-			if (used >= MEMORY_AGENT_SAVES_PER_SESSION) {
-				return `sw_memory_save: session quota reached (${MEMORY_AGENT_SAVES_PER_SESSION} saves per session) — stop saving for this session; the user can add more from Settings > Memory.`;
-			}
 			try {
 				// The landing depends on what the store decided: an inbox entry
 				// that this save filed was corroborated by this session.
@@ -134,10 +127,9 @@ function toolDefinitions({ config, store, resolve, saves }) {
 					body: typeof args?.body === "string" ? args.body : "",
 					origin: "agent",
 				}, { session: typeof sessionId === "string" ? sessionId : undefined });
-				if (typeof sessionId === "string") saves.set(sessionId, used + 1);
 				const tier = tierLabel(entry.project);
 				const corroborated = before !== null && !isFiled(before) && isFiled(entry);
-			const returned = before !== null && isFiled(before) && !isFiled(entry);
+				const returned = before !== null && isFiled(before) && !isFiled(entry);
 				const landing = isFiled(entry)
 					? corroborated
 						? `corroborated and filed in ${tier} — a later session saved this entry again, so it is in the memory index from now on`
@@ -298,9 +290,7 @@ function applyMemoryTools(ctx, config, { store = new MemoryStore(), resolve = re
 		ctx?.logger?.warn?.("dsh-switchman: the tools registry is unavailable — sw_memory_* tools not mounted");
 		return;
 	}
-	/** Successful saves per session id (the per-session quota). */
-	const saves = new Map();
-	const definitions = toolDefinitions({ config, store, resolve, saves });
+	const definitions = toolDefinitions({ config, store, resolve });
 
 	// Mount-time collision diagnosis: a same-named definition already live
 	// in this scope would make DSH raise a composition error. The `sw_`
@@ -344,4 +334,4 @@ function applyMemoryTools(ctx, config, { store = new MemoryStore(), resolve = re
 	syncMemoryTools();
 }
 
-export { LIST_MAX_ROWS, MEMORY_AGENT_SAVES_PER_SESSION, TOOL_NAMES, applyMemoryTools, renderEntry, toolDefinitions };
+export { LIST_MAX_ROWS, TOOL_NAMES, applyMemoryTools, renderEntry, toolDefinitions };
